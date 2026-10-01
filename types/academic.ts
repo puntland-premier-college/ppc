@@ -1,0 +1,57 @@
+import type { Accent, PublishStatus } from './common'
+
+export type ProgramType = 'Bachelor Degree' | 'Diploma' | 'Short Course'
+
+/** Short form used on student and enrollment records. */
+export type ProgramCategory = 'Bachelor' | 'Diploma' | 'Short Course'
+
+export type ProgramStatus = 'Active' | 'Draft' | 'Archived'
+
+export interface Program {
+  code: string
+  name: string
+  type: ProgramType
+  department: string
+  duration: string
+  students: number
+  /** Courses for degree programs, modules for short courses. */
+  units: number
+  status: ProgramStatus
+}
+
+export interface StructureCourse {
+  code: string
+  name: string
+  instructor: string
+  credits: number
+}
+
+export interface Semester {
+  name: string
+  courses: StructureCourse[]
+}
+
+export interface AcademicYear {
+  name: string
+  semesters: Semester[]
+}
+
+export interface ShortCourseModule {
+  name: string
+  lessons: number
+  status: PublishStatus
+}
+
+export interface PublicProgram {
+  slug: string
+  title: string
+  type: ProgramType
+  duration: string
+  description: string
+  accent: Accent
+  headline: string
+  overview: string
+  stats: { value: string; label: string }[]
+  previewLabel: string
+  previewCourses: string[]
+}

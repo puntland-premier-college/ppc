@@ -1,0 +1,88 @@
+import type { LucideIcon } from 'lucide-react'
+import {
+  ArrowRight,
+  BookOpen,
+  CalendarDays,
+  Check,
+  ClipboardCheck,
+  GraduationCap,
+  LayoutDashboard,
+  LogOut,
+  Settings,
+  UserRound,
+  Users,
+  Video,
+} from 'lucide-react'
+
+export type Portal = 'student' | 'instructor' | 'admin'
+
+export interface NavItem {
+  label: string
+  icon: LucideIcon
+  /** Items without an href are placeholders for sections that are not built yet. */
+  href?: string
+}
+
+export interface PortalNavigation {
+  label: string
+  root: string
+  main: NavItem[]
+  footer: NavItem[]
+}
+
+export const portalNavigation: Record<Portal, PortalNavigation> = {
+  student: {
+    label: 'My learning',
+    root: '/student',
+    main: [
+      { label: 'Overview', icon: LayoutDashboard, href: '/student' },
+      { label: 'My programs', icon: BookOpen, href: '/student/programs' },
+      { label: 'Calendar', icon: CalendarDays, href: '/student/calendar' },
+      { label: 'Results', icon: Check, href: '/student/results' },
+      { label: 'Profile', icon: UserRound, href: '/student/profile' },
+    ],
+    footer: [{ label: 'Back to website', icon: ArrowRight, href: '/' }],
+  },
+  instructor: {
+    label: 'Instructor portal',
+    root: '/instructor',
+    main: [
+      { label: 'Overview', icon: LayoutDashboard, href: '/instructor' },
+      { label: 'My courses', icon: BookOpen, href: '/instructor/courses' },
+      { label: 'Assignments', icon: ClipboardCheck, href: '/instructor/assignments' },
+      { label: 'Live classes', icon: Video, href: '/instructor/live-classes' },
+      { label: 'Students', icon: Users, href: '/instructor/students' },
+      { label: 'Profile', icon: UserRound, href: '/instructor/profile' },
+    ],
+    footer: [
+      { label: 'Settings', icon: Settings },
+      { label: 'Logout', icon: LogOut },
+      { label: 'Student portal', icon: ArrowRight, href: '/student' },
+    ],
+  },
+  admin: {
+    label: 'Admin portal',
+    root: '/admin',
+    main: [
+      { label: 'Overview', icon: LayoutDashboard, href: '/admin' },
+      { label: 'Students', icon: Users, href: '/admin/students' },
+      { label: 'Instructors', icon: UserRound, href: '/admin/instructors' },
+      { label: 'Programs', icon: GraduationCap, href: '/admin/programs' },
+      { label: 'Courses', icon: BookOpen, href: '/admin/courses' },
+      { label: 'Enrollment', icon: ClipboardCheck, href: '/admin/enrollments' },
+      { label: 'Exams & Results', icon: ClipboardCheck, href: '/admin/exams' },
+      { label: 'Certificates', icon: GraduationCap },
+      { label: 'Reports', icon: ArrowRight },
+    ],
+    footer: [
+      { label: 'Settings', icon: Settings },
+      { label: 'Profile', icon: UserRound },
+      { label: 'Logout', icon: LogOut, href: '/' },
+    ],
+  },
+}
+
+export function isNavItemActive(pathname: string, href: string, root: string) {
+  if (href === root) return pathname === root
+  return pathname === href || pathname.startsWith(`${href}/`)
+}
