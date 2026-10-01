@@ -1,11 +1,17 @@
 import { Analytics } from '@vercel/analytics/next'
 import type { Metadata, Viewport } from 'next'
+import type { ReactNode } from 'react'
+
+import { siteConfig } from '@/config/site'
+
 import './globals.css'
 
 export const metadata: Metadata = {
-  title: 'PPG | Learn with purpose',
-  description: 'Career-focused education for ambitious learners at PPG United Premier College.',
-  generator: 'v0.app',
+  title: {
+    template: `%s | ${siteConfig.name}`,
+    default: `${siteConfig.name} | ${siteConfig.tagline}`,
+  },
+  description: siteConfig.description,
   icons: {
     icon: [
       {
@@ -26,18 +32,11 @@ export const metadata: Metadata = {
 }
 
 export const viewport: Viewport = {
-  colorScheme: 'light dark',
-  themeColor: [
-    { media: '(prefers-color-scheme: light)', color: 'white' },
-    { media: '(prefers-color-scheme: dark)', color: 'black' },
-  ],
+  colorScheme: 'light',
+  themeColor: 'white',
 }
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode
-}>) {
+export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <html lang="en">
       <body className="antialiased">
