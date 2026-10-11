@@ -8,7 +8,7 @@ export interface Student {
   name: string
   email: string
   phone: string
-  program: string
+  programId: string
   type: ProgramCategory
   enrollment: 'Enrolled' | 'Not Enrolled'
   /** Registration date. */
@@ -26,13 +26,15 @@ export interface StudentProfile {
   phone: string
   dateOfBirth: string
   location: string
-  program: string
+  programId: string
   department: string
   academicYear: string
 }
 
 /** A program the signed-in student is enrolled in. */
 export interface StudentProgram {
+  /** Catalog program code when the enrollment maps to one; otherwise a display-only key. */
+  programId: string
   title: string
   type: ProgramType
   /** Short label shown on dashboard cards, e.g. "BBA · Year 1". */
@@ -48,9 +50,8 @@ export interface StudentProgram {
 /** A student as listed in an instructor's course roster. */
 export interface RosterStudent {
   id: string
-  name: string
-  course: string
-  program: string
+  courseCode: string
+  programId: string
   progress: number
   assignments: string
   activity: string

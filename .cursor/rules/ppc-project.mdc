@@ -1,0 +1,37 @@
+---
+description: Core PPC project conventions — portals, mock data, UI consistency
+alwaysApply: true
+---
+
+# PPC — Puntland Premier College
+
+E-learning platform (Bachelor, Diploma, Short Courses). Stack: Next.js App Router, TypeScript, pnpm, local typed mock data.
+
+## Do not (until explicitly requested)
+
+- Connect Supabase / create migrations / RLS / auth
+- Add APIs, Server Actions for payments, Prisma/ORM
+- Redesign UI (colors, typography, layouts, nav, cards, tables, dialogs)
+- Invent new design languages or ID formats
+
+## Architecture
+
+- Portals: `/student`, `/instructor`, `/admin` via `PortalShell`
+- Shared UI: `PageHeader`, `StatGrid`, `StatusBadge`, `Modal`, `SearchInput`, `FilterTabs`
+- Types in `types/`; mock data in `data/`; lookups in `data/resolve.ts`
+- Prefer global CSS in `app/globals.css` over page-specific one-offs
+
+## Relationships
+
+Use **IDs**, never display names as keys:
+
+```ts
+// ❌ program: "Bachelor of Computer Science"
+// ✅ programId: "BCS"
+```
+
+Conventions: `PPC-2026-xxx`, `INS-xxx`, `ENR-xxx`, `ASG-xxx`, `EXM-xxx`, `LIV-xxx`, `FEE-xxx`, `INV-xxx`, `PAY-xxx`, `REC-xxx`. Programs: `BCS`, `BBA`, `DBA`, `GDS`.
+
+## UI changes
+
+Preserve hierarchy and approved spacing/typography. Reuse existing class names. Unknown detail IDs → `notFound()` / 404.

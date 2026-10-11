@@ -4,15 +4,15 @@ import { BookOpen } from 'lucide-react'
 import { useState } from 'react'
 
 import { Modal } from '@/components/shared/modal'
-import { getProgramByName, programs } from '@/data/programs'
+import { getProgram, programs } from '@/data/programs'
 import { students } from '@/data/students'
 
 export function EnrollmentFormModal({ onClose, onSaved }: { onClose: () => void; onSaved: () => void }) {
   const [student, setStudent] = useState(students[0].id)
-  const [program, setProgram] = useState(programs[0].name)
+  const [program, setProgram] = useState(programs[0].code)
   const [status, setStatus] = useState('Pending')
   const selected = students.find((item) => item.id === student) || students[0]
-  const selectedProgram = getProgramByName(program)
+  const selectedProgram = getProgram(program)
   const short = selectedProgram?.type === 'Short Course'
   return (
     <Modal className="enrollment-form-modal" onClose={onClose} showClose>
@@ -43,13 +43,15 @@ export function EnrollmentFormModal({ onClose, onSaved }: { onClose: () => void;
           Program
           <select value={program} onChange={(event) => setProgram(event.target.value)}>
             {programs.map((item) => (
-              <option key={item.code}>{item.name}</option>
+              <option key={item.code} value={item.code}>
+                {item.name}
+              </option>
             ))}
           </select>
         </label>
       </div>
       <div className="selection-summary">
-        <strong>{program}</strong>
+        <strong>{selectedProgram?.name ?? program}</strong>
         <span>{selectedProgram && `${selectedProgram.type} · ${selectedProgram.department} · ${selectedProgram.duration}`}</span>
       </div>
       <div className="form-section-label">Step 3 — Academic Placement</div>

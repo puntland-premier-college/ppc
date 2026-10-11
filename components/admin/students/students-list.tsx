@@ -10,6 +10,7 @@ import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
+import { resolveProgramName } from '@/data/resolve'
 import { students } from '@/data/students'
 import { getInitials } from '@/lib/format'
 import type { Student } from '@/types'
@@ -120,7 +121,7 @@ export function AdminStudents() {
                       </td>
                       <td>{item.id}</td>
                       <td>{item.email}</td>
-                      <td>{item.program}</td>
+                      <td>{resolveProgramName(item.programId)}</td>
                       <td>{item.enrollment}</td>
                       <td>{item.date}</td>
                       <td>
@@ -158,7 +159,7 @@ export function AdminStudents() {
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
-                  <p>{item.program}</p>
+                  <p>{resolveProgramName(item.programId)}</p>
                   <small>
                     {item.enrollment} · Registered {item.date}
                   </small>
@@ -184,7 +185,7 @@ export function AdminStudents() {
           <div className="managed-student-empty">
             <Users />
             <h2>No students match your filters.</h2>
-            <p>Students registered on PPG will appear here.</p>
+            <p>Students registered on PPC will appear here.</p>
             <button className="button" onClick={clear}>
               Clear Filters
             </button>

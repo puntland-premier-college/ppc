@@ -1,0 +1,1034 @@
+---
+description: Core architecture and development rules for the PPC E-Learning Platform
+alwaysApply: true
+---
+
+# PPC — PROJECT DEVELOPMENT RULES
+
+## 1. PROJECT IDENTITY
+
+This project is for:
+
+PPC — Puntland Premier College
+
+Always use:
+
+PPC
+Puntland Premier College
+
+Never use:
+PPG
+
+The official project/product terminology is PPC.
+
+---
+
+## 2. PROJECT PURPOSE
+
+PPC is an e-learning platform for:
+
+- Bachelor Degree Programs
+- Diploma Programs
+- Short Courses
+
+The platform contains:
+
+- Public Website
+- Student Portal
+- Instructor Portal
+- Admin Portal
+- Academic programs
+- Courses
+- Modules
+- Lessons
+- Learning materials
+- Assignments
+- Exams
+- Results
+- Live classes
+- Attendance
+- Student progress
+- Certificates
+- Finance and payments
+- Notifications
+
+---
+
+# 3. CURRENT ARCHITECTURE
+
+The application is a Next.js application.
+
+Current conceptual structure:
+
+app/
+components/
+config/
+data/
+types/
+lib/
+hooks/
+public/
+styles/
+
+Keep the existing architecture unless there is a clear technical reason to change it.
+
+Do not perform large architectural rewrites without first understanding the existing implementation.
+
+---
+
+# 4. PORTAL SEPARATION
+
+PPC has four major application areas:
+
+## Public
+
+Public website and publicly accessible pages.
+
+## Student
+
+Student portal.
+
+Current areas include:
+
+- Overview
+- My Programs
+- Calendar
+- Results
+- Finance
+- Profile
+
+## Instructor
+
+Instructor portal.
+
+Current areas include:
+
+- Overview
+- My Courses
+- Course Management
+- Lesson Editor
+- Assignments & Grading
+- Live Classes
+- Students & Progress
+- Profile
+
+## Admin
+
+Admin portal.
+
+Current areas include:
+
+- Overview
+- Students
+- Instructors
+- Programs & Academic Structure
+- Courses
+- Enrollment
+- Exams & Results
+- Finance
+- Certificates
+- Reports
+- Profile & Settings
+
+Keep portal-specific components inside their appropriate component directories.
+
+---
+
+# 5. ROUTING
+
+Use real Next.js routes.
+
+Do not recreate the old monolithic approach where multiple screens are controlled by boolean state.
+
+Pages should remain route-based.
+
+Use proper dynamic routes where appropriate.
+
+Examples:
+
+/student/programs
+/student/finance
+/student/results
+
+/instructor/courses/[courseCode]
+/instructor/assignments/[assignmentId]
+
+/admin/students
+/admin/courses
+/admin/enrollments
+/admin/exams/[id]
+/admin/finance/invoices/[invoiceId]
+
+Unknown dynamic IDs should return a proper 404.
+
+---
+
+# 6. UI / DESIGN SYSTEM
+
+The existing PPC UI is approved.
+
+DO NOT redesign the application unless explicitly requested.
+
+Preserve:
+
+- PPC navy blue
+- PPC orange
+- Typography hierarchy
+- Existing spacing system
+- Existing sidebar
+- Existing navigation
+- Existing tables
+- Existing cards
+- Existing dialogs
+- Existing buttons
+- Existing status badges
+- Existing responsive behavior
+
+Do not introduce a new design system.
+
+Do not introduce unnecessary:
+
+- gradients
+- oversized cards
+- excessive rounded containers
+- excessive whitespace
+- decorative elements
+- animations
+
+The interface should remain professional, compact, readable, and suitable for a college/e-learning platform.
+
+---
+
+# 7. TYPOGRAPHY
+
+The current typography has already been refined for readability.
+
+Do not globally change font sizes without explicit instruction.
+
+Do not make text significantly smaller.
+
+Do not introduce page-specific typography systems when a shared style already exists.
+
+Prefer existing shared typography patterns.
+
+---
+
+# 8. LAYOUT AND SPACING
+
+The current sidebar/content spacing has already been intentionally refined.
+
+Do not introduce large empty spaces between:
+
+Sidebar
+and
+Main Content.
+
+Do not use arbitrary negative margins to fix layout problems.
+
+If a layout problem occurs:
+
+1. Find the root cause.
+2. Inspect the shared layout/container.
+3. Fix the shared implementation where appropriate.
+
+Do not patch the same spacing problem independently on multiple pages.
+
+---
+
+# 9. COMPONENT REUSE
+
+Prefer existing shared components.
+
+Existing shared components include patterns such as:
+
+- PortalShell
+- PageHeader
+- StatGrid
+- StatusBadge
+- SearchInput
+- FilterTabs
+- Modal
+- Notice
+- NavButton
+- Logo
+
+Before creating a new component:
+
+1. Search the existing components.
+2. Determine whether an existing component can be reused.
+3. Extend an existing component if appropriate.
+4. Only create a new component when it provides genuine value.
+
+Do not create duplicate components that perform the same job.
+
+---
+
+# 10. DATA AND UI SEPARATION
+
+Keep data separate from presentation.
+
+Mock data belongs in:
+
+data/
+
+Types belong in:
+
+types/
+
+Shared utilities belong in:
+
+lib/
+
+Do not place large mock-data arrays directly inside page components.
+
+Do not duplicate the same entity data across multiple components.
+
+---
+
+# 11. ID-BASED RELATIONSHIPS
+
+This is a critical rule.
+
+Entity relationships must use IDs, not display names.
+
+Examples:
+
+GOOD:
+
+studentId
+programId
+courseId
+courseCode
+instructorId
+enrollmentId
+examId
+assignmentId
+liveClassId
+paymentId
+invoiceId
+
+BAD:
+
+studentName as relationship key
+programName as relationship key
+courseName as relationship key
+instructorName as relationship key
+
+Display names may be resolved for presentation.
+
+Relationships must remain ID-based.
+
+---
+
+# 12. CURRENT MOCK DATA ARCHITECTURE
+
+The current project uses typed mock data.
+
+Do not remove mock data until real backend data replaces it.
+
+Mock data should remain realistic and relational.
+
+Existing ID conventions include:
+
+Students:
+PPC-2026-xxx
+
+Instructors:
+INS-2026-xxx
+
+Enrollments:
+ENR-2026-xxx
+
+Assignments:
+ASG-2026-xxx
+
+Exams:
+EXM-2026-xxx
+
+Live classes:
+LIV-2026-xxx
+
+Programs:
+BCS
+BBA
+DBA
+GDS
+
+Course codes include examples such as:
+
+CS101
+BUS102
+ACC101
+MKT201
+ENG101
+
+Do not randomly change existing IDs.
+
+---
+
+# 13. DATA LOOKUPS
+
+Use existing lookup/resolve helpers where appropriate.
+
+Examples include:
+
+getStudent
+getCourse
+getCourseModules
+getCoursePreview
+getProgramStructure
+getShortCourseStructure
+getAcademicYear
+getSemester
+
+and resolve helpers such as:
+
+resolveProgramName
+resolveCourseName
+resolveStudentName
+resolveEnrollmentStudent
+resolveEnrollmentProgram
+resolveExamResult
+
+Do not duplicate lookup logic unnecessarily inside components.
+
+---
+
+# 14. ACADEMIC STRUCTURE
+
+PPC supports different academic structures.
+
+Bachelor/Diploma:
+
+Program
+→ Academic Year
+→ Semester
+→ Course
+→ Module
+→ Lesson
+
+Short Course:
+
+Program
+→ Module
+→ Lesson
+→ Assessment
+→ Certificate
+
+Do not force Academic Year/Semester onto Short Courses where they do not apply.
+
+Do not assume every program has the same structure.
+
+Do not reuse one program's academic structure for another program.
+
+---
+
+# 15. COURSE ARCHITECTURE
+
+Keep these concepts separate:
+
+Course
+Course Offering
+
+A Course represents the reusable course definition.
+
+A Course Offering represents a course being delivered in a specific academic context, such as:
+
+- semester
+- instructor
+- academic period
+
+Do not add instructor-specific data directly to the reusable Course entity unless explicitly required by the architecture.
+
+---
+
+# 16. ENROLLMENT
+
+Keep these concepts separate:
+
+Program Enrollment
+Course Enrollment
+
+A student may be enrolled in a program and then enrolled in individual course offerings.
+
+Do not collapse these concepts into one generic enrollment record.
+
+---
+
+# 17. FINANCE
+
+PPC includes a Finance module.
+
+Current UI is mock-only.
+
+Finance includes:
+
+- Fee Structures
+- Invoices
+- Payments
+- Payment Transactions
+- Receipts
+
+Conceptual flow:
+
+Fee Structure
+→ Enrollment
+→ Invoice
+→ Payment
+→ Transaction
+→ Receipt
+
+Support partial payments.
+
+Example:
+
+Invoice = $300
+
+Payment 1 = $100
+Payment 2 = $50
+Payment 3 = $150
+
+Total Paid = $300
+Balance = $0
+
+Never assume one invoice can only have one payment.
+
+---
+
+# 18. WAafi PAYMENT INTEGRATION
+
+Waafi is the planned payment integration layer.
+
+PPC plans to support payment methods including:
+
+- Sahal
+- Zaad
+- EVC Plus
+
+The intended architecture is:
+
+PPC
+→ Waafi API
+→ Supported payment services
+
+Do NOT create separate direct integrations for Sahal, Zaad and EVC Plus unless explicitly requested.
+
+Do not expose payment credentials in frontend code.
+
+Do not place API secrets in client components.
+
+Do not call Waafi directly from browser/client-side code.
+
+Future payment integration must use a secure server-side/backend layer.
+
+Currently:
+
+Waafi is NOT connected.
+
+Do not add:
+
+- Waafi API keys
+- Waafi environment variables
+- live payment calls
+- webhook handlers
+
+unless explicitly requested.
+
+---
+
+# 19. FINANCE DATA RELATIONSHIPS
+
+Finance entities should use IDs.
+
+Conceptually:
+
+Invoice:
+- studentId
+- enrollmentId
+- feeStructureId
+
+Payment:
+- invoiceId
+- studentId
+
+Receipt:
+- paymentId
+- invoiceId
+- studentId
+
+Provider transaction data should be kept separate from the core payment record when appropriate.
+
+---
+
+# 20. SUPABASE
+
+Supabase is planned for the real backend.
+
+However:
+
+Do NOT connect Supabase automatically.
+
+Do NOT create:
+
+- tables
+- migrations
+- RLS policies
+- auth flows
+- storage buckets
+- database triggers
+
+unless the task explicitly requests them.
+
+Before implementing Supabase:
+
+- understand the existing types
+- understand relationships
+- preserve ID-based relationships
+- preserve existing UI contracts
+
+---
+
+# 21. AUTHENTICATION
+
+Authentication will eventually use Supabase Auth.
+
+Expected conceptual roles:
+
+- student
+- instructor
+- admin
+
+Do not implement authentication merely because a page needs user information.
+
+Do not hardcode production authorization logic in the frontend.
+
+Frontend role visibility is not a security boundary.
+
+Actual authorization must eventually be enforced server-side/database-side.
+
+---
+
+# 22. RLS / SECURITY
+
+When Supabase is eventually introduced:
+
+Never treat frontend route separation as security.
+
+Security must be enforced through:
+
+- authentication
+- server-side checks
+- database policies
+- Row Level Security
+
+Students must only access their own protected records.
+
+Instructors must only access records they are authorized to manage.
+
+Admins may have broader access according to the final permission model.
+
+Do not implement RLS until the final database relationships and role model are agreed upon.
+
+---
+
+# 23. SERVER / CLIENT BOUNDARIES
+
+Prefer Server Components by default.
+
+Use "use client" only when client-side behavior is actually required.
+
+Examples:
+
+- interactive forms
+- dialogs
+- local state
+- browser APIs
+- interactive tables
+
+Do not add "use client" unnecessarily.
+
+Do not move entire pages to the client just because one child component is interactive.
+
+---
+
+# 24. DATA ACCESS LAYER
+
+When real backend integration begins, data access should be separated from presentation.
+
+Current mock lookup functions may eventually become asynchronous data-access functions.
+
+Conceptually:
+
+UI
+↓
+Data Access Layer
+↓
+Supabase
+
+Components should not contain raw database queries everywhere.
+
+Do not introduce a repository/service abstraction prematurely.
+
+Introduce it when the real data layer is being implemented.
+
+---
+
+# 25. FORMS
+
+Current prototype forms may use local/mock state.
+
+When real persistence is introduced:
+
+- validate inputs
+- use proper form state
+- handle server errors
+- handle loading states
+- handle success states
+- handle validation errors
+
+Do not silently submit invalid data.
+
+Do not use uncontrolled form behavior as the final production implementation when persistence is required.
+
+---
+
+# 26. ERROR HANDLING
+
+Do not hide errors.
+
+Do not use:
+
+@ts-ignore
+
+unless explicitly justified.
+
+Do not use:
+
+any
+
+as a shortcut to bypass type errors.
+
+Prefer correct TypeScript types.
+
+For missing records:
+
+return / render a proper 404 where appropriate.
+
+For failed operations:
+
+show a meaningful error state.
+
+---
+
+# 27. TYPESCRIPT
+
+TypeScript is required.
+
+Do not introduce unnecessary `any`.
+
+Prefer explicit domain types.
+
+Avoid duplicating types across files.
+
+Before creating a new type:
+
+search the existing `types/` directory.
+
+Extend existing types where appropriate.
+
+---
+
+# 28. DEPENDENCIES
+
+Do not install a new npm package simply because it is convenient.
+
+Before adding a dependency:
+
+1. Check whether the project already has equivalent functionality.
+2. Check whether existing libraries can solve the problem.
+3. Only add a dependency if it provides clear value.
+
+Do not remove dependencies without checking usage.
+
+---
+
+# 29. CSS
+
+The existing global CSS is large and design-sensitive.
+
+Do not perform large CSS rewrites casually.
+
+Do not delete CSS rules simply because they appear unused without verifying them.
+
+Prefer small, targeted changes.
+
+Do not create duplicate global styles when an existing utility/component style can be reused.
+
+---
+
+# 30. RESPONSIVE DESIGN
+
+PPC must work across:
+
+- Desktop
+- Laptop
+- Tablet
+- Mobile
+
+Do not fix desktop layouts by breaking mobile layouts.
+
+Tables may use horizontal scrolling when appropriate.
+
+Dialogs and forms must remain usable on smaller screens.
+
+---
+
+# 31. ACCESSIBILITY
+
+Preserve and improve accessibility where appropriate.
+
+Use:
+
+- semantic HTML
+- accessible labels
+- keyboard navigation
+- proper focus handling
+- accessible dialogs
+- meaningful button labels
+- alt text for meaningful images
+
+Do not sacrifice accessibility for visual shortcuts.
+
+---
+
+# 32. EXISTING FUNCTIONALITY
+
+When adding a feature:
+
+Do not break existing routes or functionality.
+
+Before making large changes:
+
+Understand how the existing feature works.
+
+Prefer incremental changes.
+
+After significant changes:
+
+Run:
+
+- TypeScript
+- production build
+
+and verify affected routes.
+
+---
+
+# 33. NO UNREQUESTED FEATURES
+
+Do not add features merely because they might be useful.
+
+Examples:
+
+Do not automatically add:
+
+- payment gateways
+- notifications
+- email
+- WhatsApp
+- Google Meet API
+- AI
+- analytics
+- file storage
+- authentication
+
+unless explicitly requested.
+
+Follow the current task.
+
+---
+
+# 34. NO UNREQUESTED REDESIGN
+
+Do not redesign an existing page while implementing a backend or data feature.
+
+If a feature requires a UI addition:
+
+match the existing PPC design.
+
+Do not replace existing layouts without explicit instruction.
+
+---
+
+# 35. DATABASE DESIGN RULE
+
+Before creating database tables:
+
+Do not guess relationships.
+
+First inspect:
+
+- current types
+- current mock data
+- current UI requirements
+- existing entity relationships
+
+The final database schema must be designed deliberately before migrations are created.
+
+---
+
+# 36. DATABASE NAMING
+
+When database work begins, prefer consistent PostgreSQL naming.
+
+Use:
+
+snake_case
+
+Examples:
+
+student_profiles
+course_offerings
+academic_years
+course_modules
+lesson_materials
+exam_results
+fee_structures
+payment_transactions
+
+Frontend TypeScript can continue using camelCase where appropriate.
+
+Map database fields cleanly rather than mixing naming conventions randomly.
+
+---
+
+# 37. PAYMENT SECURITY
+
+Never:
+
+- expose API keys
+- expose secrets
+- store secrets in mock data
+- call payment provider APIs from browser code
+- trust client-provided payment success
+- mark an invoice as paid solely because the frontend says so
+
+Real payment confirmation must eventually come from trusted backend/provider verification.
+
+---
+
+# 38. GIT / CHANGES
+
+Keep changes focused.
+
+Do not mix unrelated refactors with feature implementation.
+
+Before large changes:
+
+inspect the current state.
+
+After changes:
+
+run validation.
+
+Prefer small logical commits.
+
+Do not reset or overwrite unrelated work.
+
+---
+
+# 39. WHEN SOMETHING IS UNCLEAR
+
+Do not invent business rules.
+
+If the requirement is ambiguous and it affects:
+
+- database relationships
+- financial calculations
+- permissions
+- authentication
+- payment processing
+- academic rules
+
+stop and clearly identify the ambiguity before implementing a risky assumption.
+
+For purely visual details, follow the existing design system.
+
+---
+
+# 40. DEVELOPMENT PRIORITY
+
+When implementing PPC features, follow this general priority:
+
+1. Preserve existing functionality
+2. Preserve data integrity
+3. Preserve security
+4. Reuse existing architecture
+5. Maintain type safety
+6. Maintain UI consistency
+7. Add the requested feature
+8. Refactor only where necessary
+
+Do not sacrifice data integrity or security for speed.
+
+---
+
+# 41. CURRENT PROJECT STATE
+
+At the time these rules were created:
+
+- v0 frontend has been cleaned up
+- routes have been separated
+- shared components have been extracted
+- mock data is ID-based
+- program structures are separated
+- course structures are separated
+- Finance UI exists
+- Finance uses mock data
+- Waafi is NOT connected
+- Supabase is NOT connected
+- Authentication is NOT implemented
+- Database schema is NOT implemented
+- RLS is NOT implemented
+
+Respect this state.
+
+Do not assume backend functionality exists.
+
+---
+
+# 42. BEFORE ANY MAJOR CHANGE
+
+For any major architectural change:
+
+1. Inspect the relevant existing files.
+2. Understand current behavior.
+3. Identify dependencies.
+4. Make the smallest appropriate change.
+5. Run TypeScript.
+6. Run the production build.
+7. Report what changed.
+
+Do not blindly rewrite working code.
+
+---
+
+# 43. FINAL PRINCIPLE
+
+PPC should evolve from:
+
+v0 prototype
+→ organized frontend
+→ stable domain model
+→ Supabase database
+→ authentication
+→ RLS/security
+→ real data
+→ payment integration
+→ production platform
+
+Each phase should be completed cleanly before introducing the next major layer.
+
+Do not skip architectural steps.
+Do not introduce backend complexity prematurely.
+Do not break the existing PPC UI while implementing backend functionality.

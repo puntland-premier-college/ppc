@@ -10,12 +10,16 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { programStructure, shortCourseModules } from '@/data/programs'
-import type { Program } from '@/types'
+import { getProgramStructure, getShortCourseStructure, getStructureCourseName } from '@/data/programs'
+import { resolveInstructorDisplayName } from '@/data/resolve'
+import type { AcademicYear, Program } from '@/types'
 
 export function AdminProgramDetails({ program }: { program: Program }) {
-  const [years, setYears] = useState(program.type === 'Short Course' ? [] : programStructure)
-  const [expanded, setExpanded] = useState<string[]>(program.type === 'Short Course' ? [] : ['Year 1', 'Year 2'])
+  const shortModules = getShortCourseStructure(program.code)
+  const [years, setYears] = useState<AcademicYear[]>(program.type === 'Short Course' ? [] : getProgramStructure(program.code))
+  const [expanded, setExpanded] = useState<string[]>(
+    program.type === 'Short Course' ? [] : getProgramStructure(program.code).slice(0, 2).map((year) => year.id),
+  )
   const [moduleOpen, setModuleOpen] = useState(false)
   const [courseOpen, setCourseOpen] = useState(false)
   const [notice, setNotice] = useState('')
@@ -23,16 +27,20 @@ export function AdminProgramDetails({ program }: { program: Program }) {
   const toggle = (key: string) =>
     setExpanded((current) => (current.includes(key) ? current.filter((item) => item !== key) : [...current, key]))
   const addYear = () => {
-    setYears((current) => [
-      ...current,
-      {
-        name: `Year ${current.length + 1}`,
-        semesters: [
-          { name: 'Semester 1', courses: [] },
-          { name: 'Semester 2', courses: [] },
-        ],
-      },
-    ])
+    setYears((current) => {
+      const nextNumber = current.length + 1
+      return [
+        ...current,
+        {
+          id: `${program.code}-Y${nextNumber}`,
+          name: `Year ${nextNumber}`,
+          semesters: [
+            { id: `${program.code}-Y${nextNumber}-S1`, name: 'Semester 1', courses: [] },
+            { id: `${program.code}-Y${nextNumber}-S2`, name: 'Semester 2', courses: [] },
+          ],
+        },
+      ]
+    })
     setNotice('Academic year added successfully.')
   }
   return (
@@ -102,8 +110,8 @@ export function AdminProgramDetails({ program }: { program: Program }) {
               <b>→</b>
               <span>Certificate</span>
             </div>
-            {shortCourseModules.map((module) => (
-              <div className="short-module-row" key={module.name}>
+            {shortModules.map((module) => (
+              <div className="short-module-row" key={module.id}>
                 <span className="module-index">{module.name.split(':')[0]}</span>
                 <div>
                   <strong>{module.name.split(': ')[1]}</strong>
@@ -142,10 +150,10 @@ export function AdminProgramDetails({ program }: { program: Program }) {
             </div>
             {years.length ? (
               years.map((year) => (
-                <div className="academic-year-block" key={year.name}>
-                  <button className="academic-year-heading" onClick={() => toggle(year.name)} aria-expanded={expanded.includes(year.name)}>
+                <div className="academic-year-block" key={year.id}>
+                  <button className="academic-year-heading" onClick={() => toggle(year.id)} aria-expanded={expanded.includes(year.id)}>
                     <span>
-                      <ChevronDown className={expanded.includes(year.name) ? 'rotate-chevron' : ''} />
+                      <ChevronDown className={expanded.includes(year.id) ? 'rotate-chevron' : ''} />
                       <strong>{year.name}</strong>
                     </span>
                     <small>
@@ -153,10 +161,10 @@ export function AdminProgramDetails({ program }: { program: Program }) {
                       courses
                     </small>
                   </button>
-                  {expanded.includes(year.name) && (
+                  {expanded.includes(year.id) && (
                     <div className="semester-list">
                       {year.semesters.map((semester) => (
-                        <div className="semester-block" key={semester.name}>
+                        <div className="semester-block" key={semester.id}>
                           <div className="semester-heading">
                             <div>
                               <strong>{semester.name}</strong>
@@ -174,12 +182,12 @@ export function AdminProgramDetails({ program }: { program: Program }) {
                           </div>
                           {semester.courses.length ? (
                             semester.courses.map((course) => (
-                              <div className="structure-course-row" key={course.code}>
-                                <span className="course-code-badge">{course.code}</span>
+                              <div className="structure-course-row" key={course.courseCode}>
+                                <span className="course-code-badge">{course.courseCode}</span>
                                 <div>
-                                  <strong>{course.name}</strong>
+                                  <strong>{getStructureCourseName(course.courseCode)}</strong>
                                   <span>
-                                    {course.instructor} · {course.credits} credits · Lessons
+                                    {resolveInstructorDisplayName(course.instructorId)} · {course.credits} credits · Lessons
                                   </span>
                                 </div>
                                 <span className="student-status active">Active</span>

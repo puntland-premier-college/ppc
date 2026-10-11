@@ -2,11 +2,11 @@ import type { RosterStudent, Student, StudentProfile, StudentProgram } from '@/t
 
 export const students: Student[] = [
   {
-    id: 'PPG-2026-001',
+    id: 'PPC-2026-001',
     name: 'Ahmed Mohamed',
     email: 'ahmed@example.com',
     phone: '+254 712 345 678',
-    program: 'Bachelor of Computer Science',
+    programId: 'BCS',
     type: 'Bachelor',
     enrollment: 'Enrolled',
     date: '10 Sep 2026',
@@ -14,11 +14,11 @@ export const students: Student[] = [
     progress: 24,
   },
   {
-    id: 'PPG-2026-024',
+    id: 'PPC-2026-024',
     name: 'Mary Wanjiku',
     email: 'mary@example.com',
     phone: '+254 723 456 789',
-    program: 'Bachelor of Business Administration',
+    programId: 'BBA',
     type: 'Bachelor',
     enrollment: 'Enrolled',
     date: '10 Sep 2026',
@@ -26,11 +26,11 @@ export const students: Student[] = [
     progress: 38,
   },
   {
-    id: 'PPG-2026-031',
+    id: 'PPC-2026-031',
     name: 'Brian Otieno',
     email: 'brian@example.com',
     phone: '+254 734 567 890',
-    program: 'Bachelor of Computer Science',
+    programId: 'BCS',
     type: 'Bachelor',
     enrollment: 'Enrolled',
     date: '28 Sep 2026',
@@ -38,11 +38,11 @@ export const students: Student[] = [
     progress: 12,
   },
   {
-    id: 'PPG-2026-044',
+    id: 'PPC-2026-044',
     name: 'Amina Hassan',
     email: 'amina@example.com',
     phone: '+254 745 678 901',
-    program: 'Diploma in Business Administration',
+    programId: 'DBA',
     type: 'Diploma',
     enrollment: 'Enrolled',
     date: '27 Sep 2026',
@@ -50,16 +50,28 @@ export const students: Student[] = [
     progress: 56,
   },
   {
-    id: 'PPG-2026-052',
+    id: 'PPC-2026-052',
     name: 'Kevin Mwangi',
     email: 'kevin@example.com',
     phone: '+254 756 789 012',
-    program: 'Graphic Design Short Course',
+    programId: 'GDS',
     type: 'Short Course',
     enrollment: 'Not Enrolled',
     date: '21 Sep 2026',
     status: 'Suspended',
     progress: 0,
+  },
+  {
+    id: 'PPC-2026-148',
+    name: 'Abdulqadir Mohamed',
+    email: 'abdulqadir.mohamed@ppc.ac.ke',
+    phone: '+254 712 345 678',
+    programId: 'BBA',
+    type: 'Bachelor',
+    enrollment: 'Enrolled',
+    date: '01 Sep 2026',
+    status: 'Active',
+    progress: 68,
   },
 ]
 
@@ -68,50 +80,45 @@ export const recentStudents = students.slice(0, 4)
 /** Students enrolled in the signed-in instructor's courses. */
 export const rosterStudents: RosterStudent[] = [
   {
-    id: 'PPG-2026-001',
-    name: 'Ahmed Mohamed',
-    course: 'Programming Fundamentals',
-    program: 'Bachelor of Computer Science',
+    id: 'PPC-2026-001',
+    courseCode: 'CS101',
+    programId: 'BCS',
     progress: 72,
     assignments: '8 / 10',
     activity: '2 days ago',
     status: 'Active',
   },
   {
-    id: 'PPG-2026-024',
-    name: 'Mary Wanjiku',
-    course: 'Business Communication',
-    program: 'Bachelor of Business Administration',
+    id: 'PPC-2026-024',
+    courseCode: 'BUS102',
+    programId: 'BBA',
     progress: 84,
     assignments: '9 / 10',
     activity: 'Today',
     status: 'Active',
   },
   {
-    id: 'PPG-2026-031',
-    name: 'Brian Otieno',
-    course: 'Programming Fundamentals',
-    program: 'Bachelor of Computer Science',
+    id: 'PPC-2026-031',
+    courseCode: 'CS101',
+    programId: 'BCS',
     progress: 48,
     assignments: '5 / 10',
     activity: '8 days ago',
     status: 'Active',
   },
   {
-    id: 'PPG-2026-044',
-    name: 'Amina Hassan',
-    course: 'Introduction to Accounting',
-    program: 'Diploma in Business Administration',
+    id: 'PPC-2026-044',
+    courseCode: 'ACC101',
+    programId: 'DBA',
     progress: 61,
     assignments: '6 / 10',
     activity: '4 days ago',
     status: 'Active',
   },
   {
-    id: 'PPG-2026-052',
-    name: 'Kevin Mwangi',
-    course: 'Marketing Principles',
-    program: 'Graphic Design Short Course',
+    id: 'PPC-2026-052',
+    courseCode: 'MKT201',
+    programId: 'GDS',
     progress: 22,
     assignments: '2 / 10',
     activity: '21 days ago',
@@ -121,20 +128,21 @@ export const rosterStudents: RosterStudent[] = [
 
 /** The signed-in student in the student portal. */
 export const currentStudent: StudentProfile = {
-  id: 'PPG-2026-148',
+  id: 'PPC-2026-148',
   name: 'Abdulqadir Mohamed',
   initials: 'AM',
-  email: 'abdulqadir.mohamed@ppg.ac.ke',
+  email: 'abdulqadir.mohamed@ppc.ac.ke',
   phone: '+254 712 345 678',
   dateOfBirth: '1998-04-12',
   location: 'Nairobi, Kenya',
-  program: 'Bachelor of Business Administration',
+  programId: 'BBA',
   department: 'Business & Management',
   academicYear: 'Year 1 · 2026',
 }
 
 export const studentPrograms: StudentProgram[] = [
   {
+    programId: 'BBA',
     title: 'Bachelor of Business Administration',
     type: 'Bachelor Degree',
     label: 'BBA · Year 1',
@@ -146,6 +154,7 @@ export const studentPrograms: StudentProgram[] = [
     accent: 'navy',
   },
   {
+    programId: 'PME',
     title: 'Project Management Essentials',
     type: 'Short Course',
     label: 'Short Course',
@@ -157,6 +166,7 @@ export const studentPrograms: StudentProgram[] = [
     accent: 'orange',
   },
   {
+    programId: 'DWF',
     title: 'Digital Workplace Foundations',
     type: 'Short Course',
     label: 'Short Course',
@@ -175,4 +185,8 @@ export function getStudent(id: string) {
 
 export function getRosterStudent(id: string) {
   return rosterStudents.find((student) => student.id === id)
+}
+
+export function getStudentName(id: string) {
+  return getStudent(id)?.name ?? id
 }

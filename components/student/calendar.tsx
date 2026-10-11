@@ -102,7 +102,7 @@ export function StudentCalendar() {
                   <div className="event-details">
                     <strong>{event.title}</strong>
                     <span>{event.time}</span>
-                    <small>{event.course}</small>
+                    <small>{event.label}</small>
                   </div>
                   <button className="outline-button event-action">{event.action}</button>
                 </article>

@@ -4,8 +4,9 @@ import { FileText } from 'lucide-react'
 import { useState } from 'react'
 
 import { Modal } from '@/components/shared/modal'
-import { submissions } from '@/data/assessments'
+import { getSubmissionsForAssignment } from '@/data/assessments'
 import { teachingCourses } from '@/data/courses'
+import { resolveStudentName } from '@/data/resolve'
 import type { Assignment } from '@/types'
 
 export function AssignmentModal({
@@ -20,7 +21,8 @@ export function AssignmentModal({
   onSaved: () => void
 }) {
   const [score, setScore] = useState('84')
-  const submission = submissions[0]
+  const submission = getSubmissionsForAssignment(assignment.id)[0]
+  const submissionName = submission ? resolveStudentName(submission.studentId) : 'Student'
   return (
     <Modal className="assignment-modal" onClose={onClose} showClose closeOnBackdrop>
       {type === 'preview' ? (
@@ -44,7 +46,7 @@ export function AssignmentModal({
       ) : type === 'review' ? (
         <>
           <div className="eyebrow orange-text">Review submission</div>
-          <h2>{submission.name}</h2>
+          <h2>{submissionName}</h2>
           <p className="modal-muted">
             {submission.studentId} · {assignment.title}
           </p>
@@ -102,9 +104,11 @@ export function AssignmentModal({
             </label>
             <label>
               Course
-              <select defaultValue={assignment.course}>
+              <select defaultValue={assignment.courseCode}>
                 {teachingCourses.map((course) => (
-                  <option key={course.code}>{course.name}</option>
+                  <option key={course.code} value={course.code}>
+                    {course.name}
+                  </option>
                 ))}
               </select>
             </label>

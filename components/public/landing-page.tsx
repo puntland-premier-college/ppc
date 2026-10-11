@@ -87,7 +87,7 @@ export function LandingPage() {
               <div className="eyebrow orange-text">Find your direction</div>
               <h2>Programs that move you forward.</h2>
             </div>
-            <p>From your first qualification to your next professional milestone, there&apos;s a path for you at PPG.</p>
+            <p>From your first qualification to your next professional milestone, there&apos;s a path for you at PPC.</p>
           </div>
           <div className="program-toolbar">
             <div className="search-field">
@@ -109,11 +109,11 @@ export function LandingPage() {
         </section>
         <section className="section feature-section" id="how-it-works">
           <div className="feature-intro">
-            <div className="eyebrow orange-text">The PPG difference</div>
+            <div className="eyebrow orange-text">The PPC difference</div>
             <h2>Education that fits the life you&apos;re building.</h2>
             <p>We make quality education more accessible, more practical, and more connected to the real world.</p>
             <a className="text-link" href="#about">
-              Discover PPG <ArrowRight />
+              Discover PPC <ArrowRight />
             </a>
           </div>
           <div className="steps">
@@ -144,7 +144,7 @@ export function LandingPage() {
           <div>
             <div className="eyebrow">Your next chapter starts here</div>
             <h2>Ready to take the next step?</h2>
-            <p>Find a program that matches your ambition and start learning with PPG.</p>
+            <p>Find a program that matches your ambition and start learning with PPC.</p>
           </div>
           <a className="button button-light" href="#programs">
             Explore programs <ArrowRight />
@@ -172,7 +172,7 @@ export function LandingPage() {
           </div>
         </div>
         <div className="footer-bottom">
-          <span>© 2026 PPG United Premier College</span>
+          <span>© 2026 Puntland Premier College</span>
           <span>Built for learners with purpose.</span>
         </div>
       </footer>

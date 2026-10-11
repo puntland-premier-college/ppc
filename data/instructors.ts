@@ -62,26 +62,23 @@ export const instructors: Instructor[] = [
 /** Courses shown as assigned on the admin instructor details page. */
 export const instructorAssignedCourses: AssignedCourse[] = [
   {
-    code: 'CS101',
-    name: 'Programming Fundamentals',
-    program: 'Bachelor of Computer Science',
-    semester: 'Year 1 — Semester 1',
+    courseCode: 'CS101',
+    programId: 'BCS',
+    placement: 'Year 1 — Semester 1',
     students: 32,
     status: 'Active',
   },
   {
-    code: 'CS204',
-    name: 'Data Structures & Algorithms',
-    program: 'Bachelor of Computer Science',
-    semester: 'Year 2 — Semester 1',
+    courseCode: 'CS204',
+    programId: 'BCS',
+    placement: 'Year 2 — Semester 1',
     students: 28,
     status: 'Active',
   },
   {
-    code: 'CS305',
-    name: 'Software Engineering',
-    program: 'Bachelor of Computer Science',
-    semester: 'Year 3 — Semester 2',
+    courseCode: 'CS305',
+    programId: 'BCS',
+    placement: 'Year 3 — Semester 2',
     students: 26,
     status: 'Active',
   },
@@ -93,7 +90,7 @@ export const currentInstructor: InstructorProfile = {
   name: 'Dr. Ahmed Mohamed',
   firstName: 'Ahmed',
   initials: 'AM',
-  email: 'ahmed.mohamed@ppg.ac.ke',
+  email: 'ahmed.mohamed@ppc.ac.ke',
   phone: '+254 712 345 678',
   dateOfBirth: '1988-03-14',
   location: 'Nairobi, Kenya',
@@ -110,5 +107,19 @@ export function getInstructor(id: string) {
 }
 
 export function getInstructorByName(name: string) {
-  return instructors.find((instructor) => instructor.name === name)
+  const normalized = name.replace(/^Dr\.\s*/, '')
+  return instructors.find((instructor) => instructor.name === name || instructor.name === normalized)
+}
+
+export function getInstructorName(id: string) {
+  const instructor = getInstructor(id)
+  return instructor ? instructor.name : 'Unassigned'
+}
+
+export function getInstructorDisplayName(id: string) {
+  const instructor = getInstructor(id)
+  if (!instructor) return 'Unassigned'
+  return instructor.title.includes('Senior') || instructor.title.includes('Lecturer')
+    ? `Dr. ${instructor.name}`
+    : instructor.name
 }

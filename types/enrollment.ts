@@ -4,14 +4,13 @@ export type EnrollmentStatus = 'Pending' | 'Active' | 'Completed' | 'Rejected'
 
 export interface Enrollment {
   id: string
-  student: string
   studentId: string
-  email: string
-  program: string
-  type: ProgramCategory
+  programId: string
   /** Empty for short courses, which use modules instead of years. */
-  year: string
-  semester: string
+  academicYearId: string
+  semesterId: string
   date: string
   status: EnrollmentStatus
+  /** Denormalized category for filters; always matches the related program. */
+  type: ProgramCategory
 }

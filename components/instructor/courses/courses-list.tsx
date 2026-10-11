@@ -10,6 +10,7 @@ import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { teachingCourses } from '@/data/courses'
+import { resolveProgramName } from '@/data/resolve'
 
 export function InstructorCourses() {
   const [filter, setFilter] = useState('All')
@@ -78,9 +79,9 @@ export function InstructorCourses() {
                 <div className="managed-course-body">
                   <div className="managed-course-top">
                     <div>
-                      <div className="eyebrow">{course.program}</div>
+                      <div className="eyebrow">{resolveProgramName(course.programId)}</div>
                       <h2>{course.name}</h2>
-                      <p>{course.semester}</p>
+                      <p>{course.placement}</p>
                     </div>
                     <button className="more-button" aria-label={`More options for ${course.name}`}>
                       <MoreHorizontal />

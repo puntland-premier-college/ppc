@@ -34,10 +34,9 @@ export interface InstructorProfile {
 }
 
 export interface AssignedCourse {
-  code: string
-  name: string
-  program: string
-  semester: string
+  courseCode: string
+  programId: string
+  placement: string
   students: number
   status: 'Active' | 'Draft'
 }

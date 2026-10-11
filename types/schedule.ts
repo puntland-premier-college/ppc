@@ -3,7 +3,8 @@ import type { Accent } from './common'
 export interface LiveClass {
   id: string
   title: string
-  course: string
+  courseCode: string
+  instructorId: string
   date: string
   time: string
   students: number
@@ -12,15 +13,15 @@ export interface LiveClass {
 }
 
 export interface AttendanceRecord {
+  liveClassId: string
   studentId: string
-  name: string
   status: 'Attended' | 'Not attended' | 'Pending'
 }
 
 /** Upcoming class shown on the instructor dashboard. */
 export interface ScheduledClass {
   liveClassId: string
-  course: string
+  courseCode: string
   title: string
   date: string
   students: number
@@ -33,7 +34,8 @@ export interface CalendarEvent {
   day: number
   time: string
   type: 'Live Class' | 'Quiz' | 'Assignment' | 'Exam'
-  course: string
+  /** Display label for the related course or program. */
+  label: string
   accent: Accent
   action: string
 }

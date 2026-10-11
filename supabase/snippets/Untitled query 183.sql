@@ -1,0 +1,29 @@
+
+
+SELECT 'submissions' AS table_name, count(*) AS row_count
+FROM public.submissions
+WHERE id = 'b2000000-0000-4000-8000-000000000071'
+
+UNION ALL
+
+SELECT 'assignments', count(*)
+FROM public.assignments
+WHERE id = 'b2000000-0000-4000-8000-000000000061'
+
+UNION ALL
+
+SELECT 'programs', count(*)
+FROM public.programs
+WHERE id = 'b2000000-0000-4000-8000-000000000001'
+
+UNION ALL
+
+SELECT 'profiles', count(*)
+FROM public.profiles
+WHERE id IN (
+  'a1000000-0000-4000-8000-000000000001',
+  'a1000000-0000-4000-8000-000000000002',
+  'a1000000-0000-4000-8000-000000000003',
+  'a1000000-0000-4000-8000-000000000004',
+  'a1000000-0000-4000-8000-000000000005'
+);

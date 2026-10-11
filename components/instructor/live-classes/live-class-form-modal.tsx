@@ -3,6 +3,7 @@
 import { Modal } from '@/components/shared/modal'
 import { teachingCourses } from '@/data/courses'
 import { toIsoDate } from '@/lib/format'
+
 import type { LiveClass } from '@/types'
 
 export function LiveClassFormModal({ liveClass, onClose, onSaved }: { liveClass: LiveClass; onClose: () => void; onSaved: () => void }) {
@@ -13,9 +14,11 @@ export function LiveClassFormModal({ liveClass, onClose, onSaved }: { liveClass:
       <div className="course-form-grid">
         <label>
           Course
-          <select defaultValue={liveClass.course}>
+          <select defaultValue={liveClass.courseCode}>
             {teachingCourses.map((course) => (
-              <option key={course.code}>{course.name}</option>
+              <option key={course.code} value={course.code}>
+                {course.name}
+              </option>
             ))}
           </select>
         </label>

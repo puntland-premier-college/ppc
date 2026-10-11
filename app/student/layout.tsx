@@ -5,8 +5,8 @@ import { PortalShell } from '@/components/layout/portal-shell'
 import { currentStudent } from '@/data/students'
 
 export const metadata: Metadata = {
-  title: { template: '%s | Student Portal | PPG', default: 'Student Portal' },
-  description: 'Your PPG learning dashboard, programs, calendar and results.',
+  title: { template: '%s | Student Portal | PPC', default: 'Student Portal' },
+  description: 'Your PPC learning dashboard, programs, calendar and results.',
 }
 
 export default function StudentLayout({ children }: { children: ReactNode }) {

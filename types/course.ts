@@ -6,9 +6,14 @@ export type CourseStatus = 'Active' | 'Draft' | 'Archived'
 export interface Course {
   code: string
   name: string
-  program: string
-  semester: string
-  instructor: string
+  programId: string
+  /** Empty string when unassigned. */
+  instructorId: string
+  /** Empty for short-course modules that are not year-based. */
+  academicYearId: string
+  semesterId: string
+  /** Display label such as "Year 1 — Semester 1" or "Module 1". */
+  placement: string
   department: string
   students: number
   lessons: number
@@ -22,8 +27,10 @@ export interface Course {
 export interface TeachingCourse {
   code: string
   name: string
-  program: string
-  semester: string
+  programId: string
+  academicYearId: string
+  semesterId: string
+  placement: string
   students: number
   lessons: number
   assignments: number
@@ -36,6 +43,7 @@ export interface TeachingCourse {
 export type LessonType = 'Video' | 'PDF' | 'Written Lesson' | 'Quiz' | 'Assignment'
 
 export interface Lesson {
+  id: string
   title: string
   type: LessonType
   duration: string
@@ -44,20 +52,23 @@ export interface Lesson {
 }
 
 export interface CourseModule {
+  id: string
+  courseCode: string
   number: number
   title: string
   lessons: Lesson[]
 }
 
+/** Compact preview shown on the admin course details page. */
 export interface ContentPreviewModule {
+  id: string
   name: string
-  lessons: { name: string; status: PublishStatus }[]
+  lessons: { id: string; name: string; status: PublishStatus }[]
 }
 
 /** One student's progress in one course. */
 export interface CourseProgress {
-  code: string
-  name: string
+  courseCode: string
   progress: number
   lessons: string
   assignments: string

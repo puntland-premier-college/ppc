@@ -1,6 +1,8 @@
 'use client'
 
 import { Modal } from '@/components/shared/modal'
+import { getExam } from '@/data/assessments'
+import { resolveExamResult } from '@/data/resolve'
 import type { ExamResult } from '@/types'
 
 export function ResultEditorModal({
@@ -12,17 +14,18 @@ export function ResultEditorModal({
   onClose: () => void
   onSaved: (message: string) => void
 }) {
+  const resolved = resolveExamResult(result, getExam(result.examId))
   return (
     <Modal className="result-editor-modal" onClose={onClose} showClose>
       <div className="eyebrow orange-text">Result management</div>
       <h2>Edit Student Result</h2>
       <div className="selection-summary">
-        <strong>{result.student}</strong>
+        <strong>{resolved.studentName}</strong>
         <span>
-          {result.studentId} · {result.program}
+          {result.studentId} · {resolved.programName}
         </span>
         <span>
-          {result.course} · {result.exam}
+          {resolved.courseName} · {resolved.examTitle}
         </span>
       </div>
       <div className="form-section-label">Exam Information</div>

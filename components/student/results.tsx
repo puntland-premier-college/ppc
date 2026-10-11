@@ -7,6 +7,7 @@ import { PageHeader } from '@/components/shared/page-header'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { courseResults } from '@/data/assessments'
+import { resolveCourseName } from '@/data/resolve'
 
 export function StudentResults() {
   const [filter, setFilter] = useState('All Results')
@@ -62,10 +63,10 @@ export function StudentResults() {
               </thead>
               <tbody>
                 {filtered.map((row) => (
-                  <tr key={row.code}>
+                  <tr key={row.courseCode}>
                     <td>
-                      <strong>{row.name}</strong>
-                      <span>{row.code}</span>
+                      <strong>{resolveCourseName(row.courseCode)}</strong>
+                      <span>{row.courseCode}</span>
                     </td>
                     <td>{row.period}</td>
                     <td className="grade-cell">{row.grade}</td>
@@ -91,9 +92,9 @@ export function StudentResults() {
             {courseResults
               .filter((row) => row.score !== '—')
               .map((row) => (
-                <div className="performance-row" key={row.code}>
+                <div className="performance-row" key={row.courseCode}>
                   <div>
-                    <span>{row.name}</span>
+                    <span>{resolveCourseName(row.courseCode)}</span>
                     <strong>{row.score}</strong>
                   </div>
                   <div className="progress">

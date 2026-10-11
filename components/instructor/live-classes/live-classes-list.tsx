@@ -8,6 +8,7 @@ import { NavButton } from '@/components/shared/nav-button'
 import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
+import { resolveCourseName } from '@/data/resolve'
 import { liveClasses } from '@/data/schedule'
 
 const nextClass = liveClasses[0]
@@ -20,9 +21,9 @@ export function InstructorLiveClasses() {
   const filtered = liveClasses.filter(
     (item) =>
       (status === 'All' || item.status === status) &&
-      (course === 'All courses' || item.course === course) &&
+      (course === 'All courses' || resolveCourseName(item.courseCode) === course) &&
       (date === 'All dates' || item.date === date) &&
-      `${item.title} ${item.course}`.toLowerCase().includes(query.toLowerCase()),
+      `${item.title} ${resolveCourseName(item.courseCode)}`.toLowerCase().includes(query.toLowerCase()),
   )
   return (
     <>
@@ -50,7 +51,7 @@ export function InstructorLiveClasses() {
           <SearchInput value={query} onChange={setQuery} placeholder="Search live classes" label="Search live classes" />
           <select value={course} onChange={(event) => setCourse(event.target.value)} aria-label="Filter by course">
             <option>All courses</option>
-            {[...new Set(liveClasses.map((item) => item.course))].map((item) => (
+            {[...new Set(liveClasses.map((item) => resolveCourseName(item.courseCode)))].map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
@@ -92,7 +93,7 @@ export function InstructorLiveClasses() {
                         <div className="live-class-top">
                           <div>
                             <h3>{item.title}</h3>
-                            <span>{item.course}</span>
+                            <span>{resolveCourseName(item.courseCode)}</span>
                           </div>
                           <span className="live-status upcoming">{item.status}</span>
                         </div>
@@ -148,7 +149,7 @@ export function InstructorLiveClasses() {
                     <div>
                       <strong>{item.title}</strong>
                       <span>
-                        {item.course} · {item.date} · {item.students} students
+                        {resolveCourseName(item.courseCode)} · {item.date} · {item.students} students
                       </span>
                     </div>
                     <span className="live-status completed">Completed</span>
@@ -201,7 +202,7 @@ export function InstructorLiveClasses() {
             <section className="live-panel next-class-panel">
               <div className="eyebrow">Next class</div>
               <h2>{nextClass.title}</h2>
-              <p>{nextClass.course} · Today at 10:00 AM</p>
+              <p>{resolveCourseName(nextClass.courseCode)} · Today at 10:00 AM</p>
               <div className="meet-preview">
                 <Link2 /> {nextClass.meet.replace('https://', '')}
               </div>

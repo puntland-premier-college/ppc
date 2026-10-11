@@ -9,7 +9,7 @@ import { Logo } from '@/components/brand/logo'
 const sectionLinks = [
   { href: '/#programs', label: 'Programs' },
   { href: '/#how-it-works', label: 'How it works' },
-  { href: '/#about', label: 'About PPG' },
+  { href: '/#about', label: 'About PPC' },
 ]
 
 const portalLinks = [
@@ -23,7 +23,7 @@ export function SiteHeader() {
   return (
     <header className="site-header">
       <div className="header-inner">
-        <Link href="/" aria-label="PPG home">
+        <Link href="/" aria-label="PPC home">
           <Logo />
         </Link>
         <nav id="primary-navigation" className={open ? 'main-nav open' : 'main-nav'} aria-label="Primary navigation">

@@ -4,7 +4,7 @@ export const assignments: Assignment[] = [
   {
     id: 'ASG-2026-001',
     title: 'Business Case Analysis',
-    course: 'Business Communication',
+    courseCode: 'BUS102',
     students: 32,
     due: '30 Sep 2026',
     submitted: 24,
@@ -14,7 +14,7 @@ export const assignments: Assignment[] = [
   {
     id: 'ASG-2026-002',
     title: 'Assignment 2 — Coding Logic',
-    course: 'Programming Fundamentals',
+    courseCode: 'CS101',
     students: 42,
     due: '2 Oct 2026',
     submitted: 31,
@@ -24,7 +24,7 @@ export const assignments: Assignment[] = [
   {
     id: 'ASG-2026-003',
     title: 'Marketing Campaign Proposal',
-    course: 'Marketing Principles',
+    courseCode: 'MKT201',
     students: 46,
     due: '4 Oct 2026',
     submitted: 0,
@@ -34,7 +34,7 @@ export const assignments: Assignment[] = [
   {
     id: 'ASG-2026-004',
     title: 'Financial Statements Quiz',
-    course: 'Introduction to Accounting',
+    courseCode: 'ACC101',
     students: 58,
     due: '28 Sep 2026',
     submitted: 54,
@@ -44,39 +44,68 @@ export const assignments: Assignment[] = [
 ]
 
 export const submissions: Submission[] = [
-  { studentId: 'PPG-2026-024', name: 'Mary Wanjiku', date: '29 Sep 2026, 10:42 AM', status: 'Submitted', score: '—' },
-  { studentId: 'PPG-2026-031', name: 'Brian Otieno', date: '29 Sep 2026, 9:15 AM', status: 'Graded', score: '84 / 100' },
-  { studentId: 'PPG-2026-044', name: 'Amina Hassan', date: '30 Sep 2026, 8:06 AM', status: 'Late', score: '—' },
-  { studentId: 'PPG-2026-052', name: 'Kevin Mwangi', date: '—', status: 'Not Submitted', score: '—' },
+  {
+    assignmentId: 'ASG-2026-001',
+    studentId: 'PPC-2026-024',
+    date: '29 Sep 2026, 10:42 AM',
+    status: 'Submitted',
+    score: '—',
+  },
+  {
+    assignmentId: 'ASG-2026-001',
+    studentId: 'PPC-2026-031',
+    date: '29 Sep 2026, 9:15 AM',
+    status: 'Graded',
+    score: '84 / 100',
+  },
+  {
+    assignmentId: 'ASG-2026-001',
+    studentId: 'PPC-2026-044',
+    date: '30 Sep 2026, 8:06 AM',
+    status: 'Late',
+    score: '—',
+  },
+  {
+    assignmentId: 'ASG-2026-001',
+    studentId: 'PPC-2026-052',
+    date: '—',
+    status: 'Not Submitted',
+    score: '—',
+  },
 ]
 
 export const pendingGrading: PendingGrading[] = [
   {
     assignmentId: 'ASG-2026-002',
-    course: 'Programming Fundamentals',
+    courseCode: 'CS101',
     activity: 'Assignment 2 — Coding logic',
     pending: 12,
     due: 'Due today',
   },
   {
     assignmentId: 'ASG-2026-004',
-    course: 'Introduction to Accounting',
+    courseCode: 'ACC101',
     activity: 'Quiz 1 — Principles of accounting',
     pending: 8,
     due: 'Due tomorrow',
   },
-  { assignmentId: 'ASG-2026-003', course: 'Marketing Principles', activity: 'Case study submissions', pending: 5, due: 'Due 4 Oct' },
+  {
+    assignmentId: 'ASG-2026-003',
+    courseCode: 'MKT201',
+    activity: 'Case study submissions',
+    pending: 5,
+    due: 'Due 4 Oct',
+  },
 ]
 
 export const exams: Exam[] = [
   {
     id: 'EXM-2026-001',
     title: 'Midterm Examination',
-    course: 'Programming Fundamentals',
-    code: 'CS101',
-    program: 'Bachelor of Computer Science',
-    year: 'Year 1',
-    semester: 'Semester 1',
+    courseCode: 'CS101',
+    programId: 'BCS',
+    academicYearId: 'BCS-Y1',
+    semesterId: 'BCS-Y1-S1',
     date: 'Oct 15, 2026',
     duration: '2 Hours',
     status: 'Upcoming',
@@ -87,11 +116,10 @@ export const exams: Exam[] = [
   {
     id: 'EXM-2026-002',
     title: 'Final Examination',
-    course: 'Business Communication',
-    code: 'BUS102',
-    program: 'Bachelor of Business Administration',
-    year: 'Year 1',
-    semester: 'Semester 1',
+    courseCode: 'BUS102',
+    programId: 'BBA',
+    academicYearId: 'BBA-Y1',
+    semesterId: 'BBA-Y1-S1',
     date: 'Nov 28, 2026',
     duration: '3 Hours',
     status: 'Upcoming',
@@ -102,11 +130,10 @@ export const exams: Exam[] = [
   {
     id: 'EXM-2026-003',
     title: 'Mid-Semester Assessment',
-    course: 'Introduction to Accounting',
-    code: 'ACC101',
-    program: 'Diploma in Business Administration',
-    year: 'Year 1',
-    semester: 'Semester 1',
+    courseCode: 'ACC101',
+    programId: 'DBA',
+    academicYearId: 'DBA-Y1',
+    semesterId: 'DBA-Y1-S1',
     date: 'Sep 30, 2026',
     duration: '90 Minutes',
     status: 'Ongoing',
@@ -117,11 +144,10 @@ export const exams: Exam[] = [
   {
     id: 'EXM-2026-004',
     title: 'End of Semester Examination',
-    course: 'Data Structures',
-    code: 'CS201',
-    program: 'Bachelor of Computer Science',
-    year: 'Year 1',
-    semester: 'Semester 2',
+    courseCode: 'CS201',
+    programId: 'BCS',
+    academicYearId: 'BCS-Y1',
+    semesterId: 'BCS-Y1-S2',
     date: 'Aug 20, 2026',
     duration: '2 Hours',
     status: 'Completed',
@@ -133,44 +159,38 @@ export const exams: Exam[] = [
 
 export const examResults: ExamResult[] = [
   {
-    studentId: 'PPG-2026-001',
-    student: 'Ahmed Mohamed',
-    program: 'Bachelor of Computer Science',
-    course: 'Programming Fundamentals',
-    exam: 'Midterm Examination',
+    examId: 'EXM-2026-001',
+    studentId: 'PPC-2026-001',
     score: '82 / 100',
     grade: 'A',
     status: 'Published',
+    remarks: 'Strong understanding of core concepts.',
   },
   {
-    studentId: 'PPG-2026-024',
-    student: 'Mary Wanjiku',
-    program: 'Bachelor of Business Administration',
-    course: 'Programming Fundamentals',
-    exam: 'Midterm Examination',
+    examId: 'EXM-2026-001',
+    studentId: 'PPC-2026-024',
     score: '76 / 100',
     grade: 'B+',
     status: 'Graded',
+    remarks: 'Good work. Review loops before the final.',
   },
   {
-    studentId: 'PPG-2026-031',
-    student: 'Brian Otieno',
-    program: 'Bachelor of Computer Science',
-    course: 'Programming Fundamentals',
-    exam: 'Midterm Examination',
+    examId: 'EXM-2026-001',
+    studentId: 'PPC-2026-031',
     score: '—',
     grade: '—',
     status: 'Pending',
+    remarks: '',
   },
 ]
 
 /** Academic record of the signed-in student. */
 export const courseResults: CourseResult[] = [
-  { code: 'BBA101', name: 'Financial Accounting', period: 'Semester 1 · 2026', grade: 'A', score: '86%', status: 'Passed' },
-  { code: 'BBA102', name: 'Business Communication', period: 'Semester 1 · 2026', grade: 'B+', score: '78%', status: 'Passed' },
-  { code: 'BBA103', name: 'Marketing Principles', period: 'Semester 1 · 2026', grade: '—', score: '—', status: 'In Progress' },
-  { code: 'BBA104', name: 'Introduction to Economics', period: 'Semester 2 · 2026', grade: '—', score: '—', status: 'Pending' },
-  { code: 'PM201', name: 'Project Planning & Control', period: 'Short Course · 2026', grade: 'A-', score: '82%', status: 'Passed' },
+  { courseCode: 'BBA101', period: 'Semester 1 · 2026', grade: 'A', score: '86%', status: 'Passed' },
+  { courseCode: 'BUS102', period: 'Semester 1 · 2026', grade: 'B+', score: '78%', status: 'Passed' },
+  { courseCode: 'MKT201', period: 'Semester 1 · 2026', grade: '—', score: '—', status: 'In Progress' },
+  { courseCode: 'BBA104', period: 'Semester 2 · 2026', grade: '—', score: '—', status: 'Pending' },
+  { courseCode: 'PM201', period: 'Short Course · 2026', grade: 'A-', score: '82%', status: 'Passed' },
 ]
 
 export function getAssignment(id: string) {
@@ -179,4 +199,12 @@ export function getAssignment(id: string) {
 
 export function getExam(id: string) {
   return exams.find((exam) => exam.id === id)
+}
+
+export function getSubmissionsForAssignment(assignmentId: string) {
+  return submissions.filter((submission) => submission.assignmentId === assignmentId)
+}
+
+export function getExamResultsForExam(examId: string) {
+  return examResults.filter((result) => result.examId === examId)
 }

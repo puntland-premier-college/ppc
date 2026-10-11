@@ -7,10 +7,15 @@ import { NavButton } from '@/components/shared/nav-button'
 import { Notice } from '@/components/shared/notice'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
+import { resolveCourseName, resolveProgramName, resolveSemesterName, resolveYearName } from '@/data/resolve'
 import type { Exam } from '@/types'
 
 export function AdminExamDetails({ exam }: { exam: Exam }) {
   const [notice, setNotice] = useState('')
+  const courseName = resolveCourseName(exam.courseCode)
+  const programName = resolveProgramName(exam.programId)
+  const yearName = resolveYearName(exam.academicYearId)
+  const semesterName = resolveSemesterName(exam.semesterId)
   return (
     <>
       <section className="dashboard-content exam-details-page">
@@ -22,7 +27,7 @@ export function AdminExamDetails({ exam }: { exam: Exam }) {
             <div className="eyebrow orange-text">Exam profile</div>
             <h1>{exam.title}</h1>
             <p>
-              {exam.course} · {exam.program} · {exam.year} · {exam.semester}
+              {courseName} · {programName} · {yearName} · {semesterName}
             </p>
             <StatusBadge status={exam.status} />
           </div>
@@ -55,12 +60,12 @@ export function AdminExamDetails({ exam }: { exam: Exam }) {
               <div>
                 <dt>Course</dt>
                 <dd>
-                  {exam.course} · {exam.code}
+                  {courseName} · {exam.courseCode}
                 </dd>
               </div>
               <div>
                 <dt>Program</dt>
-                <dd>{exam.program}</dd>
+                <dd>{programName}</dd>
               </div>
               <div>
                 <dt>Date</dt>

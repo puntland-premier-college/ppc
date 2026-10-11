@@ -11,6 +11,12 @@ import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { enrollments } from '@/data/enrollments'
+import {
+  resolveEnrollmentStudent,
+  resolveProgramName,
+  resolveSemesterName,
+  resolveYearName,
+} from '@/data/resolve'
 import { getInitials } from '@/lib/format'
 
 export function AdminEnrollments() {
@@ -22,7 +28,18 @@ export function AdminEnrollments() {
   const [status, setStatus] = useState('All')
   const [modal, setModal] = useState(false)
   const [notice, setNotice] = useState('')
-  const filtered = enrollments.filter(
+  const rows = enrollments.map((item) => {
+    const student = resolveEnrollmentStudent(item)
+    return {
+      ...item,
+      studentName: student?.name ?? item.studentId,
+      email: student?.email ?? '',
+      programName: resolveProgramName(item.programId),
+      yearName: resolveYearName(item.academicYearId),
+      semesterName: resolveSemesterName(item.semesterId),
+    }
+  })
+  const filtered = rows.filter(
     (item) =>
       (tab === 'All' || (tab === 'Applications' ? item.status === 'Pending' : item.status === tab)) &&
       (status === 'All' || item.status === status) &&
@@ -32,9 +49,9 @@ export function AdminEnrollments() {
           : program === 'Diploma'
             ? item.type === 'Diploma'
             : item.type === 'Short Course')) &&
-      (year === 'All Years' || item.year === year) &&
-      (semester === 'All Semesters' || item.semester === semester) &&
-      `${item.student} ${item.studentId} ${item.id} ${item.email}`.toLowerCase().includes(query.toLowerCase()),
+      (year === 'All Years' || item.yearName === year || (year === 'Short Course' && !item.academicYearId)) &&
+      (semester === 'All Semesters' || item.semesterName === semester || (semester === 'Modules' && !item.semesterId)) &&
+      `${item.studentName} ${item.studentId} ${item.id} ${item.email}`.toLowerCase().includes(query.toLowerCase()),
   )
   const clear = () => {
     setQuery('')
@@ -138,15 +155,15 @@ export function AdminEnrollments() {
                     <tr key={item.id}>
                       <td>
                         <span className="admin-student-name">
-                          <span className="student-avatar">{getInitials(item.student)}</span>
-                          <strong>{item.student}</strong>
+                          <span className="student-avatar">{getInitials(item.studentName)}</span>
+                          <strong>{item.studentName}</strong>
                         </span>
                         <small className="enrollment-id">{item.id}</small>
                       </td>
                       <td>{item.studentId}</td>
-                      <td>{item.program}</td>
-                      <td>{item.year || 'Short Course'}</td>
-                      <td>{item.semester || 'Modules'}</td>
+                      <td>{item.programName}</td>
+                      <td>{item.academicYearId ? item.yearName : 'Short Course'}</td>
+                      <td>{item.semesterId ? item.semesterName : 'Modules'}</td>
                       <td>{item.date}</td>
                       <td>
                         <StatusBadge status={item.status} />
@@ -156,7 +173,7 @@ export function AdminEnrollments() {
                           View
                         </Link>
                         <button className="text-link">Edit</button>
-                        <button className="icon-button table-more" aria-label={`More actions for ${item.student}`}>
+                        <button className="icon-button table-more" aria-label={`More actions for ${item.studentName}`}>
                           •••
                         </button>
                       </td>
@@ -170,16 +187,16 @@ export function AdminEnrollments() {
                 <article key={item.id}>
                   <div className="program-card-heading">
                     <div>
-                      <strong>{item.student}</strong>
+                      <strong>{item.studentName}</strong>
                       <small>
                         {item.studentId} · {item.id}
                       </small>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
-                  <p>{item.program}</p>
+                  <p>{item.programName}</p>
                   <small>
-                    {item.year || 'Short Course'} · {item.semester || 'Modules'} · {item.date}
+                    {item.academicYearId ? item.yearName : 'Short Course'} · {item.semesterId ? item.semesterName : 'Modules'} · {item.date}
                   </small>
                   <div>
                     <Link className="text-link" href={`/admin/enrollments/${item.id}`}>

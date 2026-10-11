@@ -4,11 +4,13 @@ import { Check } from 'lucide-react'
 import Link from 'next/link'
 import { useState } from 'react'
 
-import { studentCourseProgress } from '@/data/courses'
+import { getCourseName, studentCourseProgress } from '@/data/courses'
+import { resolveRosterStudent } from '@/data/resolve'
 import { getInitials, toStatusClass } from '@/lib/format'
 import type { RosterStudent } from '@/types'
 
 export function InstructorStudentDetails({ student }: { student: RosterStudent }) {
+  const roster = resolveRosterStudent(student)
   const [openModules, setOpenModules] = useState<number[]>([1, 2])
   const [tab, setTab] = useState('Overview')
   return (
@@ -19,12 +21,12 @@ export function InstructorStudentDetails({ student }: { student: RosterStudent }
         </Link>
         <header className="student-detail-header">
           <div className="student-detail-identity">
-            <span className="student-avatar large">{getInitials(student.name)}</span>
+            <span className="student-avatar large">{getInitials(roster.name)}</span>
             <div>
               <div className="eyebrow orange-text">Student profile</div>
-              <h1>{student.name}</h1>
+              <h1>{roster.name}</h1>
               <p>
-                {student.id} · {student.program}
+                {student.id} · {roster.programName}
               </p>
             </div>
             <span className={`student-status ${toStatusClass(student.status)}`}>
@@ -90,9 +92,9 @@ export function InstructorStudentDetails({ student }: { student: RosterStudent }
                   </div>
                   <div className="course-progress-list">
                     {studentCourseProgress.map((item) => (
-                      <div className="course-progress-row" key={item.name}>
+                      <div className="course-progress-row" key={item.courseCode}>
                         <div className="course-progress-head">
-                          <strong>{item.name}</strong>
+                          <strong>{getCourseName(item.courseCode)}</strong>
                           <b>{item.progress}%</b>
                         </div>
                         <div className="progress">
@@ -112,7 +114,7 @@ export function InstructorStudentDetails({ student }: { student: RosterStudent }
                   <div className="section-heading">
                     <div>
                       <div className="eyebrow">Lesson progress</div>
-                      <h2>{student.course}</h2>
+                      <h2>{roster.courseName}</h2>
                     </div>
                     <span className="results-count">{student.progress}% complete</span>
                   </div>

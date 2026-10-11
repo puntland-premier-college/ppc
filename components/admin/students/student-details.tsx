@@ -8,12 +8,14 @@ import { StudentFormModal } from '@/components/admin/students/student-form-modal
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { studentCourseProgress } from '@/data/courses'
+import { getCourseName, studentCourseProgress } from '@/data/courses'
 import { programTypeLabels } from '@/data/programs'
+import { resolveProgramName } from '@/data/resolve'
 import { getInitials } from '@/lib/format'
 import type { Student } from '@/types'
 
 export function AdminStudentDetails({ student }: { student: Student }) {
+  const programName = resolveProgramName(student.programId)
   const [edit, setEdit] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [notice, setNotice] = useState(false)
@@ -91,7 +93,7 @@ export function AdminStudentDetails({ student }: { student: Student }) {
                 </div>
                 <div>
                   <dt>Program</dt>
-                  <dd>{student.program}</dd>
+                  <dd>{programName}</dd>
                 </div>
                 <div>
                   <dt>Program Type</dt>
@@ -115,7 +117,7 @@ export function AdminStudentDetails({ student }: { student: Student }) {
           <aside>
             <section className="admin-panel">
               <div className="eyebrow">Enrollment Overview</div>
-              <h2>{student.program}</h2>
+              <h2>{programName}</h2>
               <div className="enrollment-overview-grid">
                 <div>
                   <span>Academic year</span>
@@ -146,10 +148,10 @@ export function AdminStudentDetails({ student }: { student: Student }) {
                 </div>
               </div>
               {studentCourseProgress.map((course) => (
-                <div className="admin-course-progress" key={course.code}>
+                <div className="admin-course-progress" key={course.courseCode}>
                   <div>
-                    <strong>{course.name}</strong>
-                    <span>{course.code}</span>
+                    <strong>{getCourseName(course.courseCode)}</strong>
+                    <span>{course.courseCode}</span>
                   </div>
                   <b>{course.progress}%</b>
                   <div className="progress">

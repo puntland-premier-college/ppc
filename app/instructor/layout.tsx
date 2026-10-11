@@ -5,8 +5,8 @@ import { PortalShell } from '@/components/layout/portal-shell'
 import { currentInstructor } from '@/data/instructors'
 
 export const metadata: Metadata = {
-  title: { template: '%s | Instructor Portal | PPG', default: 'Instructor Portal' },
-  description: 'Manage your PPG courses, assignments, live classes and students.',
+  title: { template: '%s | Instructor Portal | PPC', default: 'Instructor Portal' },
+  description: 'Manage your PPC courses, assignments, live classes and students.',
 }
 
 export default function InstructorLayout({ children }: { children: ReactNode }) {

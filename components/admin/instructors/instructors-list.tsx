@@ -181,7 +181,7 @@ export function AdminInstructors() {
           <div className="managed-student-empty">
             <UserRound />
             <h2>No instructors match your filters.</h2>
-            <p>Instructors added to PPG will appear here.</p>
+            <p>Instructors added to PPC will appear here.</p>
             <button className="button" onClick={clear}>
               Clear Filters
             </button>

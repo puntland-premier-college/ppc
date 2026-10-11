@@ -19,24 +19,27 @@ export interface Program {
   status: ProgramStatus
 }
 
+/** A course slot inside a program's academic structure. */
 export interface StructureCourse {
-  code: string
-  name: string
-  instructor: string
+  courseCode: string
+  instructorId: string
   credits: number
 }
 
 export interface Semester {
+  id: string
   name: string
   courses: StructureCourse[]
 }
 
 export interface AcademicYear {
+  id: string
   name: string
   semesters: Semester[]
 }
 
 export interface ShortCourseModule {
+  id: string
   name: string
   lessons: number
   status: PublishStatus

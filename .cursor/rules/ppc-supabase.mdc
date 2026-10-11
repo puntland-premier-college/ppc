@@ -1,0 +1,30 @@
+---
+description: Supabase / database rules for PPC — schema phase constraints
+globs: "**/supabase/**,**/lib/supabase*,**/*migration*,**/types/**,**/data/**"
+alwaysApply: false
+---
+
+# PPC — Supabase
+
+Supabase is the **planned** data layer. Do not jump ahead of the requested phase.
+
+## Until the schema phase is explicitly started
+
+- Do not install `@supabase/supabase-js` / `@supabase/ssr` unless asked
+- Do not create clients, env vars (`NEXT_PUBLIC_SUPABASE_*`), SQL, migrations, or RLS
+- Keep mock data synchronous; later replace with async data-access functions
+
+## When implementing schema (V1+)
+
+- Mirror existing ID-based relationships from `types/` and `data/`
+- Prefer stable codes (`BCS`, course codes) and prefixed IDs already used in mock data
+- Finance chain: Program → Fee Structure → Enrollment → Invoice → Payment → Receipt
+- Separate payment_method (`sahal` | `zaad` | `evc_plus`) from provider (`waafi`)
+- Never store payment API secrets in the client or commit them to git
+
+## Data access direction
+
+```ts
+// Today: sync getters (getStudent, getInvoice, …)
+// Later: async repository functions calling Supabase — same call sites, no UI redesign
+```

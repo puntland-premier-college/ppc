@@ -7,10 +7,13 @@ import { useState } from 'react'
 import { Modal } from '@/components/shared/modal'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { courseModules } from '@/data/courses'
-import type { TeachingCourse } from '@/types'
+import { getCourseModules } from '@/data/courses'
+import { resolveProgramName } from '@/data/resolve'
+import type { CourseModule, TeachingCourse } from '@/types'
 
 export function InstructorCourseContent({ course }: { course: TeachingCourse }) {
+  const courseModules = getCourseModules(course.code)
+  const programName = resolveProgramName(course.programId)
   const [openModules, setOpenModules] = useState<number[]>([1, 2])
   const [modal, setModal] = useState<'module' | 'lesson' | 'settings' | 'preview' | null>(null)
   const [createdModule, setCreatedModule] = useState(false)
@@ -19,7 +22,18 @@ export function InstructorCourseContent({ course }: { course: TeachingCourse }) 
     setOpenModules((current) => (current.includes(number) ? current.filter((item) => item !== number) : [...current, number]))
   const totalLessons = courseModules.reduce((sum, module) => sum + module.lessons.length, 0) + (createdLesson ? 1 : 0)
   const published = courseModules.reduce((sum, module) => sum + module.lessons.filter((lesson) => lesson.status === 'Published').length, 0)
-  const modules = createdModule ? [...courseModules, { number: 6, title: 'New Module', lessons: [] }] : courseModules
+  const modules: CourseModule[] = createdModule
+    ? [
+        ...courseModules,
+        {
+          id: `${course.code}-M-new`,
+          courseCode: course.code,
+          number: courseModules.length + 1,
+          title: 'New Module',
+          lessons: [],
+        },
+      ]
+    : courseModules
   return (
     <>
       <section className="dashboard-content instructor-content course-details-page">
@@ -29,11 +43,11 @@ export function InstructorCourseContent({ course }: { course: TeachingCourse }) 
         <header className="course-details-header">
           <div>
             <div className="eyebrow orange-text">
-              {course.code} · {course.program}
+              {course.code} · {programName}
             </div>
             <h1>{course.name}</h1>
             <p>
-              {course.semester} <span>·</span> {course.students} enrolled students
+              {course.placement} <span>·</span> {course.students} enrolled students
             </p>
           </div>
           <div className="course-header-actions">
@@ -75,7 +89,7 @@ export function InstructorCourseContent({ course }: { course: TeachingCourse }) 
           </div>
           <div className="module-list">
             {modules.map((module) => (
-              <article className="module-card" key={module.number}>
+              <article className="module-card" key={module.id}>
                 <button
                   className="module-heading"
                   onClick={() => toggleModule(module.number)}
@@ -91,7 +105,7 @@ export function InstructorCourseContent({ course }: { course: TeachingCourse }) 
                   <div className="lesson-list">
                     {module.lessons.length ? (
                       module.lessons.map((lesson) => (
-                        <div className="lesson-row" key={lesson.title}>
+                        <div className="lesson-row" key={lesson.id}>
                           <span className="lesson-type-icon">
                             {lesson.type === 'Video' ? <Video /> : lesson.type === 'Quiz' ? <ClipboardCheck /> : <BookOpen />}
                           </span>
@@ -157,11 +171,11 @@ export function InstructorCourseContent({ course }: { course: TeachingCourse }) 
                 </label>
                 <label>
                   Program
-                  <input defaultValue={course.program} />
+                  <input defaultValue={programName} />
                 </label>
                 <label>
                   Semester
-                  <input defaultValue={course.semester} />
+                  <input defaultValue={course.placement} />
                 </label>
                 <label className="full-field">
                   Description
@@ -221,7 +235,7 @@ export function InstructorCourseContent({ course }: { course: TeachingCourse }) 
                       Module
                       <select defaultValue={modules[0]?.number}>
                         {modules.map((module) => (
-                          <option key={module.number} value={module.number}>
+                          <option key={module.id} value={module.number}>
                             Module {module.number} — {module.title}
                           </option>
                         ))}

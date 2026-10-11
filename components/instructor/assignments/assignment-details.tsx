@@ -8,7 +8,8 @@ import { AssignmentModal } from '@/components/instructor/assignments/assignment-
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { submissions } from '@/data/assessments'
+import { getSubmissionsForAssignment } from '@/data/assessments'
+import { resolveCourseName, resolveStudentName } from '@/data/resolve'
 import { getInitials, toStatusClass } from '@/lib/format'
 import type { Assignment } from '@/types'
 
@@ -17,6 +18,8 @@ export function InstructorAssignmentDetails({ assignment }: { assignment: Assign
   const [saved, setSaved] = useState(false)
   const [graded, setGraded] = useState(false)
   const gradedCount = assignment.graded + (graded ? 1 : 0)
+  const courseName = resolveCourseName(assignment.courseCode)
+  const submissions = getSubmissionsForAssignment(assignment.id)
   return (
     <>
       <section className="dashboard-content assignment-details-page">
@@ -26,7 +29,7 @@ export function InstructorAssignmentDetails({ assignment }: { assignment: Assign
         <PageHeader
           className="assignments-header"
           as="header"
-          eyebrow={`${assignment.course} · Assignment`}
+          eyebrow={`${courseName} · Assignment`}
           title={assignment.title}
           description={`Module 4 · Lesson 2 · Due ${assignment.due}`}
         >
@@ -46,7 +49,7 @@ export function InstructorAssignmentDetails({ assignment }: { assignment: Assign
           </div>
           <div>
             <span>Course</span>
-            <strong>{assignment.course}</strong>
+            <strong>{courseName}</strong>
           </div>
           <div>
             <span>Due date</span>
@@ -83,9 +86,9 @@ export function InstructorAssignmentDetails({ assignment }: { assignment: Assign
               <div className="submission-list">
                 {submissions.map((item) => (
                   <div className="submission-row" key={item.studentId}>
-                    <span className="submission-avatar">{getInitials(item.name)}</span>
+                    <span className="submission-avatar">{getInitials(resolveStudentName(item.studentId))}</span>
                     <div>
-                      <strong>{item.name}</strong>
+                      <strong>{resolveStudentName(item.studentId)}</strong>
                       <span>
                         {item.studentId} · {item.date}
                       </span>

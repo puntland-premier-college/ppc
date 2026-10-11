@@ -2,6 +2,7 @@
 
 import { Modal } from '@/components/shared/modal'
 import { programs } from '@/data/programs'
+import { resolveProgramName } from '@/data/resolve'
 import type { Student } from '@/types'
 
 export function StudentFormModal({ student, onClose, onSaved }: { student?: Student; onClose: () => void; onSaved: () => void }) {
@@ -48,11 +49,11 @@ export function StudentFormModal({ student, onClose, onSaved }: { student?: Stud
       <div className="course-form-grid">
         <label>
           Student ID
-          <input defaultValue={student?.id || 'PPG-2026-060'} />
+          <input defaultValue={student?.id || 'PPC-2026-060'} />
         </label>
         <label>
           Program
-          <select defaultValue={student?.program || 'Bachelor of Computer Science'}>
+          <select defaultValue={student ? resolveProgramName(student.programId) : programs[0].name}>
             {programs.map((item) => (
               <option key={item.name}>{item.name}</option>
             ))}

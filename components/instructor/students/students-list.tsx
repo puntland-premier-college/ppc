@@ -8,6 +8,7 @@ import { NavButton } from '@/components/shared/nav-button'
 import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatusBadge } from '@/components/shared/status-badge'
+import { resolveRosterStudent } from '@/data/resolve'
 import { rosterStudents } from '@/data/students'
 import { getInitials } from '@/lib/format'
 
@@ -17,17 +18,18 @@ export function InstructorStudents() {
   const [program, setProgram] = useState('All Programs')
   const [progress, setProgress] = useState('All')
   const [status, setStatus] = useState('All')
-  const filtered = rosterStudents.filter(
+  const roster = rosterStudents.map(resolveRosterStudent)
+  const filtered = roster.filter(
     (item) =>
-      (course === 'All Courses' || item.course === course) &&
-      (program === 'All Programs' || item.program === program) &&
+      (course === 'All Courses' || item.courseName === course) &&
+      (program === 'All Programs' || item.programName === program) &&
       (status === 'All' || item.status === status) &&
       (progress === 'All' ||
         (progress === '0–25%' && item.progress <= 25) ||
         (progress === '26–50%' && item.progress >= 26 && item.progress <= 50) ||
         (progress === '51–75%' && item.progress >= 51 && item.progress <= 75) ||
         (progress === '76–100%' && item.progress >= 76)) &&
-      `${item.name} ${item.id} ${item.course}`.toLowerCase().includes(query.toLowerCase()),
+      `${item.name} ${item.id} ${item.courseName}`.toLowerCase().includes(query.toLowerCase()),
   )
   return (
     <>
@@ -62,13 +64,13 @@ export function InstructorStudents() {
           <SearchInput value={query} onChange={setQuery} placeholder="Search students" label="Search students" />
           <select value={course} onChange={(event) => setCourse(event.target.value)} aria-label="Filter by course">
             <option>All Courses</option>
-            {[...new Set(rosterStudents.map((item) => item.course))].map((item) => (
+            {[...new Set(roster.map((item) => item.courseName))].map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
           <select value={program} onChange={(event) => setProgram(event.target.value)} aria-label="Filter by program">
             <option>All Programs</option>
-            {[...new Set(rosterStudents.map((item) => item.program))].map((item) => (
+            {[...new Set(roster.map((item) => item.programName))].map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
@@ -111,8 +113,8 @@ export function InstructorStudents() {
                     </span>
                   </td>
                   <td>{item.id}</td>
-                  <td>{item.course}</td>
-                  <td>{item.program}</td>
+                  <td>{item.courseName}</td>
+                  <td>{item.programName}</td>
                   <td>
                     <div className="student-progress-cell">
                       <strong>{item.progress}%</strong>
@@ -148,7 +150,7 @@ export function InstructorStudents() {
                 </div>
                 <StatusBadge status={item.status} />
               </div>
-              <p>{item.course}</p>
+              <p>{item.courseName}</p>
               <div className="student-card-grid">
                 <span>
                   <b>{item.progress}%</b> Progress

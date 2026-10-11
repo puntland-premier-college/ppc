@@ -4,57 +4,61 @@ export const liveClasses: LiveClass[] = [
   {
     id: 'LIV-2026-001',
     title: 'Introduction to Variables',
-    course: 'Programming Fundamentals',
+    courseCode: 'CS101',
+    instructorId: 'INS-2026-001',
     date: '29 Sep 2026',
     time: '10:00 AM — 11:00 AM',
     students: 32,
     status: 'Upcoming',
-    meet: 'https://meet.google.com/ppg-cs101-vars',
+    meet: 'https://meet.google.com/ppc-cs101-vars',
   },
   {
     id: 'LIV-2026-002',
     title: 'Reading Financial Statements',
-    course: 'Introduction to Accounting',
+    courseCode: 'ACC101',
+    instructorId: 'INS-2026-022',
     date: '30 Sep 2026',
     time: '2:00 PM — 3:00 PM',
     students: 58,
     status: 'Upcoming',
-    meet: 'https://meet.google.com/ppg-acc101-fin',
+    meet: 'https://meet.google.com/ppc-acc101-fin',
   },
   {
     id: 'LIV-2026-003',
     title: 'Presentations & Feedback',
-    course: 'Business Communication',
+    courseCode: 'BUS102',
+    instructorId: 'INS-2026-014',
     date: '2 Oct 2026',
     time: '11:00 AM — 12:00 PM',
     students: 51,
     status: 'Upcoming',
-    meet: 'https://meet.google.com/ppg-bus102-talk',
+    meet: 'https://meet.google.com/ppc-bus102-talk',
   },
   {
     id: 'LIV-2026-004',
     title: 'Marketing Strategy Workshop',
-    course: 'Marketing Principles',
+    courseCode: 'MKT201',
+    instructorId: 'INS-2026-014',
     date: '24 Sep 2026',
     time: '9:00 AM — 10:00 AM',
     students: 46,
     status: 'Completed',
-    meet: 'https://meet.google.com/ppg-mkt201-strategy',
+    meet: 'https://meet.google.com/ppc-mkt201-strategy',
   },
 ]
 
 export const attendanceRecords: AttendanceRecord[] = [
-  { studentId: 'PPG-2026-024', name: 'Mary Wanjiku', status: 'Attended' },
-  { studentId: 'PPG-2026-031', name: 'Brian Otieno', status: 'Attended' },
-  { studentId: 'PPG-2026-044', name: 'Amina Hassan', status: 'Not attended' },
-  { studentId: 'PPG-2026-052', name: 'Kevin Mwangi', status: 'Pending' },
+  { liveClassId: 'LIV-2026-001', studentId: 'PPC-2026-024', status: 'Attended' },
+  { liveClassId: 'LIV-2026-001', studentId: 'PPC-2026-031', status: 'Attended' },
+  { liveClassId: 'LIV-2026-001', studentId: 'PPC-2026-044', status: 'Not attended' },
+  { liveClassId: 'LIV-2026-001', studentId: 'PPC-2026-052', status: 'Pending' },
 ]
 
 /** Upcoming classes on the instructor dashboard. */
 export const instructorUpcomingClasses: ScheduledClass[] = [
   {
     liveClassId: 'LIV-2026-001',
-    course: 'Programming Fundamentals',
+    courseCode: 'CS101',
     title: 'Object-Oriented Programming',
     date: 'Today · 10:00 AM',
     students: 42,
@@ -62,7 +66,7 @@ export const instructorUpcomingClasses: ScheduledClass[] = [
   },
   {
     liveClassId: 'LIV-2026-002',
-    course: 'Introduction to Accounting',
+    courseCode: 'ACC101',
     title: 'Reading Financial Statements',
     date: 'Tomorrow · 2:00 PM',
     students: 58,
@@ -70,7 +74,7 @@ export const instructorUpcomingClasses: ScheduledClass[] = [
   },
   {
     liveClassId: 'LIV-2026-003',
-    course: 'Business Communication',
+    courseCode: 'BUS102',
     title: 'Presentations & Feedback',
     date: 'Fri, 2 Oct · 11:00 AM',
     students: 51,
@@ -86,7 +90,7 @@ export const calendarEvents: CalendarEvent[] = [
     day: 26,
     time: '10:00 AM – 11:30 AM',
     type: 'Live Class',
-    course: 'Bachelor of Business Administration',
+    label: 'Bachelor of Business Administration',
     accent: 'blue',
     action: 'Join class',
   },
@@ -96,7 +100,7 @@ export const calendarEvents: CalendarEvent[] = [
     day: 29,
     time: '2:00 PM – 3:30 PM',
     type: 'Live Class',
-    course: 'Bachelor of Business Administration',
+    label: 'Bachelor of Business Administration',
     accent: 'blue',
     action: 'Set reminder',
   },
@@ -106,7 +110,7 @@ export const calendarEvents: CalendarEvent[] = [
     day: 30,
     time: 'Due by 11:59 PM',
     type: 'Quiz',
-    course: 'Bachelor of Business Administration',
+    label: 'Bachelor of Business Administration',
     accent: 'orange',
     action: 'View quiz',
   },
@@ -116,7 +120,7 @@ export const calendarEvents: CalendarEvent[] = [
     day: 3,
     time: 'Due by 11:59 PM',
     type: 'Assignment',
-    course: 'Project Management Essentials',
+    label: 'Project Management Essentials',
     accent: 'gold',
     action: 'View assignment',
   },
@@ -126,7 +130,7 @@ export const calendarEvents: CalendarEvent[] = [
     day: 8,
     time: '9:00 AM – 11:00 AM',
     type: 'Exam',
-    course: 'Bachelor of Business Administration',
+    label: 'Bachelor of Business Administration',
     accent: 'red',
     action: 'View details',
   },
@@ -134,4 +138,8 @@ export const calendarEvents: CalendarEvent[] = [
 
 export function getLiveClass(id: string) {
   return liveClasses.find((liveClass) => liveClass.id === id)
+}
+
+export function getAttendanceForLiveClass(liveClassId: string) {
+  return attendanceRecords.filter((record) => record.liveClassId === liveClassId)
 }

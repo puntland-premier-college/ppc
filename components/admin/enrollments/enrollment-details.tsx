@@ -7,8 +7,16 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { enrollmentCourses } from '@/data/enrollments'
-import { getProgramByName } from '@/data/programs'
+import { getEnrollmentCourses } from '@/data/enrollments'
+import { getStructureCourseName } from '@/data/programs'
+import {
+  resolveEnrollmentProgram,
+  resolveEnrollmentStudent,
+  resolveInstructorDisplayName,
+  resolveProgramName,
+  resolveSemesterName,
+  resolveYearName,
+} from '@/data/resolve'
 import { getInitials } from '@/lib/format'
 import type { Enrollment } from '@/types'
 
@@ -16,7 +24,12 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
   const [statusOpen, setStatusOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const short = enrollment.type === 'Short Course'
-  const program = getProgramByName(enrollment.program)
+  const program = resolveEnrollmentProgram(enrollment)
+  const student = resolveEnrollmentStudent(enrollment)
+  const enrollmentCourses = getEnrollmentCourses(enrollment)
+  const programName = resolveProgramName(enrollment.programId)
+  const yearName = resolveYearName(enrollment.academicYearId)
+  const semesterName = resolveSemesterName(enrollment.semesterId)
   return (
     <>
       <section className="dashboard-content enrollment-details-page">
@@ -25,12 +38,12 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
         </Link>
         <header className="admin-student-detail-header">
           <div className="admin-student-identity">
-            <span className="student-avatar large">{getInitials(enrollment.student)}</span>
+            <span className="student-avatar large">{getInitials(student?.name ?? enrollment.studentId)}</span>
             <div>
               <div className="eyebrow orange-text">Enrollment profile</div>
-              <h1>{enrollment.student}</h1>
+              <h1>{student?.name ?? enrollment.studentId}</h1>
               <p>
-                {enrollment.studentId} · {enrollment.email} · {enrollment.id}
+                {enrollment.studentId} · {student?.email ?? '—'} · {enrollment.id}
               </p>
               <StatusBadge status={enrollment.status} />
             </div>
@@ -49,7 +62,7 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
             { label: 'Enrollment ID', value: enrollment.id },
             { label: 'Enrollment Date', value: enrollment.date },
             { label: 'Program Type', value: enrollment.type },
-            { label: 'Academic Placement', value: short ? 'Modules' : `${enrollment.year} · ${enrollment.semester}` },
+            { label: 'Academic Placement', value: short ? 'Modules' : `${yearName} · ${semesterName}` },
           ]}
         />
         <div className="enrollment-detail-grid">
@@ -60,7 +73,7 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
               <dl className="profile-detail-list">
                 <div>
                   <dt>Name</dt>
-                  <dd>{enrollment.student}</dd>
+                  <dd>{student?.name ?? enrollment.studentId}</dd>
                 </div>
                 <div>
                   <dt>Student ID</dt>
@@ -68,7 +81,7 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
                 </div>
                 <div>
                   <dt>Email</dt>
-                  <dd>{enrollment.email}</dd>
+                  <dd>{student?.email ?? '—'}</dd>
                 </div>
               </dl>
             </section>
@@ -78,7 +91,7 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
               <dl className="profile-detail-list">
                 <div>
                   <dt>Program</dt>
-                  <dd>{enrollment.program}</dd>
+                  <dd>{programName}</dd>
                 </div>
                 <div>
                   <dt>Program Type</dt>
@@ -101,9 +114,9 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
                 <div>
                   <span className="history-dot active" />
                   <p>
-                    <strong>2026 — {enrollment.program}</strong>
+                    <strong>2026 — {programName}</strong>
                     <small>
-                      {enrollment.year || 'Short Course'} · {enrollment.status}
+                      {yearName === '—' ? 'Short Course' : yearName} · {enrollment.status}
                     </small>
                   </p>
                 </div>
@@ -137,11 +150,11 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
                 <dl className="profile-detail-list">
                   <div>
                     <dt>Academic Year</dt>
-                    <dd>{enrollment.year}</dd>
+                    <dd>{yearName}</dd>
                   </div>
                   <div>
                     <dt>Semester</dt>
-                    <dd>{enrollment.semester}</dd>
+                    <dd>{semesterName}</dd>
                   </div>
                   <div>
                     <dt>Enrollment Date</dt>
@@ -163,12 +176,12 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
                 <p className="panel-muted">Modules, lessons, assessment, and certificate access follow this short course enrollment.</p>
               ) : (
                 enrollmentCourses.map((course) => (
-                  <div className="enrolled-course-row" key={course.code}>
-                    <span className="course-code-badge">{course.code}</span>
+                  <div className="enrolled-course-row" key={course.courseCode}>
+                    <span className="course-code-badge">{course.courseCode}</span>
                     <div>
-                      <strong>{course.name}</strong>
+                      <strong>{getStructureCourseName(course.courseCode)}</strong>
                       <span>
-                        {course.instructor} · {course.credits} credits
+                        {resolveInstructorDisplayName(course.instructorId)} · {course.credits} credits
                       </span>
                     </div>
                     <span className="student-status active">Active</span>
@@ -182,7 +195,7 @@ export function AdminEnrollmentDetails({ enrollment }: { enrollment: Enrollment 
           <Modal onClose={() => setStatusOpen(false)}>
             <div className="eyebrow orange-text">Enrollment status</div>
             <h2>{enrollment.status === 'Pending' ? 'Activate this enrollment?' : 'Change enrollment status?'}</h2>
-            <p className="modal-muted">Choose the new status for {enrollment.student}.</p>
+            <p className="modal-muted">Choose the new status for {student?.name ?? enrollment.studentId}.</p>
             <select defaultValue={enrollment.status} aria-label="Enrollment status">
               <option>Pending</option>
               <option>Active</option>

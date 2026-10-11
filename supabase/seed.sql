@@ -1,0 +1,2 @@
+-- PPC local seed placeholder.
+-- No test data yet. Populated later for Auth + RLS fixtures only.

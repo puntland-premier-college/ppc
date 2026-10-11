@@ -3,14 +3,14 @@
 import { useState } from 'react'
 
 import { Modal } from '@/components/shared/modal'
-import { getInstructorByName } from '@/data/instructors'
 import { departments, programs } from '@/data/programs'
+import { resolveInstructorRecord, resolveProgramName } from '@/data/resolve'
 import type { Course } from '@/types'
 
 export function CourseFormModal({ course, onClose, onSaved }: { course?: Course; onClose: () => void; onSaved: () => void }) {
-  const [program, setProgram] = useState(course?.program || programs[0].name)
+  const [program, setProgram] = useState(course ? resolveProgramName(course.programId) : programs[0].name)
   const [year, setYear] = useState('Year 1')
-  const instructor = course?.instructor ? getInstructorByName(course.instructor) : undefined
+  const instructor = course?.instructorId ? resolveInstructorRecord(course.instructorId) : undefined
   return (
     <Modal className="admin-course-form" onClose={onClose} showClose>
       <div className="eyebrow orange-text">Course management</div>
@@ -89,7 +89,7 @@ export function CourseFormModal({ course, onClose, onSaved }: { course?: Course;
       </div>
       <div className="form-section-label">Instructor Assignment</div>
       <div className="assignment-summary">
-        <strong>{course?.instructor || 'No instructor assigned'}</strong>
+        <strong>{instructor?.name || 'No instructor assigned'}</strong>
         <span>
           {instructor
             ? `${instructor.id} · ${instructor.department} · ${instructor.courses} assigned courses`

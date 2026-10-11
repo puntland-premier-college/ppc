@@ -2,6 +2,7 @@
 
 import { Modal } from '@/components/shared/modal'
 import { instructors } from '@/data/instructors'
+import { resolveProgramName } from '@/data/resolve'
 import type { Course } from '@/types'
 
 export function AssignInstructorModal({ course, onClose, onSaved }: { course: Course; onClose: () => void; onSaved: () => void }) {
@@ -14,18 +15,18 @@ export function AssignInstructorModal({ course, onClose, onSaved }: { course: Co
           {course.name} · {course.code}
         </strong>
         <span>
-          {course.program} · {course.semester}
+          {resolveProgramName(course.programId)} · {course.placement}
         </span>
       </div>
       <div className="course-form-grid">
         <label className="full-field">
           Instructor
-          <select defaultValue={course.instructor}>
+          <select defaultValue={course.instructorId}>
             <option value="">Unassigned</option>
             {instructors
               .filter((instructor) => instructor.status !== 'Suspended')
               .map((instructor) => (
-                <option key={instructor.id} value={instructor.name}>
+                <option key={instructor.id} value={instructor.id}>
                   {instructor.name} · {instructor.id}
                 </option>
               ))}

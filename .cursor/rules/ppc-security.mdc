@@ -1,0 +1,25 @@
+---
+description: PPC security — secrets, auth, RLS, and client/server boundaries
+alwaysApply: true
+---
+
+# PPC — Security
+
+## Secrets
+
+- Never commit API keys, Waafi credentials, service-role keys, or `.env` with secrets
+- Never put secrets in client components or `NEXT_PUBLIC_*` except truly public anon keys
+- Demo transaction refs must use prefixes like `DEMO-PAY-`, `DEMO-TXN-` — not live-looking IDs
+
+## Auth & access (future)
+
+- Do not implement auth or RLS until that phase is requested
+- When auth exists: enforce role separation (student / instructor / admin) on the server
+- Students must only see their own finance, results, and enrollments
+- Prefer server-side validation for payments, invoices, and grade mutations
+
+## Frontend hygiene
+
+- Treat all mock payment flows as demo; copy must not claim a real charge succeeded
+- Do not log PII or payment payloads to the console in production paths
+- Sanitize any user-entered amounts; never trust client-only balance checks alone once APIs exist

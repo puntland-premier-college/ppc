@@ -11,6 +11,8 @@ import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { courses } from '@/data/courses'
+import { getProgram } from '@/data/programs'
+import { resolveInstructorName, resolveProgramName } from '@/data/resolve'
 import type { Course } from '@/types'
 
 export function AdminCourses() {
@@ -24,10 +26,10 @@ export function AdminCourses() {
     (item) =>
       (program === 'All Programs' ||
         (program === 'Bachelor programs'
-          ? item.program.includes('Bachelor')
+          ? getProgram(item.programId)?.type === 'Bachelor Degree'
           : program === 'Diploma programs'
-            ? item.program.includes('Diploma')
-            : item.program.includes('Short'))) &&
+            ? getProgram(item.programId)?.type === 'Diploma'
+            : getProgram(item.programId)?.type === 'Short Course')) &&
       (department === 'All Departments' || item.department === department) &&
       (status === 'All' || item.status === status) &&
       `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase()),
@@ -45,7 +47,7 @@ export function AdminCourses() {
           className="admin-page-header"
           eyebrow="Course administration"
           title="Courses"
-          description="Create and manage courses across PPG academic programs."
+          description="Create and manage courses across PPC academic programs."
         >
           <button
             className="button"
@@ -117,9 +119,9 @@ export function AdminCourses() {
                         <strong className="program-name-cell">{item.name}</strong>
                       </td>
                       <td>{item.code}</td>
-                      <td>{item.program}</td>
-                      <td>{item.semester}</td>
-                      <td>{item.instructor || 'Unassigned'}</td>
+                      <td>{resolveProgramName(item.programId)}</td>
+                      <td>{item.placement}</td>
+                      <td>{resolveInstructorName(item.instructorId)}</td>
                       <td>{item.students} Students</td>
                       <td>{item.lessons} Lessons</td>
                       <td>
@@ -148,13 +150,13 @@ export function AdminCourses() {
                     <div>
                       <strong>{item.name}</strong>
                       <small>
-                        {item.code} · {item.program}
+                        {item.code} · {resolveProgramName(item.programId)}
                       </small>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
                   <p>
-                    {item.semester} · {item.instructor || 'Unassigned'}
+                    {item.placement} · {resolveInstructorName(item.instructorId)}
                   </p>
                   <small>
                     {item.students} students · {item.lessons} lessons
@@ -175,7 +177,7 @@ export function AdminCourses() {
           <div className="managed-student-empty">
             <BookOpen />
             <h2>No courses yet</h2>
-            <p>Create your first course to begin building the PPG learning catalog.</p>
+            <p>Create your first course to begin building the PPC learning catalog.</p>
             <button className="button" onClick={() => setModal({})}>
               + Create Course
             </button>

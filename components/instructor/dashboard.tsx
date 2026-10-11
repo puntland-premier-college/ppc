@@ -5,6 +5,7 @@ import { NavButton } from '@/components/shared/nav-button'
 import { pendingGrading } from '@/data/assessments'
 import { teachingCourses } from '@/data/courses'
 import { currentInstructor } from '@/data/instructors'
+import { resolveCourseName, resolveProgramName } from '@/data/resolve'
 import { instructorUpcomingClasses } from '@/data/schedule'
 
 export function InstructorDashboard() {
@@ -81,7 +82,7 @@ export function InstructorDashboard() {
                       <span className="instructor-status">{course.status}</span>
                     </div>
                     <div className="instructor-course-body">
-                      <div className="eyebrow">{course.program}</div>
+                      <div className="eyebrow">{resolveProgramName(course.programId)}</div>
                       <h3>{course.name}</h3>
                       <div className="instructor-course-meta">
                         <span>
@@ -123,7 +124,7 @@ export function InstructorDashboard() {
                     <div>
                       <strong>{item.activity}</strong>
                       <span>
-                        {item.course} · {item.due}
+                        {resolveCourseName(item.courseCode)} · {item.due}
                       </span>
                     </div>
                     <b>{item.pending}</b>
@@ -153,7 +154,7 @@ export function InstructorDashboard() {
                     </div>
                     <div>
                       <strong>{item.title}</strong>
-                      <span>{item.course}</span>
+                      <span>{resolveCourseName(item.courseCode)}</span>
                       <small>
                         <Users /> {item.students} students
                       </small>

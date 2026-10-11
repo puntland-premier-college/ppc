@@ -48,3 +48,9 @@ export function toIsoDate(value: string) {
   const date = parseShortDate(value)
   return date ? date.toISOString().slice(0, 10) : ''
 }
+
+/** Formats a USD amount for finance UI, e.g. 100 → "$100.00". */
+export function formatMoney(amount: number, currency = 'USD') {
+  const value = amount.toFixed(2)
+  return currency === 'USD' ? `$${value}` : `${value} ${currency}`
+}

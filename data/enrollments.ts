@@ -1,60 +1,69 @@
-import { programStructure } from './programs'
+import { getProgramStructure } from './programs'
 import type { Enrollment } from '@/types'
 
 export const enrollments: Enrollment[] = [
   {
     id: 'ENR-2026-001',
-    student: 'Ahmed Mohamed',
-    studentId: 'PPG-2026-001',
-    email: 'ahmed@example.com',
-    program: 'Bachelor of Computer Science',
-    type: 'Bachelor',
-    year: 'Year 1',
-    semester: 'Semester 1',
+    studentId: 'PPC-2026-001',
+    programId: 'BCS',
+    academicYearId: 'BCS-Y1',
+    semesterId: 'BCS-Y1-S1',
     date: '10 Sep 2026',
     status: 'Active',
+    type: 'Bachelor',
   },
   {
     id: 'ENR-2026-024',
-    student: 'Mary Wanjiku',
-    studentId: 'PPG-2026-024',
-    email: 'mary@example.com',
-    program: 'Bachelor of Business Administration',
-    type: 'Bachelor',
-    year: 'Year 1',
-    semester: 'Semester 1',
+    studentId: 'PPC-2026-024',
+    programId: 'BBA',
+    academicYearId: 'BBA-Y1',
+    semesterId: 'BBA-Y1-S1',
     date: '10 Sep 2026',
     status: 'Pending',
+    type: 'Bachelor',
   },
   {
     id: 'ENR-2026-031',
-    student: 'Brian Otieno',
-    studentId: 'PPG-2026-031',
-    email: 'brian@example.com',
-    program: 'Bachelor of Computer Science',
-    type: 'Bachelor',
-    year: 'Year 1',
-    semester: 'Semester 1',
+    studentId: 'PPC-2026-031',
+    programId: 'BCS',
+    academicYearId: 'BCS-Y1',
+    semesterId: 'BCS-Y1-S1',
     date: '28 Sep 2026',
     status: 'Pending',
+    type: 'Bachelor',
   },
   {
     id: 'ENR-2026-052',
-    student: 'Kevin Mwangi',
-    studentId: 'PPG-2026-052',
-    email: 'kevin@example.com',
-    program: 'Graphic Design Short Course',
-    type: 'Short Course',
-    year: '',
-    semester: '',
+    studentId: 'PPC-2026-052',
+    programId: 'GDS',
+    academicYearId: '',
+    semesterId: '',
     date: '27 Sep 2026',
     status: 'Completed',
+    type: 'Short Course',
+  },
+  {
+    id: 'ENR-2026-148',
+    studentId: 'PPC-2026-148',
+    programId: 'BBA',
+    academicYearId: 'BBA-Y1',
+    semesterId: 'BBA-Y1-S1',
+    date: '01 Sep 2026',
+    status: 'Active',
+    type: 'Bachelor',
   },
 ]
 
-/** Courses for a Year 1 · Semester 1 enrollment. */
-export const enrollmentCourses = programStructure[0].semesters[0].courses
-
 export function getEnrollment(id: string) {
   return enrollments.find((enrollment) => enrollment.id === id)
+}
+
+/** Courses attached to an enrollment via its semester (or empty for short courses). */
+export function getEnrollmentCourses(enrollment: Enrollment) {
+  if (!enrollment.semesterId) return []
+  for (const year of getProgramStructure(enrollment.programId)) {
+    const semester = year.semesters.find((item) => item.id === enrollment.semesterId)
+    if (semester) return semester.courses
+  }
+  return []
 }

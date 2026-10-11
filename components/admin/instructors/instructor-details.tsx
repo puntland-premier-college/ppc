@@ -10,6 +10,8 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { instructorAssignedCourses } from '@/data/instructors'
+import { getStructureCourseName } from '@/data/programs'
+import { resolveProgramName } from '@/data/resolve'
 import { getInitials } from '@/lib/format'
 import type { Instructor } from '@/types'
 
@@ -147,14 +149,14 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
               </div>
               {instructor.courses ? (
                 instructorAssignedCourses.map((course) => (
-                  <div className="admin-assigned-course" key={course.code}>
+                  <div className="admin-assigned-course" key={course.courseCode}>
                     <div>
-                      <strong>{course.name}</strong>
+                      <strong>{getStructureCourseName(course.courseCode)}</strong>
                       <span>
-                        {course.code} · {course.program}
+                        {course.courseCode} · {resolveProgramName(course.programId)}
                       </span>
                       <small>
-                        {course.semester} · {course.students} Students · {course.status}
+                        {course.placement} · {course.students} Students · {course.status}
                       </small>
                     </div>
                     <div>

@@ -9,7 +9,8 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { attendanceRecords } from '@/data/schedule'
+import { resolveCourseName, resolveStudentName } from '@/data/resolve'
+import { getAttendanceForLiveClass } from '@/data/schedule'
 import { formatLongDate, getInitials, toStatusClass } from '@/lib/format'
 import type { LiveClass } from '@/types'
 
@@ -19,6 +20,8 @@ export function InstructorLiveClassDetails({ liveClass }: { liveClass: LiveClass
   const [scheduled, setScheduled] = useState(false)
   const [startTime, endTime] = liveClass.time.split(' — ')
   const status = cancelled ? 'Cancelled' : liveClass.status
+  const courseName = resolveCourseName(liveClass.courseCode)
+  const attendanceRecords = getAttendanceForLiveClass(liveClass.id)
   return (
     <>
       <section className="dashboard-content live-details-page">
@@ -28,7 +31,7 @@ export function InstructorLiveClassDetails({ liveClass }: { liveClass: LiveClass
         <PageHeader
           className="live-header"
           as="header"
-          eyebrow={`${liveClass.course} · Live class`}
+          eyebrow={`${courseName} · Live class`}
           title={liveClass.title}
           description={`Scheduled class · ${liveClass.date}`}
         >
@@ -51,7 +54,7 @@ export function InstructorLiveClassDetails({ liveClass }: { liveClass: LiveClass
           </div>
           <div>
             <span>Course</span>
-            <strong>{liveClass.course}</strong>
+            <strong>{courseName}</strong>
           </div>
           <div>
             <span>Date</span>
@@ -101,9 +104,9 @@ export function InstructorLiveClassDetails({ liveClass }: { liveClass: LiveClass
               <div className="attendance-list">
                 {attendanceRecords.map((item) => (
                   <div className="attendance-row" key={item.studentId}>
-                    <span className="submission-avatar">{getInitials(item.name)}</span>
+                    <span className="submission-avatar">{getInitials(resolveStudentName(item.studentId))}</span>
                     <div>
-                      <strong>{item.name}</strong>
+                      <strong>{resolveStudentName(item.studentId)}</strong>
                       <span>{item.studentId}</span>
                     </div>
                     <StatusBadge variant="attendance-status" status={item.status} />

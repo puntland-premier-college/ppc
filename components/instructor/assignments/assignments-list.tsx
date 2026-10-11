@@ -10,6 +10,7 @@ import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { assignments } from '@/data/assessments'
+import { resolveCourseName } from '@/data/resolve'
 
 export function InstructorAssignments() {
   const [query, setQuery] = useState('')
@@ -20,8 +21,8 @@ export function InstructorAssignments() {
     .filter(
       (item) =>
         (status === 'All' || item.status === status) &&
-        (course === 'All courses' || item.course === course) &&
-        `${item.title} ${item.course}`.toLowerCase().includes(query.toLowerCase()),
+        (course === 'All courses' || resolveCourseName(item.courseCode) === course) &&
+        `${item.title} ${resolveCourseName(item.courseCode)}`.toLowerCase().includes(query.toLowerCase()),
     )
     .sort((a, b) => (sort === 'name' ? a.title.localeCompare(b.title) : a.due.localeCompare(b.due)))
   return (
@@ -50,7 +51,7 @@ export function InstructorAssignments() {
           <SearchInput value={query} onChange={setQuery} placeholder="Search assignments" label="Search assignments" />
           <select value={course} onChange={(event) => setCourse(event.target.value)} aria-label="Filter by course">
             <option>All courses</option>
-            {[...new Set(assignments.map((item) => item.course))].map((item) => (
+            {[...new Set(assignments.map((item) => resolveCourseName(item.courseCode)))].map((item) => (
               <option key={item}>{item}</option>
             ))}
           </select>
@@ -91,7 +92,7 @@ export function InstructorAssignments() {
                     <strong>{item.title}</strong>
                     <span>Assignment</span>
                   </td>
-                  <td>{item.course}</td>
+                  <td>{resolveCourseName(item.courseCode)}</td>
                   <td>{item.students}</td>
                   <td>{item.due}</td>
                   <td>
@@ -127,7 +128,7 @@ export function InstructorAssignments() {
               <div>
                 <StatusBadge variant="assignment-status" status={item.status} />
                 <h2>{item.title}</h2>
-                <p>{item.course}</p>
+                <p>{resolveCourseName(item.courseCode)}</p>
               </div>
               <div className="assignment-card-grid">
                 <span>

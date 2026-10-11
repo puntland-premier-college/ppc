@@ -10,7 +10,8 @@ import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { exams, examResults } from '@/data/assessments'
+import { exams, examResults, getExam } from '@/data/assessments'
+import { resolveCourseName, resolveExamResult, resolveProgramName, resolveSemesterName, resolveYearName } from '@/data/resolve'
 import type { ExamResult } from '@/types'
 
 export function AdminExams() {
@@ -21,16 +22,20 @@ export function AdminExams() {
   const [modal, setModal] = useState(false)
   const [resultEditor, setResultEditor] = useState<ExamResult | null>(null)
   const [notice, setNotice] = useState('')
-  const filteredExams = exams.filter(
-    (item) =>
+  const filteredExams = exams.filter((item) => {
+    const courseName = resolveCourseName(item.courseCode)
+    const programName = resolveProgramName(item.programId)
+    return (
       (tab === 'All Exams' ||
         (tab === 'Upcoming' ? item.status === 'Upcoming' : tab === 'Ongoing' ? item.status === 'Ongoing' : item.status === 'Completed')) &&
       (status === 'All' || item.status === status) &&
-      `${item.title} ${item.course} ${item.program}`.toLowerCase().includes(query.toLowerCase()),
-  )
-  const filteredResults = examResults.filter(
+      `${item.title} ${courseName} ${programName}`.toLowerCase().includes(query.toLowerCase())
+    )
+  })
+  const resultRows = examResults.map((item) => resolveExamResult(item, getExam(item.examId)))
+  const filteredResults = resultRows.filter(
     (item) =>
-      `${item.student} ${item.studentId} ${item.course} ${item.exam}`.toLowerCase().includes(query.toLowerCase()) &&
+      `${item.studentName} ${item.studentId} ${item.courseName} ${item.examTitle}`.toLowerCase().includes(query.toLowerCase()) &&
       (status === 'All' || item.status === status),
   )
   return (
@@ -150,11 +155,11 @@ export function AdminExams() {
                         <strong className="program-name-cell">{item.title}</strong>
                       </td>
                       <td>
-                        {item.course} · {item.code}
+                        {resolveCourseName(item.courseCode)} · {item.courseCode}
                       </td>
-                      <td>{item.program}</td>
-                      <td>{item.year}</td>
-                      <td>{item.semester}</td>
+                      <td>{resolveProgramName(item.programId)}</td>
+                      <td>{resolveYearName(item.academicYearId)}</td>
+                      <td>{resolveSemesterName(item.semesterId)}</td>
                       <td>{item.date}</td>
                       <td>{item.duration}</td>
                       <td>
@@ -227,14 +232,14 @@ export function AdminExams() {
                 </thead>
                 <tbody>
                   {filteredResults.map((item) => (
-                    <tr key={`${item.studentId}-${item.exam}`}>
+                    <tr key={`${item.studentId}-${item.examId}`}>
                       <td>
-                        <strong>{item.student}</strong>
+                        <strong>{item.studentName}</strong>
                       </td>
                       <td>{item.studentId}</td>
-                      <td>{item.program}</td>
-                      <td>{item.course}</td>
-                      <td>{item.exam}</td>
+                      <td>{item.programName}</td>
+                      <td>{item.courseName}</td>
+                      <td>{item.examTitle}</td>
                       <td>
                         <strong>{item.score}</strong>
                       </td>
@@ -245,10 +250,28 @@ export function AdminExams() {
                         <StatusBadge status={item.status} />
                       </td>
                       <td>
-                        <button className="text-link" onClick={() => setResultEditor(item)}>
+                        <button className="text-link" onClick={() =>
+                          setResultEditor({
+                            examId: item.examId,
+                            studentId: item.studentId,
+                            score: item.score,
+                            grade: item.grade,
+                            status: item.status,
+                            remarks: item.remarks,
+                          })
+                        }>
                           View
                         </button>
-                        <button className="text-link" onClick={() => setResultEditor(item)}>
+                        <button className="text-link" onClick={() =>
+                          setResultEditor({
+                            examId: item.examId,
+                            studentId: item.studentId,
+                            score: item.score,
+                            grade: item.grade,
+                            status: item.status,
+                            remarks: item.remarks,
+                          })
+                        }>
                           Edit Result
                         </button>
                       </td>

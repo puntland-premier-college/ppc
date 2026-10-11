@@ -9,14 +9,16 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { coursePreviewModules } from '@/data/courses'
-import { getInstructorByName } from '@/data/instructors'
+import { getCoursePreview } from '@/data/courses'
+import { resolveInstructorRecord, resolveProgramName } from '@/data/resolve'
 import { students } from '@/data/students'
 import { getInitials } from '@/lib/format'
 import type { Course } from '@/types'
 
 export function AdminCourseDetails({ course }: { course: Course }) {
-  const instructor = course.instructor ? getInstructorByName(course.instructor) : undefined
+  const instructor = resolveInstructorRecord(course.instructorId)
+  const programName = resolveProgramName(course.programId)
+  const coursePreviewModules = getCoursePreview(course.code)
   const [edit, setEdit] = useState(false)
   const [assign, setAssign] = useState(false)
   const [archive, setArchive] = useState(false)
@@ -34,7 +36,7 @@ export function AdminCourseDetails({ course }: { course: Course }) {
               <div className="eyebrow orange-text">Course profile</div>
               <h1>{course.name}</h1>
               <p>
-                {course.code} · {course.program} · {course.semester}
+                {course.code} · {programName} · {course.placement}
               </p>
               <StatusBadge status={course.status} />
             </div>
@@ -70,15 +72,15 @@ export function AdminCourseDetails({ course }: { course: Course }) {
               <div className="course-meta-grid">
                 <div>
                   <span>Program</span>
-                  <strong>{course.program}</strong>
+                  <strong>{programName}</strong>
                 </div>
                 <div>
                   <span>Academic placement</span>
-                  <strong>{course.semester}</strong>
+                  <strong>{course.placement}</strong>
                 </div>
                 <div>
                   <span>Instructor</span>
-                  <strong>{course.instructor || 'No instructor assigned'}</strong>
+                  <strong>{instructor?.name || 'No instructor assigned'}</strong>
                 </div>
                 <div>
                   <span>Department</span>
@@ -95,13 +97,13 @@ export function AdminCourseDetails({ course }: { course: Course }) {
                 <button className="text-link">View Content</button>
               </div>
               {coursePreviewModules.map((module) => (
-                <div className="course-content-module" key={module.name}>
+                <div className="course-content-module" key={module.id}>
                   <div className="content-module-heading">
                     <strong>{module.name}</strong>
                     <span>{module.lessons.length} lessons</span>
                   </div>
                   {module.lessons.map((lesson) => (
-                    <div className="course-lesson-row" key={lesson.name}>
+                    <div className="course-lesson-row" key={lesson.id}>
                       <span className="lesson-dot" />
                       <span>{lesson.name}</span>
                       <StatusBadge status={lesson.status} />
@@ -114,8 +116,8 @@ export function AdminCourseDetails({ course }: { course: Course }) {
           <aside>
             <section className="admin-panel">
               <div className="eyebrow">Instructor assignment</div>
-              <h2>{course.instructor || 'No instructor assigned'}</h2>
-              {course.instructor ? (
+              <h2>{instructor?.name || 'No instructor assigned'}</h2>
+              {instructor ? (
                 <p className="panel-muted">
                   {instructor ? `${instructor.id} · ${instructor.department} · ${instructor.courses} assigned courses` : course.department}
                 </p>

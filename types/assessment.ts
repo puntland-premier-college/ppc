@@ -1,7 +1,7 @@
 export interface Assignment {
   id: string
   title: string
-  course: string
+  courseCode: string
   students: number
   due: string
   submitted: number
@@ -10,8 +10,8 @@ export interface Assignment {
 }
 
 export interface Submission {
+  assignmentId: string
   studentId: string
-  name: string
   date: string
   status: 'Submitted' | 'Graded' | 'Late' | 'Not Submitted'
   score: string
@@ -19,7 +19,7 @@ export interface Submission {
 
 export interface PendingGrading {
   assignmentId: string
-  course: string
+  courseCode: string
   activity: string
   pending: number
   due: string
@@ -30,11 +30,10 @@ export type ExamStatus = 'Upcoming' | 'Ongoing' | 'Completed'
 export interface Exam {
   id: string
   title: string
-  course: string
-  code: string
-  program: string
-  year: string
-  semester: string
+  courseCode: string
+  programId: string
+  academicYearId: string
+  semesterId: string
   date: string
   duration: string
   status: ExamStatus
@@ -44,20 +43,17 @@ export interface Exam {
 }
 
 export interface ExamResult {
+  examId: string
   studentId: string
-  student: string
-  program: string
-  course: string
-  exam: string
   score: string
   grade: string
   status: 'Pending' | 'Graded' | 'Published'
+  remarks: string
 }
 
 /** A course result in the signed-in student's academic record. */
 export interface CourseResult {
-  code: string
-  name: string
+  courseCode: string
   period: string
   grade: string
   score: string

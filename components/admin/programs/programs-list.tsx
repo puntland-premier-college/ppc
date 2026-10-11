@@ -152,7 +152,7 @@ export function AdminPrograms() {
           <div className="managed-student-empty">
             <GraduationCap />
             <h2>No programs yet</h2>
-            <p>Create your first academic program to begin building the PPG learning structure.</p>
+            <p>Create your first academic program to begin building the PPC learning structure.</p>
             <button className="button" onClick={() => setModal(true)}>
               + Create Program
             </button>

@@ -8,6 +8,7 @@ import { SearchInput } from '@/components/shared/search-input'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { adminActivity } from '@/data/activity'
 import { programs } from '@/data/programs'
+import { resolveProgramName } from '@/data/resolve'
 import { recentStudents } from '@/data/students'
 import { getInitials } from '@/lib/format'
 
@@ -23,7 +24,7 @@ const pendingActions = [
 export function AdminDashboard() {
   const [query, setQuery] = useState('')
   const filteredStudents = recentStudents.filter((item) =>
-    `${item.name} ${item.id} ${item.program}`.toLowerCase().includes(query.toLowerCase()),
+    `${item.name} ${item.id} ${resolveProgramName(item.programId)}`.toLowerCase().includes(query.toLowerCase()),
   )
   return (
     <>
@@ -32,7 +33,7 @@ export function AdminDashboard() {
           <div>
             <div className="eyebrow orange-text">Administrative control center</div>
             <h1>Good morning, Admin</h1>
-            <p>Here&apos;s an overview of your PPG learning platform.</p>
+            <p>Here&apos;s an overview of your PPC learning platform.</p>
           </div>
           <span className="admin-date">29 September 2026</span>
         </div>
@@ -216,7 +217,7 @@ export function AdminDashboard() {
                       </span>
                     </td>
                     <td>{item.id}</td>
-                    <td>{item.program}</td>
+                    <td>{resolveProgramName(item.programId)}</td>
                     <td>{item.date}</td>
                     <td>
                       <StatusBadge status={item.status} />
@@ -240,7 +241,7 @@ export function AdminDashboard() {
                   <StatusBadge status={item.status} />
                 </div>
                 <p>
-                  {item.id} · {item.program}
+                  {item.id} · {resolveProgramName(item.programId)}
                 </p>
                 <small>Registered {item.date}</small>
                 <Link className="text-link" href={`/admin/students/${item.id}`}>

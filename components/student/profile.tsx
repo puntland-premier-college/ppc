@@ -6,8 +6,11 @@ import type { FormEvent } from 'react'
 
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
+import { resolveProgramName } from '@/data/resolve'
 import { currentStudent as student } from '@/data/students'
 import { useImagePreview } from '@/hooks/use-image-preview'
+
+const programName = resolveProgramName(student.programId)
 
 export function StudentProfileView() {
   const [editing, setEditing] = useState(false)
@@ -58,7 +61,7 @@ export function StudentProfileView() {
                 <div className="profile-status">Active student</div>
                 <h2>{name}</h2>
                 <p>Student ID: {student.id}</p>
-                <span>{student.program}</span>
+                <span>{programName}</span>
               </div>
             </section>
             <div className="profile-columns">
@@ -110,7 +113,7 @@ export function StudentProfileView() {
                   </div>
                   <div>
                     <span>Enrolled program</span>
-                    <strong>{student.program}</strong>
+                    <strong>{programName}</strong>
                   </div>
                   <div>
                     <span>Department</span>
@@ -188,7 +191,7 @@ export function StudentProfileView() {
               <div>
                 <span>Program / department</span>
                 <strong>
-                  {student.program} · {student.department}
+                  {programName} · {student.department}
                 </strong>
               </div>
               <div>

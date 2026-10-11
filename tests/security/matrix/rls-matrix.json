@@ -1,0 +1,207 @@
+{
+  "version": 1,
+  "project": "PPC",
+  "environment": "local-supabase",
+  "notes": [
+    "expected: allow | deny | privilege_deny",
+    "executableNow: true for L0 anon privilege checks and L1 read-only Auth+RLS cases (local fixtures + test GRANTs)",
+    "privilege_deny: PostgREST/Postgres rejects before RLS (no table GRANT or JWT/role issue)",
+    "deny: RLS filters or blocks (SELECT often returns zero rows with no error)",
+    "Finance tables stay privilege_deny for authenticated — intentionally ung ranted"
+  ],
+  "cases": [
+    {
+      "id": "L0-ANON-PROFILES-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "profiles",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Covers unauthenticated access to protected identity data"
+    },
+    {
+      "id": "L0-ANON-ENROLLMENTS-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "enrollments",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Unauthenticated cannot read enrollments"
+    },
+    {
+      "id": "L0-ANON-SUBMISSIONS-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "submissions",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Unauthenticated cannot read submissions"
+    },
+    {
+      "id": "L0-ANON-USER-ROLES-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "user_roles",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Unauthenticated cannot read roles"
+    },
+    {
+      "id": "L0-ANON-INVOICES-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "invoices",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Finance remains inaccessible to ordinary clients"
+    },
+    {
+      "id": "L0-ANON-PAYMENTS-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "payments",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Finance remains inaccessible"
+    },
+    {
+      "id": "L0-ANON-PAYMENT-TXNS-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "payment_transactions",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Finance remains inaccessible"
+    },
+    {
+      "id": "L0-ANON-RECEIPTS-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "receipts",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Finance remains inaccessible"
+    },
+    {
+      "id": "L0-ANON-FEE-STRUCTURES-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "fee_structures",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Finance remains inaccessible"
+    },
+    {
+      "id": "L0-ANON-CERTIFICATES-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "certificates",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Certificates protected from anon"
+    },
+    {
+      "id": "L0-ANON-NOTIFICATIONS-SELECT",
+      "layer": "L0",
+      "actor": "anon",
+      "table": "notifications",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Notifications protected from anon"
+    },
+    {
+      "id": "I2-STUDENT-A-READ-STUDENT-B-PROFILE",
+      "layer": "L1",
+      "actor": "student_a",
+      "table": "profiles",
+      "operation": "select",
+      "expected": "deny",
+      "executableNow": true,
+      "requirement": "Student A cannot read Student B private records"
+    },
+    {
+      "id": "E4-STUDENT-A-UNENROLLED-OFFERING",
+      "layer": "L1",
+      "actor": "student_a",
+      "table": "course_modules",
+      "operation": "select",
+      "expected": "deny",
+      "executableNow": true,
+      "requirement": "Students cannot access courses they are not enrolled in"
+    },
+    {
+      "id": "S5-INSTRUCTOR-B-GRADE-OFFERING-A",
+      "layer": "L1",
+      "actor": "instructor_b",
+      "table": "submissions",
+      "operation": "update",
+      "expected": "deny",
+      "executableNow": false,
+      "blockedBy": ["auth_users", "fixtures", "table_grants"],
+      "requirement": "Instructor A/B isolation for grading"
+    },
+    {
+      "id": "I4-STUDENT-INSERT-USER-ROLES",
+      "layer": "L1",
+      "actor": "student_a",
+      "table": "user_roles",
+      "operation": "insert",
+      "expected": "deny",
+      "executableNow": false,
+      "blockedBy": ["auth_users", "fixtures", "table_grants"],
+      "requirement": "Non-admin cannot escalate via user_roles"
+    },
+    {
+      "id": "I3-STUDENT-UPDATE-PROFILE-STATUS",
+      "layer": "L3",
+      "actor": "student_a",
+      "table": "profiles",
+      "operation": "update",
+      "expected": "deny",
+      "executableNow": false,
+      "blockedBy": ["auth_users", "fixtures", "table_grants"],
+      "requirement": "Users cannot change immutable identity fields"
+    },
+    {
+      "id": "F1-STUDENT-FINANCE-SELECT",
+      "layer": "L1",
+      "actor": "student_a",
+      "table": "invoices",
+      "operation": "select",
+      "expected": "privilege_deny",
+      "executableNow": true,
+      "requirement": "Finance inaccessible to authenticated clients (no table GRANT; privilege_deny before RLS)"
+    },
+    {
+      "id": "A1-ADMIN-SELECT-ENROLLMENTS",
+      "layer": "L2",
+      "actor": "admin",
+      "table": "enrollments",
+      "operation": "select",
+      "expected": "allow",
+      "executableNow": true,
+      "requirement": "Admin can perform intended admin reads"
+    },
+    {
+      "id": "S1-STUDENT-A-OWN-SUBMISSION",
+      "layer": "L2",
+      "actor": "student_a",
+      "table": "submissions",
+      "operation": "select",
+      "expected": "allow",
+      "executableNow": true,
+      "requirement": "Student can read own submissions when enrolled"
+    }
+  ]
+}
