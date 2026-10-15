@@ -1,0 +1,24 @@
+-- Phase: production auth / portal identity grants (forward-only).
+--
+-- Context:
+--   RLS policies and role helpers (is_student / is_instructor / is_admin /
+--   has_role) are already applied. Helpers already have EXECUTE for
+--   authenticated and service_role, and anon EXECUTE is revoked.
+--   Production table privileges for anon/authenticated are intentionally
+--   absent after stage REVOKE ALL migrations.
+--
+-- Minimum grant for the Next.js portal session:
+--   SELECT on public.profiles so authenticated users can read their own
+--   full_name under profiles_select_own (admins also under
+--   profiles_admin_select). Role checks do not need a user_roles table grant;
+--   they use SECURITY DEFINER helpers.
+--
+-- Explicitly out of scope (do not add here):
+--   - anon table access
+--   - user_roles INSERT / UPDATE / DELETE (or any non-admin client write path)
+--   - finance tables (fee_structures, invoices, payments,
+--     payment_transactions, receipts)
+--   - local-only test grants from tests/security/fixtures/
+--   - broad catalog SELECT/INSERT/UPDATE copied from the L1 harness
+
+grant select on table public.profiles to authenticated;

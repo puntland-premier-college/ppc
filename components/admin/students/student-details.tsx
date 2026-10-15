@@ -2,7 +2,8 @@
 
 import { Award, Check } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useState, useTransition } from 'react'
 
 import { StudentFormModal } from '@/components/admin/students/student-form-modal'
 import { Modal } from '@/components/shared/modal'
@@ -11,14 +12,44 @@ import { StatusBadge } from '@/components/shared/status-badge'
 import { getCourseName, studentCourseProgress } from '@/data/courses'
 import { programTypeLabels } from '@/data/programs'
 import { resolveProgramName } from '@/data/resolve'
+import { updateStudentIdentity } from '@/lib/admin/identity-actions'
+import { buildStudentIdentityFormData } from '@/lib/admin/identity-form'
 import { getInitials } from '@/lib/format'
 import type { Student } from '@/types'
 
 export function AdminStudentDetails({ student }: { student: Student }) {
-  const programName = resolveProgramName(student.programId)
+  const programName = student.programId ? resolveProgramName(student.programId) : '—'
+  const router = useRouter()
   const [edit, setEdit] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
-  const [notice, setNotice] = useState(false)
+  const [statusValue, setStatusValue] = useState(student.status)
+  const [statusError, setStatusError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [statusPending, startStatusTransition] = useTransition()
+
+  function confirmStatusChange() {
+    setStatusError('')
+    startStatusTransition(async () => {
+      const result = await updateStudentIdentity(
+        buildStudentIdentityFormData({
+          studentNumber: student.id,
+          fullName: student.name,
+          phone: student.phone,
+          location: student.location,
+          dateOfBirth: student.dateOfBirth,
+          accountStatus: statusValue,
+        }),
+      )
+      if (!result.ok) {
+        setStatusError(result.message)
+        return
+      }
+      setStatusOpen(false)
+      setNotice(result.message)
+      router.refresh()
+    })
+  }
+
   return (
     <>
       <section className="dashboard-content admin-student-details">
@@ -41,12 +72,19 @@ export function AdminStudentDetails({ student }: { student: Student }) {
             <button className="outline-button" onClick={() => setEdit(true)}>
               Edit Student
             </button>
-            <button className="button" onClick={() => setStatusOpen(true)}>
+            <button
+              className="button"
+              onClick={() => {
+                setStatusValue(student.status)
+                setStatusError('')
+                setStatusOpen(true)
+              }}
+            >
               Change Status
             </button>
           </div>
         </header>
-        {notice && <Notice>Student updated successfully.</Notice>}
+        {notice ? <Notice tone="success">{notice}</Notice> : null}
         <div className="admin-detail-grid">
           <div>
             <section className="admin-panel">
@@ -64,18 +102,6 @@ export function AdminStudentDetails({ student }: { student: Student }) {
                 <div>
                   <dt>Phone</dt>
                   <dd>{student.phone}</dd>
-                </div>
-                <div>
-                  <dt>Date of Birth</dt>
-                  <dd>14 April 2002</dd>
-                </div>
-                <div>
-                  <dt>Gender</dt>
-                  <dd>Female</dd>
-                </div>
-                <div>
-                  <dt>City / Country</dt>
-                  <dd>Nairobi, Kenya</dd>
                 </div>
                 <div>
                   <dt>Registration Date</dt>
@@ -97,21 +123,14 @@ export function AdminStudentDetails({ student }: { student: Student }) {
                 </div>
                 <div>
                   <dt>Program Type</dt>
-                  <dd>{programTypeLabels[student.type]}</dd>
-                </div>
-                <div>
-                  <dt>Academic Year</dt>
-                  <dd>2026</dd>
+                  <dd>{student.programId ? programTypeLabels[student.type] : '—'}</dd>
                 </div>
                 <div>
                   <dt>Enrollment Status</dt>
                   <dd>{student.enrollment}</dd>
                 </div>
-                <div>
-                  <dt>Enrollment Date</dt>
-                  <dd>{student.date}</dd>
-                </div>
               </dl>
+              <p className="panel-muted">Program enrollment is not loaded in this phase.</p>
             </section>
           </div>
           <aside>
@@ -121,15 +140,15 @@ export function AdminStudentDetails({ student }: { student: Student }) {
               <div className="enrollment-overview-grid">
                 <div>
                   <span>Academic year</span>
-                  <strong>Year 1</strong>
+                  <strong>—</strong>
                 </div>
                 <div>
                   <span>Semester</span>
-                  <strong>Semester 1</strong>
+                  <strong>—</strong>
                 </div>
                 <div>
                   <span>Courses</span>
-                  <strong>5</strong>
+                  <strong>—</strong>
                 </div>
                 <div>
                   <span>Progress</span>
@@ -205,29 +224,49 @@ export function AdminStudentDetails({ student }: { student: Student }) {
           <StudentFormModal
             student={student}
             onClose={() => setEdit(false)}
-            onSaved={() => {
+            onSaved={(save) => {
               setEdit(false)
-              setNotice(true)
+              if (save.kind === 'updated') setNotice(save.result.message)
             }}
           />
         )}
         {statusOpen && (
-          <Modal onClose={() => setStatusOpen(false)}>
+          <Modal onClose={statusPending ? () => undefined : () => setStatusOpen(false)} showClose={!statusPending}>
             <div className="eyebrow orange-text">Student status</div>
             <h2>Change student status?</h2>
-            <p className="modal-muted">Choose a new account status for {student.name}.</p>
-            <select defaultValue={student.status} aria-label="Student status">
+            <p className="modal-muted">
+              Updates account status for {student.name} through the same persisted identity update path as Edit Student.
+            </p>
+            {statusError ? (
+              <Notice tone="error" className="provision-form-notice">
+                {statusError}
+              </Notice>
+            ) : null}
+            <select
+              value={statusValue}
+              onChange={(event) => setStatusValue(event.target.value as Student['status'])}
+              aria-label="Student status"
+              disabled={statusPending}
+            >
               <option>Active</option>
               <option>Pending</option>
               <option>Suspended</option>
-              <option>Completed</option>
             </select>
             <div className="modal-actions">
-              <button className="outline-button" onClick={() => setStatusOpen(false)}>
+              <button
+                className="outline-button"
+                onClick={() => setStatusOpen(false)}
+                disabled={statusPending}
+              >
                 Cancel
               </button>
-              <button className="button" onClick={() => setStatusOpen(false)}>
-                Confirm Status
+              <button
+                className="button"
+                onClick={confirmStatusChange}
+                disabled={statusPending}
+                aria-busy={statusPending}
+              >
+                {statusPending ? 'Saving…' : 'Confirm Status'}
               </button>
             </div>
           </Modal>

@@ -4,18 +4,20 @@ import Link from 'next/link'
 import { NavButton } from '@/components/shared/nav-button'
 import { pendingGrading } from '@/data/assessments'
 import { teachingCourses } from '@/data/courses'
-import { currentInstructor } from '@/data/instructors'
+import { getPortalSession } from '@/lib/auth/access'
 import { resolveCourseName, resolveProgramName } from '@/data/resolve'
 import { instructorUpcomingClasses } from '@/data/schedule'
 
-export function InstructorDashboard() {
+export async function InstructorDashboard() {
+  const session = await getPortalSession()
+  const firstName = session?.displayName.split(/\s+/)[0] || 'there'
   return (
     <>
       <section className="dashboard-content instructor-content">
         <div className="instructor-welcome">
           <div>
             <div className="eyebrow orange-text">Instructor overview</div>
-            <h1>Good morning, {currentInstructor.firstName}.</h1>
+            <h1>Good morning, {firstName}.</h1>
             <p>Here&apos;s an overview of your teaching activity.</p>
           </div>
           <div className="instructor-date">Tuesday, 29 September 2026</div>

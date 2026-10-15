@@ -15,6 +15,10 @@ export interface Student {
   date: string
   status: StudentStatus
   progress: number
+  /** Present when loaded from identity tables (admin). "City, Country". */
+  location?: string
+  /** Present when loaded from identity tables (admin). ISO date or empty. */
+  dateOfBirth?: string
 }
 
 /** The signed-in student shown in the student portal. */

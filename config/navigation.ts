@@ -23,6 +23,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Items without an href are placeholders for sections that are not built yet. */
   href?: string
+  /** Server action triggered instead of navigation (e.g. sign out). */
+  action?: "signOut"
 }
 
 export interface PortalNavigation {
@@ -44,7 +46,10 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'Finance', icon: Wallet, href: '/student/finance' },
       { label: 'Profile', icon: UserRound, href: '/student/profile' },
     ],
-    footer: [{ label: 'Back to website', icon: ArrowRight, href: '/' }],
+    footer: [
+      { label: 'Logout', icon: LogOut, action: 'signOut' },
+      { label: 'Back to website', icon: ArrowRight, href: '/' },
+    ],
   },
   instructor: {
     label: 'Instructor portal',
@@ -59,7 +64,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
     ],
     footer: [
       { label: 'Settings', icon: Settings },
-      { label: 'Logout', icon: LogOut },
+      { label: 'Logout', icon: LogOut, action: 'signOut' },
       { label: 'Student portal', icon: ArrowRight, href: '/student' },
     ],
   },
@@ -81,7 +86,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
     footer: [
       { label: 'Settings', icon: Settings },
       { label: 'Profile', icon: UserRound },
-      { label: 'Logout', icon: LogOut, href: '/' },
+      { label: 'Logout', icon: LogOut, action: 'signOut' },
     ],
   },
 }

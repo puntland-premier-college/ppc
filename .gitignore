@@ -6,9 +6,11 @@ __v0_jsx-dev-runtime.ts
 .v0-trash/
 .vercel/
 
-# Environment variables
+# Environment variables / secrets (keep .env.example tracked as placeholders only)
 .env
-.env*.local
+.env.*
+!.env.example
+.env-backups/
 
 # Build output and caches
 node_modules

@@ -8,12 +8,16 @@
     "build": "next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "test:security": "vitest run --config vitest.config.ts",
+    "test:auth": "vitest run --config vitest.config.ts tests/auth",
+    "test:auth:provisioning:local": "vitest run --config vitest.config.ts tests/auth/local-provisioning-e2e.test.ts",
+    "test:security": "vitest run --config vitest.config.ts tests/security",
     "test:security:watch": "vitest --config vitest.config.ts",
     "test:security:grants:local": "node tests/security/fixtures/apply-local-test-grants.mjs",
     "test:security:fixtures:local": "vitest run --config vitest.config.ts tests/security/fixtures/apply-local-auth-fixtures.test.ts"
   },
   "dependencies": {
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.117.3",
     "@vercel/analytics": "1.6.1",
     "clsx": "^2.1.1",
     "lucide-react": "^1.16.0",
@@ -23,7 +27,6 @@
     "tailwind-merge": "^3.3.1"
   },
   "devDependencies": {
-    "@supabase/supabase-js": "^2.117.3",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24",
     "@types/react": "^19",

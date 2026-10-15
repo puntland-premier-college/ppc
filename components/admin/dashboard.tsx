@@ -21,7 +21,7 @@ const pendingActions = [
   { label: 'Certificates awaiting review', count: 8 },
 ]
 
-export function AdminDashboard() {
+export function AdminDashboard({ greetingName }: { greetingName: string }) {
   const [query, setQuery] = useState('')
   const filteredStudents = recentStudents.filter((item) =>
     `${item.name} ${item.id} ${resolveProgramName(item.programId)}`.toLowerCase().includes(query.toLowerCase()),
@@ -32,7 +32,7 @@ export function AdminDashboard() {
         <div className="admin-welcome">
           <div>
             <div className="eyebrow orange-text">Administrative control center</div>
-            <h1>Good morning, Admin</h1>
+            <h1>Good morning, {greetingName}</h1>
             <p>Here&apos;s an overview of your PPC learning platform.</p>
           </div>
           <span className="admin-date">29 September 2026</span>

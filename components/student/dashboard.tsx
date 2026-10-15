@@ -1,18 +1,21 @@
 import { ArrowRight, BookOpen, Check, Clock3, PlayCircle, Sparkles } from 'lucide-react'
 import Link from 'next/link'
 
-import { currentStudent, studentPrograms } from '@/data/students'
+import { studentPrograms } from '@/data/students'
+import { getPortalSession } from '@/lib/auth/access'
 
 const programsInProgress = studentPrograms.filter((program) => program.status === 'In progress')
 
-export function StudentDashboard() {
+export async function StudentDashboard() {
+  const session = await getPortalSession()
+  const firstName = session?.displayName.split(/\s+/)[0] || 'there'
   return (
     <>
       <section className="dashboard-content">
         <div className="welcome">
           <div>
             <div className="eyebrow orange-text">Thursday, 24 September 2026</div>
-            <h1>Good morning, {currentStudent.name.split(' ')[0]}.</h1>
+            <h1>Good morning, {firstName}.</h1>
             <p>Keep the momentum going. You&apos;re making great progress.</p>
           </div>
           <div className="streak">

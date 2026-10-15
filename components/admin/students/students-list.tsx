@@ -2,7 +2,7 @@
 
 import { Users } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { StudentFormModal } from '@/components/admin/students/student-form-modal'
 import { Notice } from '@/components/shared/notice'
@@ -10,36 +10,48 @@ import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { resolveProgramName } from '@/data/resolve'
-import { students } from '@/data/students'
 import { getInitials } from '@/lib/format'
 import type { Student } from '@/types'
 
-export function AdminStudents() {
+export function AdminStudents({
+  students,
+  loadError,
+}: {
+  students: Student[]
+  loadError?: string | null
+}) {
   const [query, setQuery] = useState('')
-  const [program, setProgram] = useState('All Programs')
   const [status, setStatus] = useState('All')
-  const [enrollment, setEnrollment] = useState('All')
   const [modal, setModal] = useState<{ student?: Student } | null>(null)
-  const [notice, setNotice] = useState('')
-  const filtered = students.filter(
-    (item) =>
-      (program === 'All Programs' ||
-        (program === 'Bachelor programs'
-          ? item.type === 'Bachelor'
-          : program === 'Diploma programs'
-            ? item.type === 'Diploma'
-            : item.type === 'Short Course')) &&
-      (status === 'All' || item.status === status) &&
-      (enrollment === 'All' || item.enrollment === enrollment) &&
-      `${item.name} ${item.id} ${item.email}`.toLowerCase().includes(query.toLowerCase()),
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
+
+  const filtered = useMemo(
+    () =>
+      students.filter(
+        (item) =>
+          (status === 'All' || item.status === status) &&
+          `${item.name} ${item.id} ${item.email}`.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [students, query, status],
   )
+
+  const stats = useMemo(() => {
+    const active = students.filter((s) => s.status === 'Active').length
+    const pending = students.filter((s) => s.status === 'Pending').length
+    const suspended = students.filter((s) => s.status === 'Suspended').length
+    return [
+      { label: 'Total Students', value: String(students.length) },
+      { label: 'Active Students', value: String(active) },
+      { label: 'Pending Students', value: String(pending) },
+      { label: 'Suspended Students', value: String(suspended) },
+    ]
+  }, [students])
+
   const clear = () => {
     setQuery('')
-    setProgram('All Programs')
     setStatus('All')
-    setEnrollment('All')
   }
+
   return (
     <>
       <section className="dashboard-content admin-students-page">
@@ -53,47 +65,28 @@ export function AdminStudents() {
             className="button"
             onClick={() => {
               setModal({})
-              setNotice('')
+              setNotice(null)
             }}
           >
             + Add Student
           </button>
         </PageHeader>
-        {notice && <Notice>{notice}</Notice>}
-        <StatGrid
-          className="student-admin-stats"
-          items={[
-            { label: 'Total Students', value: '1,248' },
-            { label: 'Active Students', value: '1,106' },
-            { label: 'Pending Students', value: '24' },
-            { label: 'Completed Programs', value: '142' },
-          ]}
-        />
+        {loadError ? <Notice tone="error">{loadError}</Notice> : null}
+        {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+        <StatGrid className="student-admin-stats" items={stats} />
         <div className="admin-student-filters">
           <SearchInput value={query} onChange={setQuery} placeholder="Search name, ID, or email" label="Search students" />
-          <select value={program} onChange={(event) => setProgram(event.target.value)} aria-label="Filter by program">
-            <option>All Programs</option>
-            <option>Bachelor programs</option>
-            <option>Diploma programs</option>
-            <option>Short Courses</option>
-          </select>
           <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
             <option>All</option>
             <option>Active</option>
             <option>Pending</option>
             <option>Suspended</option>
-            <option>Completed</option>
-          </select>
-          <select value={enrollment} onChange={(event) => setEnrollment(event.target.value)} aria-label="Filter by enrollment">
-            <option>All</option>
-            <option>Enrolled</option>
-            <option>Not Enrolled</option>
           </select>
           <button className="outline-button" onClick={clear}>
             Clear Filters
           </button>
         </div>
-        {filtered.length ? (
+        {!loadError && filtered.length ? (
           <>
             <div className="managed-student-table-wrap">
               <table className="managed-student-table">
@@ -103,8 +96,7 @@ export function AdminStudents() {
                     <th>Student</th>
                     <th>Student ID</th>
                     <th>Email</th>
-                    <th>Program</th>
-                    <th>Enrollment</th>
+                    <th>Phone</th>
                     <th>Registration Date</th>
                     <th>Status</th>
                     <th>Actions</th>
@@ -120,22 +112,21 @@ export function AdminStudents() {
                         </span>
                       </td>
                       <td>{item.id}</td>
-                      <td>{item.email}</td>
-                      <td>{resolveProgramName(item.programId)}</td>
-                      <td>{item.enrollment}</td>
+                      <td>{item.email || '—'}</td>
+                      <td>{item.phone || '—'}</td>
                       <td>{item.date}</td>
                       <td>
                         <StatusBadge status={item.status} />
                       </td>
                       <td>
-                        <Link className="text-link" href={`/admin/students/${item.id}`}>
+                        <Link className="text-link" href={`/admin/students/${encodeURIComponent(item.id)}`}>
                           View
                         </Link>
                         <button
                           className="text-link"
                           onClick={() => {
                             setModal({ student: item })
-                            setNotice('')
+                            setNotice(null)
                           }}
                         >
                           Edit
@@ -154,24 +145,22 @@ export function AdminStudents() {
                     <div>
                       <strong>{item.name}</strong>
                       <small>
-                        {item.id} · {item.email}
+                        {item.id} · {item.email || '—'}
                       </small>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
-                  <p>{resolveProgramName(item.programId)}</p>
-                  <small>
-                    {item.enrollment} · Registered {item.date}
-                  </small>
+                  <p>{item.phone || 'No phone on file'}</p>
+                  <small>Registered {item.date}</small>
                   <div>
-                    <Link className="text-link" href={`/admin/students/${item.id}`}>
+                    <Link className="text-link" href={`/admin/students/${encodeURIComponent(item.id)}`}>
                       View
                     </Link>
                     <button
                       className="text-link"
                       onClick={() => {
                         setModal({ student: item })
-                        setNotice('')
+                        setNotice(null)
                       }}
                     >
                       Edit
@@ -181,23 +170,29 @@ export function AdminStudents() {
               ))}
             </div>
           </>
-        ) : (
+        ) : !loadError ? (
           <div className="managed-student-empty">
             <Users />
-            <h2>No students match your filters.</h2>
-            <p>Students registered on PPC will appear here.</p>
-            <button className="button" onClick={clear}>
-              Clear Filters
-            </button>
+            <h2>{students.length === 0 ? 'No students yet.' : 'No students match your filters.'}</h2>
+            <p>
+              {students.length === 0
+                ? 'Provisioned student accounts will appear here.'
+                : 'Try clearing filters or adjusting your search.'}
+            </p>
+            {students.length > 0 ? (
+              <button className="button" onClick={clear}>
+                Clear Filters
+              </button>
+            ) : null}
           </div>
-        )}
+        ) : null}
         {modal && (
           <StudentFormModal
             student={modal.student}
             onClose={() => setModal(null)}
-            onSaved={() => {
+            onSaved={(save) => {
               setModal(null)
-              setNotice(modal.student ? 'Student updated successfully.' : 'Student added successfully.')
+              setNotice({ tone: 'success', text: save.result.message })
             }}
           />
         )}

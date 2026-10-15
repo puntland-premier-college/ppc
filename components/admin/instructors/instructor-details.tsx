@@ -2,7 +2,8 @@
 
 import { ArrowRight, BookOpen, Check } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useState, useTransition } from 'react'
 
 import { AssignCourseModal } from '@/components/admin/instructors/assign-course-modal'
 import { InstructorFormModal } from '@/components/admin/instructors/instructor-form-modal'
@@ -12,14 +13,46 @@ import { StatusBadge } from '@/components/shared/status-badge'
 import { instructorAssignedCourses } from '@/data/instructors'
 import { getStructureCourseName } from '@/data/programs'
 import { resolveProgramName } from '@/data/resolve'
+import { updateInstructorIdentity } from '@/lib/admin/identity-actions'
+import { buildInstructorIdentityFormData } from '@/lib/admin/identity-form'
 import { getInitials } from '@/lib/format'
 import type { Instructor } from '@/types'
 
 export function AdminInstructorDetails({ instructor }: { instructor: Instructor }) {
+  const router = useRouter()
   const [edit, setEdit] = useState(false)
   const [assign, setAssign] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
+  const [statusValue, setStatusValue] = useState(instructor.status)
+  const [statusError, setStatusError] = useState('')
   const [notice, setNotice] = useState('')
+  const [statusPending, startStatusTransition] = useTransition()
+
+  function confirmStatusChange() {
+    setStatusError('')
+    startStatusTransition(async () => {
+      const result = await updateInstructorIdentity(
+        buildInstructorIdentityFormData({
+          instructorNumber: instructor.id,
+          fullName: instructor.name,
+          phone: instructor.phone,
+          city: instructor.city,
+          dateOfBirth: instructor.dateOfBirth,
+          specialization: instructor.specialization,
+          bio: instructor.bio,
+          accountStatus: statusValue,
+        }),
+      )
+      if (!result.ok) {
+        setStatusError(result.message)
+        return
+      }
+      setStatusOpen(false)
+      setNotice(result.message)
+      router.refresh()
+    })
+  }
+
   return (
     <>
       <section className="dashboard-content admin-instructor-details">
@@ -42,7 +75,14 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
             <button className="outline-button" onClick={() => setEdit(true)}>
               Edit Instructor
             </button>
-            <button className="outline-button" onClick={() => setStatusOpen(true)}>
+            <button
+              className="outline-button"
+              onClick={() => {
+                setStatusValue(instructor.status)
+                setStatusError('')
+                setStatusOpen(true)
+              }}
+            >
               Change Status
             </button>
             <button className="button" onClick={() => setAssign(true)}>
@@ -70,16 +110,8 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
                   <dd>{instructor.phone}</dd>
                 </div>
                 <div>
-                  <dt>Date of Birth</dt>
-                  <dd>14 March 1988</dd>
-                </div>
-                <div>
                   <dt>City / Country</dt>
-                  <dd>{instructor.city}</dd>
-                </div>
-                <div>
-                  <dt>Account created</dt>
-                  <dd>12 January 2026</dd>
+                  <dd>{instructor.city || '—'}</dd>
                 </div>
               </dl>
             </section>
@@ -101,17 +133,10 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
                 </div>
                 <div>
                   <dt>Specialization</dt>
-                  <dd>{instructor.specialization}</dd>
-                </div>
-                <div>
-                  <dt>Experience</dt>
-                  <dd>{instructor.experience} years</dd>
-                </div>
-                <div className="profile-bio">
-                  <dt>Bio</dt>
-                  <dd>Passionate educator helping students build practical skills through applied learning.</dd>
+                  <dd>{instructor.specialization || '—'}</dd>
                 </div>
               </dl>
+              <p className="panel-muted">Course assignments are not loaded in this phase.</p>
             </section>
           </div>
           <aside>
@@ -133,7 +158,7 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
                 </div>
                 <div>
                   <span>Completed courses</span>
-                  <strong>6</strong>
+                  <strong>—</strong>
                 </div>
               </div>
             </section>
@@ -208,9 +233,9 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
           <InstructorFormModal
             instructor={instructor}
             onClose={() => setEdit(false)}
-            onSaved={() => {
+            onSaved={(save) => {
               setEdit(false)
-              setNotice('Instructor updated successfully.')
+              if (save.kind === 'updated') setNotice(save.result.message)
             }}
           />
         )}
@@ -225,27 +250,43 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
           />
         )}
         {statusOpen && (
-          <Modal onClose={() => setStatusOpen(false)}>
+          <Modal onClose={statusPending ? () => undefined : () => setStatusOpen(false)} showClose={!statusPending}>
             <div className="eyebrow orange-text">Instructor status</div>
             <h2>Change instructor status?</h2>
-            <p className="modal-muted">Choose a new account status for {instructor.name}.</p>
-            <select defaultValue={instructor.status} aria-label="Instructor status">
+            <p className="modal-muted">
+              Updates account status for {instructor.name} through the same persisted identity update path as Edit
+              Instructor.
+            </p>
+            {statusError ? (
+              <Notice tone="error" className="provision-form-notice">
+                {statusError}
+              </Notice>
+            ) : null}
+            <select
+              value={statusValue}
+              onChange={(event) => setStatusValue(event.target.value as Instructor['status'])}
+              aria-label="Instructor status"
+              disabled={statusPending}
+            >
               <option>Active</option>
               <option>Pending</option>
               <option>Suspended</option>
             </select>
             <div className="modal-actions">
-              <button className="outline-button" onClick={() => setStatusOpen(false)}>
+              <button
+                className="outline-button"
+                onClick={() => setStatusOpen(false)}
+                disabled={statusPending}
+              >
                 Cancel
               </button>
               <button
                 className="button"
-                onClick={() => {
-                  setStatusOpen(false)
-                  setNotice('Instructor status updated in prototype.')
-                }}
+                onClick={confirmStatusChange}
+                disabled={statusPending}
+                aria-busy={statusPending}
               >
-                Confirm Status
+                {statusPending ? 'Saving…' : 'Confirm Status'}
               </button>
             </div>
           </Modal>

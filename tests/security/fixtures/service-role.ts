@@ -132,26 +132,42 @@ export function loadServiceRoleEnv(): ServiceRoleEnv {
   ensureLocalSecurityEnvLoaded()
   assertAuthFixturesOptIn()
 
-  const supabaseUrl = process.env.SUPABASE_URL?.trim()
-  const rawKey = process.env.SUPABASE_SERVICE_ROLE_KEY
+  const selected = process.env.PPC_SUPABASE_ENV?.trim().toLowerCase() ?? ""
+  if (selected === "cloud") {
+    throw new Error(
+      "Refusing Auth fixtures while PPC_SUPABASE_ENV=cloud. Use local Docker only.",
+    )
+  }
+
+  const supabaseUrl = (
+    process.env.LOCAL_SUPABASE_URL?.trim() ||
+    process.env.SUPABASE_URL?.trim() ||
+    ""
+  )
+  const rawKey =
+    process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY
   const serviceRoleKey = rawKey ? sanitizeSecretEnvValue(rawKey) : ""
 
   if (!supabaseUrl) {
-    throw new Error("SUPABASE_URL is required for Auth fixture setup.")
+    throw new Error(
+      "LOCAL_SUPABASE_URL (or SUPABASE_URL) is required for Auth fixture setup.",
+    )
   }
   assertLocalSupabaseUrl(supabaseUrl)
 
   if (!serviceRoleKey) {
     throw new Error(
-      "SUPABASE_SERVICE_ROLE_KEY is required for fixture setup/teardown. Map CLI SERVICE_ROLE_KEY from `supabase status -o env` (unquoted). Do not put it in client helpers.",
+      "LOCAL_SUPABASE_SERVICE_ROLE_KEY is required for fixture setup/teardown. Map CLI SERVICE_ROLE_KEY from `supabase status -o env` (unquoted). Do not put it in client helpers.",
     )
   }
 
-  const anonRaw = process.env.SUPABASE_ANON_KEY
+  const anonRaw =
+    process.env.LOCAL_SUPABASE_ANON_KEY || process.env.SUPABASE_ANON_KEY
   const anonKey = anonRaw ? sanitizeSecretEnvValue(anonRaw) : ""
   if (anonKey && serviceRoleKey === anonKey) {
     throw new Error(
-      "SUPABASE_SERVICE_ROLE_KEY must not equal SUPABASE_ANON_KEY.",
+      "LOCAL_SUPABASE_SERVICE_ROLE_KEY must not equal LOCAL_SUPABASE_ANON_KEY.",
     )
   }
 

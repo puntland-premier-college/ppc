@@ -2,23 +2,37 @@ import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
 import { AdminInstructorDetails } from '@/components/admin/instructors/instructor-details'
-import { getInstructor, instructors } from '@/data/instructors'
+import { Notice } from '@/components/shared/notice'
+import { getAdminInstructorByNumber } from '@/lib/admin/identity'
 
 type Props = { params: Promise<{ instructorId: string }> }
 
-export function generateStaticParams() {
-  return instructors.map((item) => ({ instructorId: item.id }))
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { instructorId } = await params
-  const instructor = getInstructor(instructorId)
-  return { title: instructor ? instructor.name : 'Not found' }
+  const result = await getAdminInstructorByNumber(decodeURIComponent(instructorId))
+  if (result.ok) return { title: result.instructor.name }
+  return { title: 'Instructor' }
 }
 
 export default async function Page({ params }: Props) {
   const { instructorId } = await params
-  const instructor = getInstructor(instructorId)
-  if (!instructor) notFound()
-  return <AdminInstructorDetails instructor={instructor} />
+  const result = await getAdminInstructorByNumber(decodeURIComponent(instructorId))
+
+  if (!result.ok && 'notFound' in result && result.notFound) {
+    notFound()
+  }
+
+  if (!result.ok && 'message' in result) {
+    return (
+      <section className="dashboard-content admin-student-details">
+        <Notice tone="error">{result.message}</Notice>
+      </section>
+    )
+  }
+
+  if (!result.ok) {
+    notFound()
+  }
+
+  return <AdminInstructorDetails instructor={result.instructor} />
 }

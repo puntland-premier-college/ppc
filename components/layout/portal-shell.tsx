@@ -6,6 +6,7 @@ import { usePathname } from 'next/navigation'
 import type { ReactNode } from 'react'
 
 import { Logo } from '@/components/brand/logo'
+import { signOut } from '@/lib/auth/actions'
 import { isNavItemActive, portalNavigation, type NavItem, type Portal } from '@/config/navigation'
 import { cn } from '@/lib/utils'
 
@@ -27,6 +28,15 @@ interface PortalShellProps {
 function SidebarLink({ item, active }: { item: NavItem; active: boolean }) {
   const Icon = item.icon
   const className = cn('side-link', active && 'active')
+  if (item.action === 'signOut') {
+    return (
+      <form action={signOut} className="contents">
+        <button type="submit" className={className} aria-label="Sign out">
+          <Icon /> {item.label}
+        </button>
+      </form>
+    )
+  }
   if (!item.href) {
     return (
       <button type="button" className={className} aria-disabled="true">

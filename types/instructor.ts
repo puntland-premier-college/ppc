@@ -13,6 +13,10 @@ export interface Instructor {
   courses: number
   students: number
   status: InstructorStatus
+  /** Present when loaded from identity tables (admin). */
+  bio?: string
+  /** Present when loaded from identity tables (admin). ISO date or empty. */
+  dateOfBirth?: string
 }
 
 /** The signed-in instructor shown in the instructor portal. */

@@ -2,7 +2,7 @@
 
 import { UserRound } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { InstructorFormModal } from '@/components/admin/instructors/instructor-form-modal'
 import { Notice } from '@/components/shared/notice'
@@ -10,30 +10,50 @@ import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { instructors } from '@/data/instructors'
 import { getInitials } from '@/lib/format'
 import type { Instructor } from '@/types'
 
-export function AdminInstructors() {
+export function AdminInstructors({
+  instructors,
+  loadError,
+}: {
+  instructors: Instructor[]
+  loadError?: string | null
+}) {
   const [query, setQuery] = useState('')
-  const [department, setDepartment] = useState('All Departments')
   const [status, setStatus] = useState('All')
-  const [teaching, setTeaching] = useState('All')
   const [modal, setModal] = useState<{ instructor?: Instructor } | null>(null)
-  const [notice, setNotice] = useState('')
-  const filtered = instructors.filter(
-    (item) =>
-      (department === 'All Departments' || item.department === department) &&
-      (status === 'All' || item.status === status) &&
-      (teaching === 'All' || (teaching === 'Has Courses' ? item.courses > 0 : item.courses === 0)) &&
-      `${item.name} ${item.id} ${item.email}`.toLowerCase().includes(query.toLowerCase()),
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
+
+  const filtered = useMemo(
+    () =>
+      instructors.filter(
+        (item) =>
+          (status === 'All' || item.status === status) &&
+          `${item.name} ${item.id} ${item.email} ${item.specialization}`
+            .toLowerCase()
+            .includes(query.toLowerCase()),
+      ),
+    [instructors, query, status],
   )
+
+  const stats = useMemo(() => {
+    const active = instructors.filter((i) => i.status === 'Active').length
+    const pending = instructors.filter((i) => i.status === 'Pending').length
+    const suspended = instructors.filter((i) => i.status === 'Suspended').length
+    return [
+      { label: 'Total Instructors', value: String(instructors.length) },
+      { label: 'Active Instructors', value: String(active) },
+      { label: 'Pending Instructors', value: String(pending) },
+      { label: 'Suspended Instructors', value: String(suspended) },
+    ]
+  }, [instructors])
+
   const clear = () => {
     setQuery('')
-    setDepartment('All Departments')
     setStatus('All')
-    setTeaching('All')
   }
+
   return (
     <>
       <section className="dashboard-content admin-instructors-page">
@@ -47,47 +67,28 @@ export function AdminInstructors() {
             className="button"
             onClick={() => {
               setModal({})
-              setNotice('')
+              setNotice(null)
             }}
           >
             + Add Instructor
           </button>
         </PageHeader>
-        {notice && <Notice>{notice}</Notice>}
-        <StatGrid
-          className="student-admin-stats"
-          items={[
-            { label: 'Total Instructors', value: '86' },
-            { label: 'Active Instructors', value: '72' },
-            { label: 'Pending Instructors', value: '9' },
-            { label: 'With Assigned Courses', value: '68' },
-          ]}
-        />
+        {loadError ? <Notice tone="error">{loadError}</Notice> : null}
+        {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+        <StatGrid className="student-admin-stats" items={stats} />
         <div className="admin-student-filters">
           <SearchInput value={query} onChange={setQuery} placeholder="Search name, ID, or email" label="Search instructors" />
-          <select value={department} onChange={(event) => setDepartment(event.target.value)} aria-label="Filter by department">
-            <option>All Departments</option>
-            <option>Computer Science</option>
-            <option>Business</option>
-            <option>Accounting</option>
-            <option>Languages</option>
-          </select>
           <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
             <option>All</option>
             <option>Active</option>
             <option>Pending</option>
             <option>Suspended</option>
           </select>
-          <select value={teaching} onChange={(event) => setTeaching(event.target.value)} aria-label="Filter by teaching">
-            <option>All</option>
-            <option>Has Courses</option>
-            <option>No Courses</option>
-          </select>
           <button className="outline-button" onClick={clear}>
             Clear Filters
           </button>
         </div>
-        {filtered.length ? (
+        {!loadError && filtered.length ? (
           <>
             <div className="managed-student-table-wrap">
               <table className="managed-student-table instructor-table">
@@ -97,9 +98,8 @@ export function AdminInstructors() {
                     <th>Instructor</th>
                     <th>Instructor ID</th>
                     <th>Email</th>
-                    <th>Department</th>
-                    <th>Courses</th>
-                    <th>Students</th>
+                    <th>Specialization</th>
+                    <th>City</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -114,28 +114,24 @@ export function AdminInstructors() {
                         </span>
                       </td>
                       <td>{item.id}</td>
-                      <td>{item.email}</td>
-                      <td>{item.department}</td>
-                      <td>{item.courses} Courses</td>
-                      <td>{item.students} Students</td>
+                      <td>{item.email || '—'}</td>
+                      <td>{item.specialization || '—'}</td>
+                      <td>{item.city || '—'}</td>
                       <td>
                         <StatusBadge status={item.status} />
                       </td>
                       <td>
-                        <Link className="text-link" href={`/admin/instructors/${item.id}`}>
+                        <Link className="text-link" href={`/admin/instructors/${encodeURIComponent(item.id)}`}>
                           View
                         </Link>
                         <button
                           className="text-link"
                           onClick={() => {
                             setModal({ instructor: item })
-                            setNotice('')
+                            setNotice(null)
                           }}
                         >
                           Edit
-                        </button>
-                        <button className="icon-button table-more" aria-label={`More actions for ${item.name}`}>
-                          •••
                         </button>
                       </td>
                     </tr>
@@ -151,23 +147,21 @@ export function AdminInstructors() {
                     <div>
                       <strong>{item.name}</strong>
                       <small>
-                        {item.id} · {item.email}
+                        {item.id} · {item.email || '—'}
                       </small>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
-                  <p>
-                    {item.department} · {item.courses} Courses · {item.students} Students
-                  </p>
+                  <p>{item.specialization || 'No specialization on file'}</p>
                   <div>
-                    <Link className="text-link" href={`/admin/instructors/${item.id}`}>
+                    <Link className="text-link" href={`/admin/instructors/${encodeURIComponent(item.id)}`}>
                       View
                     </Link>
                     <button
                       className="text-link"
                       onClick={() => {
                         setModal({ instructor: item })
-                        setNotice('')
+                        setNotice(null)
                       }}
                     >
                       Edit
@@ -177,23 +171,36 @@ export function AdminInstructors() {
               ))}
             </div>
           </>
-        ) : (
+        ) : !loadError ? (
           <div className="managed-student-empty">
             <UserRound />
-            <h2>No instructors match your filters.</h2>
-            <p>Instructors added to PPC will appear here.</p>
-            <button className="button" onClick={clear}>
-              Clear Filters
-            </button>
+            <h2>{instructors.length === 0 ? 'No instructors yet.' : 'No instructors match your filters.'}</h2>
+            <p>
+              {instructors.length === 0
+                ? 'Provisioned instructor accounts will appear here.'
+                : 'Try clearing filters or adjusting your search.'}
+            </p>
+            {instructors.length > 0 ? (
+              <button className="button" onClick={clear}>
+                Clear Filters
+              </button>
+            ) : null}
           </div>
-        )}
+        ) : null}
         {modal && (
           <InstructorFormModal
             instructor={modal.instructor}
             onClose={() => setModal(null)}
-            onSaved={() => {
+            onSaved={(save) => {
               setModal(null)
-              setNotice(modal.instructor ? 'Instructor updated successfully.' : 'Instructor added successfully.')
+              if (save.kind === 'updated') {
+                setNotice({ tone: 'success', text: save.result.message })
+                return
+              }
+              setNotice({
+                tone: 'success',
+                text: `${save.result.message} Refresh the page to see the new record in this list.`,
+              })
             }}
           />
         )}

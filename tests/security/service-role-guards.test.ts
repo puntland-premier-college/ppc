@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it } from "vitest"
 import { readFileSync } from "node:fs"
 import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
@@ -23,6 +23,22 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 
+/**
+ * Env keys this suite mutates. Includes LOCAL_* aliases because
+ * loadServiceRoleEnv prefers LOCAL_SUPABASE_* over SUPABASE_* — values loaded
+ * from .env.local via vitest-setup must not shadow intentional test mutations.
+ */
+const GUARD_ENV_KEYS = [
+  "PPC_ALLOW_AUTH_FIXTURES",
+  "PPC_SUPABASE_ENV",
+  "SUPABASE_URL",
+  "SUPABASE_SERVICE_ROLE_KEY",
+  "SUPABASE_ANON_KEY",
+  "LOCAL_SUPABASE_URL",
+  "LOCAL_SUPABASE_SERVICE_ROLE_KEY",
+  "LOCAL_SUPABASE_ANON_KEY",
+] as const
+
 /** Synthetic JWT for unit tests only — not a real signing key / not a live secret. */
 function syntheticJwt(payload: Record<string, unknown>): string {
   const header = Buffer.from(JSON.stringify({ alg: "HS256", typ: "JWT" })).toString(
@@ -33,18 +49,27 @@ function syntheticJwt(payload: Record<string, unknown>): string {
 }
 
 describe("service-role guards (no database)", () => {
-  const original = {
-    allow: process.env.PPC_ALLOW_AUTH_FIXTURES,
-    url: process.env.SUPABASE_URL,
-    serviceKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
-    anonKey: process.env.SUPABASE_ANON_KEY,
-  }
+  const original = Object.fromEntries(
+    GUARD_ENV_KEYS.map((key) => [key, process.env[key]]),
+  ) as Record<(typeof GUARD_ENV_KEYS)[number], string | undefined>
+
+  beforeEach(() => {
+    // Deterministic unit isolation: do not inherit developer's .env.local selector
+    // or LOCAL_* credentials. Tests set SUPABASE_* (and opt-in) explicitly.
+    delete process.env.LOCAL_SUPABASE_URL
+    delete process.env.LOCAL_SUPABASE_SERVICE_ROLE_KEY
+    delete process.env.LOCAL_SUPABASE_ANON_KEY
+    delete process.env.PPC_SUPABASE_ENV
+    delete process.env.PPC_ALLOW_AUTH_FIXTURES
+    delete process.env.SUPABASE_URL
+    delete process.env.SUPABASE_SERVICE_ROLE_KEY
+    delete process.env.SUPABASE_ANON_KEY
+  })
 
   afterEach(() => {
-    restoreEnv("PPC_ALLOW_AUTH_FIXTURES", original.allow)
-    restoreEnv("SUPABASE_URL", original.url)
-    restoreEnv("SUPABASE_SERVICE_ROLE_KEY", original.serviceKey)
-    restoreEnv("SUPABASE_ANON_KEY", original.anonKey)
+    for (const key of GUARD_ENV_KEYS) {
+      restoreEnv(key, original[key])
+    }
   })
 
   it("accepts only local API URLs", () => {

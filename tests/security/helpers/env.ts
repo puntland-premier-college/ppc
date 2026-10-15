@@ -20,7 +20,7 @@ export function loadSecurityTestEnv(): SecurityTestEnv {
 
   if (!supabaseUrl) {
     throw new Error(
-      "SUPABASE_URL is required. Copy .env.example to .env.local and set values from local `supabase status -o env`.",
+      "SUPABASE_URL is required. Copy .env.example to .env.local (local Docker only) and set values from local `supabase status -o env`.",
     )
   }
 

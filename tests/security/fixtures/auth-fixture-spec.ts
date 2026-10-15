@@ -140,6 +140,11 @@ const UUID_RE =
 
 export type FixtureSpecIssue = { path: string; message: string }
 
+/** Widens distinct UUID literals so equality checks remain executable. */
+function idsMatch(left: string, right: string) {
+  return left === right
+}
+
 /** Static validation — safe to run without a database. */
 export function validateFixtureSpec(): FixtureSpecIssue[] {
   const issues: FixtureSpecIssue[] = []
@@ -185,10 +190,11 @@ export function validateFixtureSpec(): FixtureSpecIssue[] {
   }
 
   // Graph consistency checks matching Stage 2–5 FKs / triggers.
-  if (FIXTURE_IDS.offeringA === FIXTURE_IDS.offeringB) {
+  // Compare as strings so distinct UUID literals stay checkable at runtime.
+  if (idsMatch(FIXTURE_IDS.offeringA, FIXTURE_IDS.offeringB)) {
     issues.push({ path: "offerings", message: "offering A and B must differ" })
   }
-  if (FIXTURE_IDS.courseA === FIXTURE_IDS.courseB) {
+  if (idsMatch(FIXTURE_IDS.courseA, FIXTURE_IDS.courseB)) {
     issues.push({ path: "courses", message: "course A and B must differ" })
   }
 
@@ -197,7 +203,7 @@ export function validateFixtureSpec(): FixtureSpecIssue[] {
   const expectedLinks = [
     {
       path: "offeringA.instructor",
-      ok: FIXTURE_IDS.users.instructor_a !== FIXTURE_IDS.users.instructor_b,
+      ok: !idsMatch(FIXTURE_IDS.users.instructor_a, FIXTURE_IDS.users.instructor_b),
     },
     {
       path: "actors",

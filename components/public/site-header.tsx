@@ -15,7 +15,7 @@ const sectionLinks = [
 const portalLinks = [
   { href: '/instructor', label: 'Instructor portal' },
   { href: '/admin', label: 'Admin portal' },
-  { href: '/student', label: 'Student login' },
+  { href: '/login', label: 'Student login' },
 ]
 
 export function SiteHeader() {

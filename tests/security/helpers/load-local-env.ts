@@ -12,6 +12,7 @@ const LOADED_MARKER = "__PPC_SECURITY_LOCAL_ENV_LOADED__"
 
 /**
  * Files merged in order; later files override earlier ones.
+ * PPC local development prefers `.env.local` only; `.env` is optional/legacy.
  * Already-set process.env (shell/CI) still wins when applying.
  */
 const ENV_FILES = [".env", ".env.local"] as const
