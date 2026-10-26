@@ -35,8 +35,9 @@ describe("admin identity list wiring", () => {
     expect(list).not.toMatch(/from ['"]@\/data\/instructors['"]/)
     expect(list).toMatch(/loadError/)
     expect(identity).toMatch(/from\("instructor_profiles"\)/)
-    expect(identity).toMatch(/createPrivilegedClient/)
-    expect(identity).toMatch(/grant SELECT on student_profiles but not/)
+    expect(identity).toMatch(/createClient/)
+    expect(identity).not.toMatch(/createPrivilegedClient/)
+    expect(identity).toMatch(/authenticated admin session/)
   })
 
   it("detail routes resolve by official numbers via identity helpers", () => {

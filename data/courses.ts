@@ -2,6 +2,7 @@ import type { ContentPreviewModule, Course, CourseModule, CourseProgress, Teachi
 
 export const courses: Course[] = [
   {
+    id: 'mock-course-cs101',
     code: 'CS101',
     name: 'Programming Fundamentals',
     programId: 'BCS',
@@ -18,6 +19,7 @@ export const courses: Course[] = [
     status: 'Active',
   },
   {
+    id: 'mock-course-bus102',
     code: 'BUS102',
     name: 'Business Communication',
     programId: 'BBA',
@@ -34,6 +36,7 @@ export const courses: Course[] = [
     status: 'Active',
   },
   {
+    id: 'mock-course-acc101',
     code: 'ACC101',
     name: 'Introduction to Accounting',
     programId: 'DBA',
@@ -50,6 +53,7 @@ export const courses: Course[] = [
     status: 'Draft',
   },
   {
+    id: 'mock-course-eng101',
     code: 'ENG101',
     name: 'Academic English',
     programId: 'GDS',
@@ -66,6 +70,7 @@ export const courses: Course[] = [
     status: 'Archived',
   },
   {
+    id: 'mock-course-mkt201',
     code: 'MKT201',
     name: 'Marketing Principles',
     programId: 'BBA',
@@ -86,6 +91,7 @@ export const courses: Course[] = [
 /** Courses taught by the signed-in instructor (INS-2026-001 and related demo set). */
 export const teachingCourses: TeachingCourse[] = [
   {
+    id: 'mock-course-cs101',
     code: 'CS101',
     name: 'Programming Fundamentals',
     programId: 'BCS',
@@ -101,6 +107,7 @@ export const teachingCourses: TeachingCourse[] = [
     accent: 'navy',
   },
   {
+    id: 'mock-course-acc101',
     code: 'ACC101',
     name: 'Introduction to Accounting',
     programId: 'DBA',
@@ -116,6 +123,7 @@ export const teachingCourses: TeachingCourse[] = [
     accent: 'orange',
   },
   {
+    id: 'mock-course-bus102',
     code: 'BUS102',
     name: 'Business Communication',
     programId: 'BBA',
@@ -131,6 +139,7 @@ export const teachingCourses: TeachingCourse[] = [
     accent: 'gold',
   },
   {
+    id: 'mock-course-mkt201',
     code: 'MKT201',
     name: 'Marketing Principles',
     programId: 'BBA',

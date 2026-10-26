@@ -1,24 +1,38 @@
-import type { Metadata } from 'next'
-import { notFound } from 'next/navigation'
+import type { Metadata } from "next"
+import { Suspense } from "react"
+import { notFound } from "next/navigation"
 
-import { AdminProgramDetails } from '@/components/admin/programs/program-details'
-import { getProgram, programs } from '@/data/programs'
+import { AdminProgramDetails } from "@/components/admin/programs/program-details"
+import { AdminProgramDetailSkeleton } from "@/components/shared/skeletons"
+import { getAdminProgramByCode } from "@/lib/admin/programs"
 
 type Props = { params: Promise<{ programCode: string }> }
 
-export function generateStaticParams() {
-  return programs.map((item) => ({ programCode: item.code }))
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { programCode } = await params
-  const program = getProgram(programCode)
-  return { title: program ? program.name : 'Not found' }
+  const result = await getAdminProgramByCode(programCode)
+  if (!result.ok || !("program" in result)) {
+    return { title: "Not found" }
+  }
+  return { title: result.program.name }
+}
+
+async function AdminProgramDetailsLoader({ programCode }: { programCode: string }) {
+  const result = await getAdminProgramByCode(programCode)
+  if (!result.ok) {
+    if ("notFound" in result && result.notFound) notFound()
+    notFound()
+  }
+  return (
+    <AdminProgramDetails program={result.program} enrollment={result.enrollment} />
+  )
 }
 
 export default async function Page({ params }: Props) {
   const { programCode } = await params
-  const program = getProgram(programCode)
-  if (!program) notFound()
-  return <AdminProgramDetails program={program} />
+  return (
+    <Suspense fallback={<AdminProgramDetailSkeleton />}>
+      <AdminProgramDetailsLoader programCode={programCode} />
+    </Suspense>
+  )
 }

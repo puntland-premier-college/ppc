@@ -11,12 +11,15 @@ export interface Program {
   code: string
   name: string
   type: ProgramType
+  /** Not stored on public.programs; UI shows "—" until a department model exists. */
   department: string
   duration: string
   students: number
   /** Courses for degree programs, modules for short courses. */
   units: number
   status: ProgramStatus
+  /** Optional catalog description from public.programs.description. */
+  description?: string
 }
 
 /** A course slot inside a program's academic structure. */

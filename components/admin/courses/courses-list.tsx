@@ -2,44 +2,95 @@
 
 import { BookOpen } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useMemo, useState, useTransition } from 'react'
 
 import { CourseFormModal } from '@/components/admin/courses/course-form-modal'
+import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { courses } from '@/data/courses'
-import { getProgram } from '@/data/programs'
-import { resolveInstructorName, resolveProgramName } from '@/data/resolve'
+import { updateCourse } from '@/lib/admin/course-actions'
+import type { CourseFormOptions } from '@/lib/admin/courses'
 import type { Course } from '@/types'
 
-export function AdminCourses() {
+export function AdminCourses({
+  courses,
+  options,
+  loadError,
+}: {
+  courses: Course[]
+  options: CourseFormOptions
+  loadError?: string | null
+}) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
   const [query, setQuery] = useState('')
   const [program, setProgram] = useState('All Programs')
-  const [department, setDepartment] = useState('All Departments')
   const [status, setStatus] = useState('All')
   const [modal, setModal] = useState<{ course?: Course } | null>(null)
-  const [notice, setNotice] = useState('')
-  const filtered = courses.filter(
-    (item) =>
-      (program === 'All Programs' ||
-        (program === 'Bachelor programs'
-          ? getProgram(item.programId)?.type === 'Bachelor Degree'
-          : program === 'Diploma programs'
-            ? getProgram(item.programId)?.type === 'Diploma'
-            : getProgram(item.programId)?.type === 'Short Course')) &&
-      (department === 'All Departments' || item.department === department) &&
-      (status === 'All' || item.status === status) &&
-      `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase()),
+  const [menuCode, setMenuCode] = useState<string | null>(null)
+  const [archiveCourse, setArchiveCourse] = useState<Course | null>(null)
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
+
+  const filtered = useMemo(
+    () =>
+      courses.filter((item) => {
+        const programOk =
+          program === 'All Programs' ||
+          (program === 'Bachelor programs' && item.programType === 'Bachelor Degree') ||
+          (program === 'Diploma programs' && item.programType === 'Diploma') ||
+          (program === 'Short Courses' && item.programType === 'Short Course')
+        const statusOk = status === 'All' || item.status === status
+        const queryOk = `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase())
+        return programOk && statusOk && queryOk
+      }),
+    [courses, program, status, query],
   )
+
+  const stats = useMemo(() => {
+    const active = courses.filter((c) => c.status === 'Active').length
+    const draft = courses.filter((c) => c.status === 'Draft').length
+    const archived = courses.filter((c) => c.status === 'Archived').length
+    return [
+      { label: 'Total Courses', value: String(courses.length) },
+      { label: 'Active Courses', value: String(active) },
+      { label: 'Draft Courses', value: String(draft) },
+      { label: 'Archived Courses', value: String(archived) },
+    ]
+  }, [courses])
+
   const clear = () => {
     setQuery('')
     setProgram('All Programs')
-    setDepartment('All Departments')
     setStatus('All')
   }
+
+  function handleArchive() {
+    if (!archiveCourse) return
+    const formData = new FormData()
+    formData.set('code', archiveCourse.code)
+    formData.set('name', archiveCourse.name)
+    formData.set('description', archiveCourse.description || '')
+    formData.set('credits', archiveCourse.credits != null ? String(archiveCourse.credits) : '')
+    formData.set('status', 'Archived')
+
+    startTransition(async () => {
+      const result = await updateCourse(formData)
+      if (!result.ok) {
+        setNotice({ tone: 'error', text: result.message })
+        setArchiveCourse(null)
+        return
+      }
+      setArchiveCourse(null)
+      setMenuCode(null)
+      setNotice({ tone: 'success', text: result.message })
+      router.refresh()
+    })
+  }
+
   return (
     <>
       <section className="dashboard-content courses-management-page">
@@ -51,38 +102,33 @@ export function AdminCourses() {
         >
           <button
             className="button"
+            type="button"
             onClick={() => {
               setModal({})
-              setNotice('')
+              setNotice(null)
             }}
           >
             + Create Course
           </button>
         </PageHeader>
-        {notice && <Notice>{notice}</Notice>}
-        <StatGrid
-          className="student-admin-stats course-stats"
-          items={[
-            { label: 'Total Courses', value: '74' },
-            { label: 'Active Courses', value: '68' },
-            { label: 'Draft Courses', value: '5' },
-            { label: 'Archived Courses', value: '1' },
-          ]}
-        />
+        {loadError ? <Notice tone="error">{loadError}</Notice> : null}
+        {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
+        <StatGrid className="student-admin-stats course-stats" items={stats} />
         <div className="admin-student-filters">
-          <SearchInput value={query} onChange={setQuery} placeholder="Search course name or code" label="Search courses" />
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search course name or code"
+            label="Search courses"
+          />
           <select value={program} onChange={(event) => setProgram(event.target.value)} aria-label="Filter by program">
             <option>All Programs</option>
             <option>Bachelor programs</option>
             <option>Diploma programs</option>
             <option>Short Courses</option>
           </select>
-          <select value={department} onChange={(event) => setDepartment(event.target.value)} aria-label="Filter by department">
+          <select disabled aria-label="Filter by department" defaultValue="All Departments" title="Department is not stored on courses">
             <option>All Departments</option>
-            <option>Computer Science</option>
-            <option>Business</option>
-            <option>Accounting</option>
-            <option>Languages</option>
           </select>
           <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
             <option>All</option>
@@ -90,11 +136,11 @@ export function AdminCourses() {
             <option>Draft</option>
             <option>Archived</option>
           </select>
-          <button className="outline-button" onClick={clear}>
+          <button className="outline-button" type="button" onClick={clear}>
             Clear Filters
           </button>
         </div>
-        {filtered.length ? (
+        {!loadError && filtered.length ? (
           <>
             <div className="managed-student-table-wrap">
               <table className="managed-student-table courses-table">
@@ -119,24 +165,55 @@ export function AdminCourses() {
                         <strong className="program-name-cell">{item.name}</strong>
                       </td>
                       <td>{item.code}</td>
-                      <td>{resolveProgramName(item.programId)}</td>
+                      <td>{item.programName || '—'}</td>
                       <td>{item.placement}</td>
-                      <td>{resolveInstructorName(item.instructorId)}</td>
+                      <td>{item.instructorName || '—'}</td>
                       <td>{item.students} Students</td>
                       <td>{item.lessons} Lessons</td>
                       <td>
                         <StatusBadge status={item.status} />
                       </td>
                       <td>
-                        <Link className="text-link" href={`/admin/courses/${item.code}`}>
+                        <Link className="text-link" href={`/admin/courses/${encodeURIComponent(item.code)}`}>
                           View
                         </Link>
-                        <button className="text-link" onClick={() => setModal({ course: item })}>
+                        <button
+                          className="text-link"
+                          type="button"
+                          onClick={() => {
+                            setModal({ course: item })
+                            setNotice(null)
+                          }}
+                        >
                           Edit
                         </button>
-                        <button className="icon-button table-more" aria-label={`More actions for ${item.name}`}>
-                          •••
-                        </button>
+                        <span className="course-more-wrap">
+                          <button
+                            className="icon-button table-more"
+                            type="button"
+                            aria-label={`More actions for ${item.name}`}
+                            aria-expanded={menuCode === item.code}
+                            onClick={() => setMenuCode(menuCode === item.code ? null : item.code)}
+                          >
+                            •••
+                          </button>
+                          {menuCode === item.code ? (
+                            <div className="course-more-menu" role="menu">
+                              <button
+                                type="button"
+                                role="menuitem"
+                                className="text-link"
+                                disabled={item.status === 'Archived' || pending}
+                                onClick={() => {
+                                  setArchiveCourse(item)
+                                  setMenuCode(null)
+                                }}
+                              >
+                                Archive
+                              </button>
+                            </div>
+                          ) : null}
+                        </span>
                       </td>
                     </tr>
                   ))}
@@ -150,49 +227,98 @@ export function AdminCourses() {
                     <div>
                       <strong>{item.name}</strong>
                       <small>
-                        {item.code} · {resolveProgramName(item.programId)}
+                        {item.code} · {item.programName || '—'}
                       </small>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
                   <p>
-                    {item.placement} · {resolveInstructorName(item.instructorId)}
+                    {item.placement} · {item.instructorName || '—'}
                   </p>
                   <small>
                     {item.students} students · {item.lessons} lessons
                   </small>
                   <div>
-                    <Link className="text-link" href={`/admin/courses/${item.code}`}>
+                    <Link className="text-link" href={`/admin/courses/${encodeURIComponent(item.code)}`}>
                       View
                     </Link>
-                    <button className="text-link" onClick={() => setModal({ course: item })}>
+                    <button
+                      className="text-link"
+                      type="button"
+                      onClick={() => {
+                        setModal({ course: item })
+                        setNotice(null)
+                      }}
+                    >
                       Edit
+                    </button>
+                    <button
+                      className="text-link"
+                      type="button"
+                      disabled={item.status === 'Archived' || pending}
+                      onClick={() => setArchiveCourse(item)}
+                    >
+                      Archive
                     </button>
                   </div>
                 </article>
               ))}
             </div>
           </>
-        ) : (
+        ) : !loadError ? (
           <div className="managed-student-empty">
             <BookOpen />
-            <h2>No courses yet</h2>
-            <p>Create your first course to begin building the PPC learning catalog.</p>
-            <button className="button" onClick={() => setModal({})}>
-              + Create Course
-            </button>
+            <h2>{courses.length === 0 ? 'No courses yet' : 'No courses match your filters.'}</h2>
+            <p>
+              {courses.length === 0
+                ? 'Create your first course to begin building the PPC learning catalog.'
+                : 'Try clearing filters or adjusting your search.'}
+            </p>
+            {courses.length === 0 ? (
+              <button className="button" type="button" onClick={() => setModal({})}>
+                + Create Course
+              </button>
+            ) : (
+              <button className="button" type="button" onClick={clear}>
+                Clear Filters
+              </button>
+            )}
           </div>
-        )}
-        {modal && (
+        ) : null}
+        {modal ? (
           <CourseFormModal
             course={modal.course}
+            options={options}
             onClose={() => setModal(null)}
-            onSaved={() => {
+            onSaved={(result) => {
               setModal(null)
-              setNotice(modal.course ? 'Course updated successfully.' : 'Course created successfully.')
+              setNotice({ tone: 'success', text: result.message })
             }}
           />
-        )}
+        ) : null}
+        {archiveCourse ? (
+          <Modal onClose={pending ? () => undefined : () => setArchiveCourse(null)}>
+            <div className="eyebrow orange-text">Course action</div>
+            <h2>Archive this course?</h2>
+            <p className="modal-muted">
+              This will set {archiveCourse.name} ({archiveCourse.code}) status to Archived. Existing offerings are not
+              removed.
+            </p>
+            <div className="modal-actions">
+              <button
+                className="outline-button"
+                type="button"
+                disabled={pending}
+                onClick={() => setArchiveCourse(null)}
+              >
+                Cancel
+              </button>
+              <button className="button" type="button" disabled={pending} onClick={handleArchive}>
+                {pending ? 'Archiving…' : 'Archive Course'}
+              </button>
+            </div>
+          </Modal>
+        ) : null}
       </section>
     </>
   )

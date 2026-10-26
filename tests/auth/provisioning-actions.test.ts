@@ -94,6 +94,14 @@ function createMockAdmin(state: MockState) {
         const n = String(state.allocateSeq).padStart(3, "0")
         return { data: `PPC-2026-${n}`, error: null }
       }
+      if (fn === "allocate_next_instructor_number") {
+        if (state.allocateError) {
+          return { data: null, error: state.allocateError }
+        }
+        state.allocateSeq = (state.allocateSeq ?? 87) + 1
+        const n = String(state.allocateSeq).padStart(3, "0")
+        return { data: `INS-2026-${n}`, error: null }
+      }
       return { data: null, error: { message: `unknown rpc ${fn}` } }
     },
     auth: {
@@ -160,7 +168,6 @@ function instructorForm(overrides: Record<string, string> = {}): FormData {
     email: "omar.new@example.com",
     phone: "+252600000002",
     cityCountry: "Bosaso, Somalia",
-    instructorNumber: "INS-2026-088",
     temporaryPassword: "TempPass88!",
     specialization: "Computer Science",
     bio: "Educator",
@@ -369,6 +376,37 @@ describe("runCreateStudentAccount", () => {
     expect(studentRow?.row.student_number).toBe("PPC-2026-088")
   })
 
+  it("ignores cosmetic program/year/enrollment FormData and never writes enrollments", async () => {
+    const state = emptyMockState({ createUserId: "stu-no-enroll", allocateSeq: 40 })
+    const result = await runCreateStudentAccount(
+      studentForm({
+        programDisplay: "Bachelor of Computer Science",
+        academicYearDisplay: "2026",
+        enrollmentDisplay: "Enrolled",
+        admissionDate: "2026-09-01",
+      }),
+      {
+        writesEnabled: true,
+        loadSession: async () => session(["admin"]),
+        createAdminClient: () => createMockAdmin(state) as never,
+      },
+    )
+    expect(result.ok).toBe(true)
+    expect(state.inserts.map((i) => i.table)).toEqual([
+      "profiles",
+      "user_roles",
+      "student_profiles",
+    ])
+    expect(state.inserts.map((i) => i.table)).not.toContain("enrollments")
+    expect(state.inserts.map((i) => i.table)).not.toContain("course_enrollments")
+    const serialized = JSON.stringify(state.inserts)
+    expect(serialized).not.toMatch(/Bachelor of Computer Science|programDisplay|enrollmentDisplay/)
+    const studentRow = state.inserts.find((i) => i.table === "student_profiles")
+    expect(studentRow?.row.admission_date).toBe("2026-09-01")
+    expect(studentRow?.row).not.toHaveProperty("program_id")
+    expect(studentRow?.row.status).toBe("active")
+  })
+
   it("surfaces duplicate email and duplicate allocated student number", async () => {
     const dupNumber = emptyMockState({
       numbersTaken: new Set(["PPC-2026-088"]),
@@ -415,7 +453,7 @@ describe("runCreateStudentAccount", () => {
 })
 
 describe("runCreateInstructorAccount", () => {
-  it("rejects non-admin and invalid instructor numbers", async () => {
+  it("rejects non-admin and invalid create input", async () => {
     const state = emptyMockState()
     const forbidden = await runCreateInstructorAccount(instructorForm(), {
       writesEnabled: true,
@@ -426,7 +464,7 @@ describe("runCreateInstructorAccount", () => {
     if (!forbidden.ok) expect(forbidden.code).toBe("forbidden")
 
     const invalid = await runCreateInstructorAccount(
-      instructorForm({ instructorNumber: "BAD" }),
+      instructorForm({ email: "bad", temporaryPassword: "x" }),
       {
         writesEnabled: true,
         loadSession: async () => session(["admin"]),
@@ -438,23 +476,31 @@ describe("runCreateInstructorAccount", () => {
     expect(state.createUserCalls).toBe(0)
   })
 
-  it("provisions an instructor for an admin when writes are enabled", async () => {
-    const state = emptyMockState({ createUserId: "ins-action-1" })
-    const result = await runCreateInstructorAccount(instructorForm(), {
-      writesEnabled: true,
-      loadSession: async () => session(["admin"]),
-      createAdminClient: () => createMockAdmin(state) as never,
-    })
+  it("provisions an instructor with server-allocated Instructor ID", async () => {
+    const state = emptyMockState({ createUserId: "ins-action-1", allocateSeq: 87 })
+    const result = await runCreateInstructorAccount(
+      instructorForm({ instructorNumber: "INS-2099-001" }),
+      {
+        writesEnabled: true,
+        loadSession: async () => session(["admin"]),
+        createAdminClient: () => createMockAdmin(state) as never,
+      },
+    )
     expect(result.ok).toBe(true)
     if (result.ok) {
       expect(result.role).toBe("instructor")
       expect(result.message).toContain("omar.new@example.com")
+      expect(result.instructorNumber).toBe("INS-2026-088")
     }
+    expect(state.rpcCalls).toContain("allocate_next_instructor_number")
+    expect(JSON.stringify(result)).not.toContain("INS-2099-001")
     expect(state.inserts.map((i) => i.table)).toEqual([
       "profiles",
       "user_roles",
       "instructor_profiles",
     ])
+    const instructorRow = state.inserts.find((i) => i.table === "instructor_profiles")
+    expect(instructorRow?.row.instructor_number).toBe("INS-2026-088")
   })
 
   it("compensates on specialized profile failure without reporting success", async () => {
@@ -512,6 +558,13 @@ describe("admin UI wiring and client bundle hygiene", () => {
     expect(studentSrc).not.toMatch(/Prefer not to say/)
     expect(studentSrc).not.toMatch(/name=["']studentNumber["'][^>]*required/)
     expect(studentSrc).toMatch(/router\.refresh/)
+    expect(studentSrc).toMatch(/name=["']admissionDate["']/)
+    expect(studentSrc).toMatch(/\/admin\/enrollments/)
+    expect(studentSrc).not.toMatch(/programDisplay|academicYearDisplay|enrollmentDisplay/)
+    expect(studentSrc).not.toMatch(/from ['"]@\/data\/programs['"]/)
+    expect(instructorSrc).toMatch(/Assigned automatically/)
+    expect(instructorSrc).not.toMatch(/name=["']instructorNumber["'][^>]*required/)
+    expect(instructorSrc).toMatch(/router\.refresh/)
     expect(studentSrc).not.toMatch(/lib\/supabase\/admin|createPrivilegedClient|SERVICE_ROLE/)
     expect(instructorSrc).not.toMatch(/lib\/supabase\/admin|createPrivilegedClient|SERVICE_ROLE/)
     expect(studentSrc).not.toMatch(/from ['"]@\/lib\/provisioning\/service['"]/)
@@ -531,8 +584,8 @@ describe("admin UI wiring and client bundle hygiene", () => {
     expect(studentsList).not.toMatch(/Refresh the page/)
     expect(studentsList).not.toMatch(/edit-mock/)
     expect(studentsList).not.toMatch(/Student added successfully\./)
-    expect(instructorsList).toMatch(/save\.kind === ['"]updated['"]/)
     expect(instructorsList).toMatch(/save\.result\.message/)
+    expect(instructorsList).not.toMatch(/Refresh the page/)
     expect(instructorsList).not.toMatch(/edit-mock/)
     expect(instructorsList).not.toMatch(/Instructor added successfully\./)
   })

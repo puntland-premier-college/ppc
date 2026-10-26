@@ -51,6 +51,7 @@ export function InstructorFormModal({
         setError(result.message)
         return
       }
+      router.refresh()
       onSaved({ kind: 'provisioned', result })
     })
   }
@@ -109,24 +110,37 @@ export function InstructorFormModal({
             <input
               name="cityCountry"
               disabled={pending}
-              defaultValue={instructor?.city || ''}
+              defaultValue={isEdit ? instructor?.city || '' : ''}
               placeholder="City, Country"
             />
           </label>
         </div>
         <div className="form-section-label">Professional Information</div>
         <div className="course-form-grid">
-          <label>
-            Instructor ID
-            <input
-              name="instructorNumber"
-              required={!isEdit}
-              readOnly={isEdit}
-              disabled={pending}
-              defaultValue={instructor?.id || ''}
-              placeholder="INS-2026-001"
-            />
-          </label>
+          {isEdit ? (
+            <label>
+              Instructor ID
+              <input
+                name="instructorNumber"
+                readOnly
+                disabled={pending}
+                defaultValue={instructor?.id || ''}
+              />
+            </label>
+          ) : (
+            <label>
+              Instructor ID
+              <input
+                readOnly
+                disabled
+                placeholder="Assigned automatically on save (INS-YYYY-nnn)"
+                aria-describedby="instructor-id-auto-hint"
+              />
+              <span id="instructor-id-auto-hint" className="provision-password-hint">
+                Official Instructor ID is generated on the server when the account is created.
+              </span>
+            </label>
+          )}
           {!isEdit ? (
             <>
               <label>

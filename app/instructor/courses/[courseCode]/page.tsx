@@ -1,24 +1,45 @@
 import type { Metadata } from 'next'
+import { Suspense } from 'react'
 import { notFound } from 'next/navigation'
 
 import { InstructorCourseContent } from '@/components/instructor/courses/course-content'
-import { getTeachingCourse, teachingCourses } from '@/data/courses'
+import { loadCourseLearningContent } from '@/lib/learning/content'
+import { getInstructorCourseByCode } from '@/lib/instructor/courses'
 
 type Props = { params: Promise<{ courseCode: string }> }
 
-export function generateStaticParams() {
-  return teachingCourses.map((item) => ({ courseCode: item.code }))
-}
-
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { courseCode } = await params
-  const course = getTeachingCourse(courseCode)
-  return { title: course ? course.name : 'Not found' }
+  const result = await getInstructorCourseByCode(courseCode)
+  if (!result.ok || !('course' in result)) {
+    return { title: 'Not found' }
+  }
+  return { title: result.course.name }
+}
+
+async function InstructorCourseLoader({ courseCode }: { courseCode: string }) {
+  const courseResult = await getInstructorCourseByCode(courseCode)
+  if (!courseResult.ok) {
+    if ('notFound' in courseResult && courseResult.notFound) notFound()
+    notFound()
+  }
+
+  const contentResult = await loadCourseLearningContent(courseResult.course.id)
+
+  return (
+    <InstructorCourseContent
+      course={courseResult.course}
+      modules={contentResult.ok ? contentResult.modules : []}
+      contentError={contentResult.ok ? null : contentResult.message}
+    />
+  )
 }
 
 export default async function Page({ params }: Props) {
   const { courseCode } = await params
-  const course = getTeachingCourse(courseCode)
-  if (!course) notFound()
-  return <InstructorCourseContent course={course} />
+  return (
+    <Suspense fallback={<p className="panel-muted">Loading course content…</p>}>
+      <InstructorCourseLoader courseCode={courseCode} />
+    </Suspense>
+  )
 }

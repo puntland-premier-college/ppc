@@ -25,30 +25,73 @@ export interface PendingGrading {
   due: string
 }
 
-export type ExamStatus = 'Upcoming' | 'Ongoing' | 'Completed'
+/** UI labels. DB: draft|scheduled|open|closed|published|cancelled */
+export type ExamStatus =
+  | 'Draft'
+  | 'Scheduled'
+  | 'Open'
+  | 'Closed'
+  | 'Published'
+  | 'Cancelled'
+
+/** UI labels. DB: quiz|midterm|final|assessment */
+export type ExamType = 'Quiz' | 'Midterm' | 'Final' | 'Assessment'
+
+/** UI labels. DB: draft|published|withheld */
+export type ExamResultStatus = 'Draft' | 'Published' | 'Withheld'
 
 export interface Exam {
   id: string
   title: string
+  /** courses.code for display */
   courseCode: string
+  /** programs.code for display */
   programId: string
   academicYearId: string
   semesterId: string
   date: string
   duration: string
   status: ExamStatus
+  /** Eligible students on the course offering (enrolled|completed). */
   students: number
+  /** Results rows present (any status). */
   submitted: number
+  /** Results with status published. */
   graded: number
+  courseOfferingId?: string
+  courseName?: string
+  programName?: string
+  programUuid?: string
+  academicYearName?: string
+  semesterName?: string
+  examType?: ExamType
+  examDateIso?: string
+  startTime?: string
+  durationMinutes?: number | null
+  maxScore?: number
+  instructions?: string
+  resultsPending?: number
 }
 
 export interface ExamResult {
   examId: string
+  /** Official student number for display/search. */
   studentId: string
   score: string
   grade: string
-  status: 'Pending' | 'Graded' | 'Published'
+  status: ExamResultStatus
   remarks: string
+  id?: string
+  studentUserId?: string
+  studentName?: string
+  studentEmail?: string
+  scoreValue?: number
+  maxScore?: number
+  examTitle?: string
+  courseCode?: string
+  courseName?: string
+  programName?: string
+  examDate?: string
 }
 
 /** A course result in the signed-in student's academic record. */

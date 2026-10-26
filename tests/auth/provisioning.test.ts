@@ -86,6 +86,11 @@ function createMockAdmin(state: MockState) {
         const n = String(state.allocateSeq).padStart(3, "0")
         return { data: `PPC-2026-${n}`, error: null }
       }
+      if (fn === "allocate_next_instructor_number") {
+        state.allocateSeq = (state.allocateSeq ?? 98) + 1
+        const n = String(state.allocateSeq).padStart(3, "0")
+        return { data: `INS-2026-${n}`, error: null }
+      }
       return { data: null, error: { message: `unknown rpc ${fn}` } }
     },
     auth: {
@@ -351,6 +356,45 @@ describe("provisionAccount success and duplicates", () => {
     expect(studentRow?.row.student_number).toBe("PPC-2026-041")
   })
 
+  it("allocates instructorNumber when omitted", async () => {
+    const state: MockState = {
+      numbersTaken: new Set(),
+      insertErrors: {},
+      deletes: [],
+      inserts: [],
+      createUserCalls: 0,
+      createUserId: "ins-auto",
+      allocateSeq: 40,
+    }
+    const result = await provisionInstructor(
+      {
+        email: "auto.ins@example.com",
+        fullName: "Auto Id Instructor",
+        temporaryPassword: "TempPass1!",
+      },
+      {
+        loadSession: async () => session(["admin"]),
+        createAdminClient: () => createMockAdmin(state) as never,
+      },
+    )
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.instructorNumber).toBe("INS-2026-041")
+    }
+    expect(state.rpcCalls).toContain("allocate_next_instructor_number")
+    const instructorRow = state.inserts.find((i) => i.table === "instructor_profiles")
+    expect(instructorRow?.row.instructor_number).toBe("INS-2026-041")
+  })
+
+  it("accepts instructor payload without instructorNumber (server will allocate)", () => {
+    const { instructorNumber: _ignored, ...withoutNumber } = validInstructor
+    const result = validateProvisionInput(withoutNumber)
+    expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.value.instructorNumber).toBeUndefined()
+    }
+  })
+
   it("provisions an instructor through the full pipeline for an admin", async () => {
     const state: MockState = {
       numbersTaken: new Set(),
@@ -373,6 +417,10 @@ describe("provisionAccount success and duplicates", () => {
       },
     )
     expect(result.ok).toBe(true)
+    if (result.ok) {
+      expect(result.instructorNumber).toBe("INS-2026-099")
+    }
+    expect(state.rpcCalls).toEqual([])
     expect(state.inserts.map((i) => i.table)).toEqual([
       "profiles",
       "user_roles",

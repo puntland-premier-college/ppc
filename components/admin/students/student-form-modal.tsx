@@ -1,11 +1,11 @@
 'use client'
 
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type FormEvent } from 'react'
 
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
-import { programs } from '@/data/programs'
 import { resolveProgramName } from '@/data/resolve'
 import { STUDENT_GENDER_OPTIONS } from '@/lib/admin/student-gender'
 import { updateStudentIdentity } from '@/lib/admin/identity-actions'
@@ -152,34 +152,10 @@ export function StudentFormModal({
             </label>
           )}
           {!isEdit ? (
-            <>
-              <label>
-                Program
-                <select name="programDisplay" disabled={pending} defaultValue={programs[0].name}>
-                  {programs.map((item) => (
-                    <option key={item.name}>{item.name}</option>
-                  ))}
-                </select>
-              </label>
-              <label>
-                Academic Year
-                <select name="academicYearDisplay" disabled={pending} defaultValue="2026">
-                  <option>2026</option>
-                  <option>2027</option>
-                </select>
-              </label>
-              <label>
-                Enrollment Status
-                <select name="enrollmentDisplay" disabled={pending} defaultValue="Not Enrolled">
-                  <option>Enrolled</option>
-                  <option>Not Enrolled</option>
-                </select>
-              </label>
-              <label>
-                Admission Date
-                <input name="admissionDate" type="date" disabled={pending} />
-              </label>
-            </>
+            <label>
+              Admission Date
+              <input name="admissionDate" type="date" disabled={pending} />
+            </label>
           ) : (
             <label>
               Program
@@ -224,6 +200,8 @@ export function StudentFormModal({
           <p className="provision-password-hint">
             Share the temporary password with the student securely. PPC does not email credentials from this form.
             Gender is collected for the form only and is not stored until a schema field exists.
+            Creating an account does not enroll the student in a program — place them afterward under{' '}
+            <Link href="/admin/enrollments">Admin Enrollments</Link>.
           </p>
         )}
         <div className="modal-actions">

@@ -1,28 +1,61 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useState, useTransition } from 'react'
 
 import { AssignInstructorModal } from '@/components/admin/courses/assign-instructor-modal'
 import { CourseFormModal } from '@/components/admin/courses/course-form-modal'
+import { CourseContentEditor } from '@/components/shared/learning/course-content-editor'
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { getCoursePreview } from '@/data/courses'
-import { resolveInstructorRecord, resolveProgramName } from '@/data/resolve'
-import { students } from '@/data/students'
-import { getInitials } from '@/lib/format'
-import type { Course } from '@/types'
+import { updateCourse } from '@/lib/admin/course-actions'
+import type { CourseFormOptions } from '@/lib/admin/courses'
+import { summarizeLearningContent } from '@/lib/learning/content-shared'
+import type { Course, LearningModule } from '@/types'
 
-export function AdminCourseDetails({ course }: { course: Course }) {
-  const instructor = resolveInstructorRecord(course.instructorId)
-  const programName = resolveProgramName(course.programId)
-  const coursePreviewModules = getCoursePreview(course.code)
+export function AdminCourseDetails({
+  course,
+  options,
+  modules,
+  contentError,
+}: {
+  course: Course
+  options: CourseFormOptions
+  modules: LearningModule[]
+  contentError?: string | null
+}) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
   const [edit, setEdit] = useState(false)
   const [assign, setAssign] = useState(false)
   const [archive, setArchive] = useState(false)
-  const [notice, setNotice] = useState('')
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
+  const contentSummary = summarizeLearningContent(modules)
+
+  function handleArchive() {
+    const formData = new FormData()
+    formData.set('code', course.code)
+    formData.set('name', course.name)
+    formData.set('description', course.description || '')
+    formData.set('credits', course.credits != null ? String(course.credits) : '')
+    formData.set('status', 'Archived')
+
+    startTransition(async () => {
+      const result = await updateCourse(formData)
+      if (!result.ok) {
+        setNotice({ tone: 'error', text: result.message })
+        setArchive(false)
+        return
+      }
+      setArchive(false)
+      setNotice({ tone: 'success', text: result.message })
+      router.refresh()
+    })
+  }
+
   return (
     <>
       <section className="dashboard-content course-admin-details">
@@ -36,32 +69,51 @@ export function AdminCourseDetails({ course }: { course: Course }) {
               <div className="eyebrow orange-text">Course profile</div>
               <h1>{course.name}</h1>
               <p>
-                {course.code} · {programName} · {course.placement}
+                {course.code} · {course.programName || '—'} · {course.placement}
               </p>
               <StatusBadge status={course.status} />
             </div>
           </div>
           <div className="admin-course-actions">
-            <button className="outline-button" onClick={() => setEdit(true)}>
+            <button
+              className="outline-button"
+              type="button"
+              onClick={() => {
+                setEdit(true)
+                setNotice(null)
+              }}
+            >
               Edit Course
             </button>
-            <button className="outline-button" onClick={() => setAssign(true)}>
+            <button
+              className="outline-button"
+              type="button"
+              onClick={() => {
+                setAssign(true)
+                setNotice(null)
+              }}
+            >
               Assign Instructor
             </button>
-            <button className="button" onClick={() => setArchive(true)}>
+            <button
+              className="button"
+              type="button"
+              disabled={pending || course.status === 'Archived'}
+              onClick={() => setArchive(true)}
+            >
               Archive Course
             </button>
           </div>
         </header>
-        {notice && <Notice>{notice}</Notice>}
+        {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
         <StatGrid
           className="student-admin-stats course-detail-stats"
           items={[
-            { label: 'Students', value: course.students },
-            { label: 'Lessons', value: course.lessons },
-            { label: 'Assignments', value: course.assignments },
-            { label: 'Live Classes', value: course.liveClasses },
-            { label: 'Course Progress', value: <>{course.progress}%</> },
+            { label: 'Students', value: String(course.students) },
+            { label: 'Modules', value: String(contentSummary.moduleCount) },
+            { label: 'Lessons', value: String(contentSummary.lessonCount) },
+            { label: 'Published', value: String(contentSummary.publishedCount) },
+            { label: 'Credits', value: course.credits != null ? String(course.credits) : '—' },
           ]}
         />
         <div className="course-detail-grid">
@@ -72,7 +124,7 @@ export function AdminCourseDetails({ course }: { course: Course }) {
               <div className="course-meta-grid">
                 <div>
                   <span>Program</span>
-                  <strong>{programName}</strong>
+                  <strong>{course.programName || '—'}</strong>
                 </div>
                 <div>
                   <span>Academic placement</span>
@@ -80,51 +132,35 @@ export function AdminCourseDetails({ course }: { course: Course }) {
                 </div>
                 <div>
                   <span>Instructor</span>
-                  <strong>{instructor?.name || 'No instructor assigned'}</strong>
+                  <strong>{course.instructorName || 'No instructor assigned'}</strong>
                 </div>
                 <div>
-                  <span>Department</span>
-                  <strong>{course.department}</strong>
+                  <span>Status</span>
+                  <strong>{course.status}</strong>
                 </div>
               </div>
+              {course.description ? <p className="panel-muted">{course.description}</p> : null}
             </section>
-            <section className="admin-panel">
-              <div className="section-heading">
-                <div>
-                  <div className="eyebrow">Course content preview</div>
-                  <h2>Content Preview</h2>
-                </div>
-                <button className="text-link">View Content</button>
-              </div>
-              {coursePreviewModules.map((module) => (
-                <div className="course-content-module" key={module.id}>
-                  <div className="content-module-heading">
-                    <strong>{module.name}</strong>
-                    <span>{module.lessons.length} lessons</span>
-                  </div>
-                  {module.lessons.map((lesson) => (
-                    <div className="course-lesson-row" key={lesson.id}>
-                      <span className="lesson-dot" />
-                      <span>{lesson.name}</span>
-                      <StatusBadge status={lesson.status} />
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </section>
+            <CourseContentEditor
+              courseId={course.id}
+              courseCode={course.code}
+              modules={modules}
+              loadError={contentError}
+              variant="admin"
+            />
           </div>
           <aside>
             <section className="admin-panel">
               <div className="eyebrow">Instructor assignment</div>
-              <h2>{instructor?.name || 'No instructor assigned'}</h2>
-              {instructor ? (
+              <h2>{course.instructorName || 'No instructor assigned'}</h2>
+              {course.instructorId ? (
                 <p className="panel-muted">
-                  {instructor ? `${instructor.id} · ${instructor.department} · ${instructor.courses} assigned courses` : course.department}
+                  {course.instructorId} · {course.placement}
                 </p>
               ) : (
                 <>
-                  <p className="panel-muted">Assign an instructor to this course.</p>
-                  <button className="button" onClick={() => setAssign(true)}>
+                  <p className="panel-muted">Assign an instructor to create a course offering.</p>
+                  <button className="button" type="button" onClick={() => setAssign(true)}>
                     Assign Instructor
                   </button>
                 </>
@@ -140,62 +176,53 @@ export function AdminCourseDetails({ course }: { course: Course }) {
                   View All Students
                 </Link>
               </div>
-              {students.slice(0, 3).map((student) => (
-                <div className="course-student-row" key={student.id}>
-                  <span className="student-avatar">{getInitials(student.name)}</span>
-                  <div>
-                    <strong>{student.name}</strong>
-                    <span>
-                      {student.id} · {student.progress}% progress
-                    </span>
-                  </div>
-                  <StatusBadge status={student.status} />
-                </div>
-              ))}
+              <p className="panel-muted">
+                {course.students > 0
+                  ? `${course.students} student${course.students === 1 ? '' : 's'} enrolled or completed via course offerings.`
+                  : 'No students are enrolled in offerings for this course yet.'}
+              </p>
             </section>
           </aside>
         </div>
-        {edit && (
+        {edit ? (
           <CourseFormModal
             course={course}
+            options={options}
             onClose={() => setEdit(false)}
-            onSaved={() => {
+            onSaved={(result) => {
               setEdit(false)
-              setNotice('Course updated successfully.')
+              setNotice({ tone: 'success', text: result.message })
             }}
           />
-        )}
-        {assign && (
+        ) : null}
+        {assign ? (
           <AssignInstructorModal
             course={course}
+            options={options}
             onClose={() => setAssign(false)}
-            onSaved={() => {
+            onSaved={(result) => {
               setAssign(false)
-              setNotice('Instructor assigned successfully.')
+              setNotice({ tone: 'success', text: result.message })
             }}
           />
-        )}
-        {archive && (
-          <Modal onClose={() => setArchive(false)}>
+        ) : null}
+        {archive ? (
+          <Modal onClose={pending ? () => undefined : () => setArchive(false)}>
             <div className="eyebrow orange-text">Course status</div>
             <h2>Archive this course?</h2>
-            <p className="modal-muted">Students will no longer see this course as an active course.</p>
+            <p className="modal-muted">
+              This will set {course.name} status to Archived in the database. Existing offerings are not removed.
+            </p>
             <div className="modal-actions">
-              <button className="outline-button" onClick={() => setArchive(false)}>
+              <button className="outline-button" type="button" disabled={pending} onClick={() => setArchive(false)}>
                 Cancel
               </button>
-              <button
-                className="button"
-                onClick={() => {
-                  setArchive(false)
-                  setNotice('Course archived successfully.')
-                }}
-              >
-                Archive Course
+              <button className="button" type="button" disabled={pending} onClick={handleArchive}>
+                {pending ? 'Archiving…' : 'Archive Course'}
               </button>
             </div>
           </Modal>
-        )}
+        ) : null}
       </section>
     </>
   )

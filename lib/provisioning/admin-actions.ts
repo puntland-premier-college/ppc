@@ -123,12 +123,15 @@ export function toSafeActionResult(
           : {}),
       }
     }
+    const idSuffix = result.instructorNumber
+      ? ` Instructor ID ${result.instructorNumber}.`
+      : ""
     return {
       ok: true,
       role: result.role,
       email: result.email,
       userId: result.userId,
-      message: `Instructor account created for ${result.email}.`,
+      message: `Instructor account created for ${result.email}.${idSuffix}`,
       ...(result.instructorNumber
         ? { instructorNumber: result.instructorNumber }
         : {}),
@@ -244,11 +247,11 @@ export async function runCreateInstructorAccount(
   const { city, country } = parseCityCountry(str(formData, "cityCountry"))
   const status = mapAccountStatus(str(formData, "accountStatus"))
 
+  // Instructor ID is allocated server-side — ignore any client-supplied value.
   const result = await provisionInstructor(
     {
       email: str(formData, "email"),
       fullName,
-      instructorNumber: str(formData, "instructorNumber"),
       temporaryPassword: str(formData, "temporaryPassword"),
       phone: str(formData, "phone") || undefined,
       dateOfBirth: str(formData, "dateOfBirth") || undefined,

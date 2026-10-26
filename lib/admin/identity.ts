@@ -5,7 +5,6 @@
  */
 
 import { createClient } from "@/lib/supabase/server"
-import { createPrivilegedClient } from "@/lib/supabase/admin"
 import type { Instructor, InstructorStatus, Student, StudentStatus } from "@/types"
 
 export type AdminIdentityLoadError = {
@@ -232,17 +231,14 @@ export async function getAdminStudentByNumber(
 }
 
 /**
- * List instructors.
- *
- * Production migrations grant SELECT on student_profiles but not
- * instructor_profiles. After requirePortal("admin"), use the server-only
- * privileged client for instructor reads so we do not add grants/RLS here.
+ * List instructors via the authenticated admin session (RLS admin SELECT + grants).
+ * Requires instructor_profiles SELECT for authenticated (identity_admin_update_grants).
  * Never call this without a prior admin gate.
  */
 export async function listAdminInstructors(): Promise<AdminInstructorsLoadResult> {
   try {
-    const admin = createPrivilegedClient()
-    const { data, error } = await admin
+    const supabase = await createClient()
+    const { data, error } = await supabase
       .from("instructor_profiles")
       .select(
         `
@@ -270,7 +266,7 @@ export async function listAdminInstructors(): Promise<AdminInstructorsLoadResult
       return {
         ok: false,
         message:
-          "Instructor records could not be loaded. Confirm privileged server access is configured.",
+          "Instructor records could not be loaded. Confirm you are signed in as an admin.",
       }
     }
 
@@ -287,6 +283,9 @@ export async function listAdminInstructors(): Promise<AdminInstructorsLoadResult
   }
 }
 
+/**
+ * Single instructor by official instructor_number (route id).
+ */
 export async function getAdminInstructorByNumber(
   instructorNumber: string,
 ): Promise<AdminInstructorLoadResult> {
@@ -294,8 +293,8 @@ export async function getAdminInstructorByNumber(
   if (!normalized) return { ok: false, notFound: true }
 
   try {
-    const admin = createPrivilegedClient()
-    const { data, error } = await admin
+    const supabase = await createClient()
+    const { data, error } = await supabase
       .from("instructor_profiles")
       .select(
         `

@@ -1,52 +1,134 @@
 'use client'
 
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useMemo, useState, useTransition } from 'react'
 
 import { FinanceSubNav } from '@/components/admin/finance/finance-subnav'
-import { InvoiceDetailModal, PaymentFlowModal } from '@/components/student/finance/payment-modals'
+import { InvoiceFormModal } from '@/components/admin/finance/invoice-form-modal'
+import { InvoiceGenerateModal } from '@/components/admin/finance/invoice-generate-modal'
+import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { invoices as seedInvoices } from '@/data/invoices'
-import { getPaymentsForInvoice, payments as seedPayments } from '@/data/payments'
-import { resolveProgramName, resolveStudentName } from '@/data/resolve'
+import { setInvoiceStatus } from '@/lib/admin/invoice-actions'
+import type {
+  InvoiceFormOptions,
+  InvoiceGenerationResult,
+} from '@/lib/admin/invoice-shared'
 import { formatMoney } from '@/lib/format'
-import type { Invoice, Payment, Receipt } from '@/types'
+import type { Invoice, InvoiceStatus, Payment } from '@/types'
 
-export function AdminInvoices() {
-  const [rows, setRows] = useState(() => seedInvoices.map((item) => ({ ...item })))
-  const [payments, setPayments] = useState(() => seedPayments.map((item) => ({ ...item })))
+function invoiceAmount(invoice: Invoice): number {
+  return invoice.amount ?? invoice.total ?? 0
+}
+
+export function AdminInvoices({
+  invoices,
+  options,
+  loadError,
+}: {
+  invoices: Invoice[]
+  options: InvoiceFormOptions
+  loadError?: string | null
+}) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('All')
-  const [program, setProgram] = useState('All')
-  const [viewInvoice, setViewInvoice] = useState<Invoice | null>(null)
-  const [payInvoice, setPayInvoice] = useState<Invoice | null>(null)
-  const [notice, setNotice] = useState('')
+  const [program, setProgram] = useState('All Programs')
+  const [modal, setModal] = useState<{ invoice?: Invoice } | null>(null)
+  const [generateOpen, setGenerateOpen] = useState(false)
+  const [generationSummary, setGenerationSummary] = useState<InvoiceGenerationResult | null>(null)
+  const [statusAction, setStatusAction] = useState<{
+    invoice: Invoice
+    next: InvoiceStatus
+    title: string
+    body: string
+  } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(
+    null,
+  )
 
-  const filtered = rows.filter(
-    (item) =>
-      (status === 'All' || item.status === status) &&
-      (program === 'All' || item.programId === program) &&
-      `${item.id} ${resolveStudentName(item.studentId)} ${item.studentId} ${resolveProgramName(item.programId)}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
+  const programFilterOptions = useMemo(() => {
+    const names = new Set<string>()
+    for (const item of invoices) {
+      if (item.programName) names.add(item.programName)
+    }
+    for (const item of options.enrollments) {
+      if (item.programName) names.add(item.programName)
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b))
+  }, [invoices, options.enrollments])
+
+  const filtered = useMemo(
+    () =>
+      invoices.filter((item) => {
+        if (status !== 'All' && item.status !== status) return false
+        if (program !== 'All Programs' && item.programName !== program) return false
+        const haystack =
+          `${item.invoiceNumber} ${item.id} ${item.studentId} ${item.studentName || ''} ${item.programId} ${item.programName || ''} ${item.description}`.toLowerCase()
+        return haystack.includes(query.toLowerCase())
+      }),
+    [invoices, query, program, status],
   )
 
   const stats = useMemo(() => {
-    const totalInvoiced = rows.reduce((sum, item) => sum + item.total, 0)
-    const totalPaid = rows.reduce((sum, item) => sum + item.amountPaid, 0)
-    const outstanding = rows.reduce((sum, item) => sum + item.balance, 0)
-    const overdue = rows.filter((item) => item.status === 'Overdue').length
-    return { totalInvoiced, totalPaid, outstanding, overdue }
-  }, [rows])
+    const totalInvoiced = invoices.reduce((sum, item) => sum + invoiceAmount(item), 0)
+    const totalPaid = invoices.reduce((sum, item) => sum + item.amountPaid, 0)
+    const outstanding = invoices.reduce((sum, item) => sum + item.balance, 0)
+    const overdue = invoices.filter((item) => item.status === 'Overdue').length
+    return [
+      { label: 'Total Invoiced', value: formatMoney(totalInvoiced) },
+      { label: 'Total Paid', value: formatMoney(totalPaid) },
+      { label: 'Outstanding', value: formatMoney(outstanding) },
+      { label: 'Overdue', value: String(overdue) },
+    ]
+  }, [invoices])
 
-  const onPaymentSuccess = (payment: Payment, _receipt: Receipt, updatedInvoice: Invoice) => {
-    setRows((current) => current.map((item) => (item.id === updatedInvoice.id ? updatedInvoice : item)))
-    setPayments((current) => [payment, ...current])
-    setNotice(`Recorded demo payment ${payment.reference}.`)
+  function clearFilters() {
+    setQuery('')
+    setProgram('All Programs')
+    setStatus('All')
+  }
+
+  function openCancel(invoice: Invoice) {
+    setStatusAction({
+      invoice,
+      next: 'Cancelled',
+      title: 'Cancel this invoice?',
+      body: `${invoice.invoiceNumber} will be marked Cancelled. This does not delete the record.`,
+    })
+  }
+
+  function openOverdue(invoice: Invoice) {
+    setStatusAction({
+      invoice,
+      next: 'Overdue',
+      title: 'Mark invoice overdue?',
+      body: `${invoice.invoiceNumber} will be marked Overdue.`,
+    })
+  }
+
+  function handleStatusConfirm() {
+    if (!statusAction) return
+    const formData = new FormData()
+    formData.set('id', statusAction.invoice.id)
+    formData.set('status', statusAction.next)
+
+    startTransition(async () => {
+      const result = await setInvoiceStatus(formData)
+      if (!result.ok) {
+        setNotice({ tone: 'error', text: result.message })
+        setStatusAction(null)
+        return
+      }
+      setStatusAction(null)
+      setNotice({ tone: 'success', text: result.message })
+      router.refresh()
+    })
   }
 
   return (
@@ -56,36 +138,73 @@ export function AdminInvoices() {
           className="admin-page-header"
           eyebrow="Finance administration"
           title="Invoices"
-          description="Manage student invoices and outstanding balances."
-        />
+          description="Generate school-fee invoices in bulk, or create a single invoice for exceptions."
+        >
+          <button
+            type="button"
+            className="button"
+            onClick={() => {
+              setGenerateOpen(true)
+              setNotice(null)
+            }}
+          >
+            Generate Invoices
+          </button>
+          <button
+            type="button"
+            className="outline-button"
+            onClick={() => {
+              setModal({})
+              setNotice(null)
+            }}
+          >
+            + New Invoice
+          </button>
+        </PageHeader>
         <FinanceSubNav />
-        {notice && <Notice>{notice}</Notice>}
-        <StatGrid
-          className="student-admin-stats"
-          items={[
-            { label: 'Total Invoiced', value: formatMoney(stats.totalInvoiced) },
-            { label: 'Total Paid', value: formatMoney(stats.totalPaid) },
-            { label: 'Outstanding', value: formatMoney(stats.outstanding) },
-            { label: 'Overdue', value: String(stats.overdue) },
-          ]}
-        />
+        {loadError ? <Notice tone="error">{loadError}</Notice> : null}
+        {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
+        {generationSummary ? (
+          <Notice tone="success">
+            {generationSummary.message} Fee: {generationSummary.feeName}. Created{' '}
+            {generationSummary.createdCount}, skipped {generationSummary.skippedCount}, total{' '}
+            {formatMoney(generationSummary.totalAmount, generationSummary.currency)}.
+          </Notice>
+        ) : null}
+        <StatGrid className="student-admin-stats" items={stats} />
         <div className="admin-student-filters enrollment-filters">
-          <SearchInput value={query} onChange={setQuery} placeholder="Search invoice, student, or ID" label="Search invoices" />
-          <select value={program} onChange={(event) => setProgram(event.target.value)} aria-label="Filter by program">
-            <option value="All">All Programs</option>
-            <option value="BCS">Bachelor of Computer Science</option>
-            <option value="BBA">Bachelor of Business Administration</option>
-            <option value="DBA">Diploma in Business Administration</option>
-            <option value="GDS">Graphic Design Short Course</option>
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search invoice, student, or program"
+            label="Search invoices"
+          />
+          <select
+            aria-label="Filter by program"
+            value={program}
+            onChange={(event) => setProgram(event.target.value)}
+          >
+            <option>All Programs</option>
+            {programFilterOptions.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
           </select>
-          <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
-            <option>All</option>
-            <option>Pending</option>
-            <option>Partially Paid</option>
-            <option>Paid</option>
-            <option>Overdue</option>
-            <option>Cancelled</option>
+          <select
+            aria-label="Filter by status"
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+          >
+            <option value="All">All</option>
+            <option value="Draft">Draft</option>
+            <option value="Unpaid">Unpaid</option>
+            <option value="Partially Paid">Partially Paid</option>
+            <option value="Paid">Paid</option>
+            <option value="Overdue">Overdue</option>
+            <option value="Cancelled">Cancelled</option>
           </select>
+          <button type="button" className="outline-button" onClick={clearFilters}>
+            Clear Filters
+          </button>
         </div>
         <div className="managed-student-table-wrap">
           <table className="managed-student-table finance-table">
@@ -103,66 +222,186 @@ export function AdminInvoices() {
               </tr>
             </thead>
             <tbody>
-              {filtered.map((invoice) => (
-                <tr key={invoice.id}>
-                  <td>
-                    <strong>{invoice.id}</strong>
-                    <div className="enrollment-id">{invoice.description}</div>
-                  </td>
-                  <td>
-                    <strong>{resolveStudentName(invoice.studentId)}</strong>
-                    <div className="enrollment-id">{invoice.studentId}</div>
-                  </td>
-                  <td>{resolveProgramName(invoice.programId)}</td>
-                  <td>{formatMoney(invoice.total)}</td>
-                  <td>{formatMoney(invoice.amountPaid)}</td>
-                  <td>{formatMoney(invoice.balance)}</td>
-                  <td>{invoice.dueDate}</td>
-                  <td>
-                    <StatusBadge status={invoice.status} />
-                  </td>
-                  <td>
-                    <Link className="text-link" href={`/admin/finance/invoices/${invoice.id}`}>
-                      View
-                    </Link>
-                    {invoice.balance > 0 && (
-                      <button type="button" className="text-link" onClick={() => setPayInvoice(invoice)}>
-                        Record Payment
-                      </button>
-                    )}
-                    <button type="button" className="text-link" onClick={() => setViewInvoice(invoice)}>
-                      History
-                    </button>
+              {filtered.length === 0 ? (
+                <tr>
+                  <td colSpan={9}>
+                    {loadError
+                      ? 'Invoices are unavailable until Cloud grants are applied.'
+                      : invoices.length === 0
+                        ? 'No invoices yet. Create an invoice for a student enrollment.'
+                        : 'No invoices match the current filters.'}
                   </td>
                 </tr>
-              ))}
+              ) : (
+                filtered.map((invoice) => (
+                  <tr key={invoice.id}>
+                    <td>
+                      <strong>{invoice.invoiceNumber}</strong>
+                      <div className="enrollment-id">{invoice.description}</div>
+                    </td>
+                    <td>
+                      <strong>{invoice.studentName || '—'}</strong>
+                      <div className="enrollment-id">{invoice.studentId}</div>
+                    </td>
+                    <td>
+                      <strong>{invoice.programName || '—'}</strong>
+                      <div className="enrollment-id">{invoice.programId}</div>
+                    </td>
+                    <td>{formatMoney(invoiceAmount(invoice), invoice.currency)}</td>
+                    <td>{formatMoney(invoice.amountPaid, invoice.currency)}</td>
+                    <td>{formatMoney(invoice.balance, invoice.currency)}</td>
+                    <td>{invoice.dueDate}</td>
+                    <td>
+                      <StatusBadge status={invoice.status} />
+                    </td>
+                    <td>
+                      <Link className="text-link" href={`/admin/finance/invoices/${invoice.id}`}>
+                        View
+                      </Link>
+                      {invoice.status !== 'Cancelled' && invoice.status !== 'Paid' ? (
+                        <button
+                          type="button"
+                          className="text-link"
+                          onClick={() => {
+                            setModal({ invoice })
+                            setNotice(null)
+                          }}
+                        >
+                          Edit
+                        </button>
+                      ) : null}
+                      {invoice.status !== 'Cancelled' &&
+                      invoice.status !== 'Paid' &&
+                      invoice.status !== 'Overdue' ? (
+                        <button
+                          type="button"
+                          className="text-link"
+                          disabled={pending}
+                          onClick={() => openOverdue(invoice)}
+                        >
+                          Mark Overdue
+                        </button>
+                      ) : null}
+                      {invoice.status !== 'Cancelled' && invoice.status !== 'Paid' ? (
+                        <button
+                          type="button"
+                          className="text-link"
+                          disabled={pending}
+                          onClick={() => openCancel(invoice)}
+                        >
+                          Cancel
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </section>
-      {viewInvoice && (
-        <InvoiceDetailModal
-          invoice={viewInvoice}
-          payments={payments.filter((item) => item.invoiceId === viewInvoice.id)}
-          onClose={() => setViewInvoice(null)}
+
+      {modal ? (
+        <InvoiceFormModal
+          invoice={modal.invoice}
+          options={options}
+          onClose={() => setModal(null)}
+          onSaved={(result) => {
+            setModal(null)
+            setNotice({
+              tone: 'success',
+              text: result.invoiceNumber
+                ? `${result.message} (${result.invoiceNumber})`
+                : result.message,
+            })
+          }}
         />
-      )}
-      {payInvoice && (
-        <PaymentFlowModal
-          invoice={payInvoice}
-          onClose={() => setPayInvoice(null)}
-          onSuccess={onPaymentSuccess}
+      ) : null}
+
+      {generateOpen ? (
+        <InvoiceGenerateModal
+          options={options}
+          onClose={() => setGenerateOpen(false)}
+          onGenerated={(result) => {
+            setGenerateOpen(false)
+            setGenerationSummary(result)
+            setNotice({ tone: 'success', text: result.message })
+          }}
         />
-      )}
+      ) : null}
+
+      {statusAction ? (
+        <Modal
+          className="admin-course-form"
+          onClose={pending ? () => undefined : () => setStatusAction(null)}
+          showClose={!pending}
+          labelledBy="invoice-status-title"
+        >
+          <div className="eyebrow orange-text">Confirm status change</div>
+          <h2 id="invoice-status-title">{statusAction.title}</h2>
+          <p>{statusAction.body}</p>
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="outline-button"
+              disabled={pending}
+              onClick={() => setStatusAction(null)}
+            >
+              Cancel
+            </button>
+            <button type="button" className="button" disabled={pending} onClick={handleStatusConfirm}>
+              {pending ? 'Updating…' : 'Confirm'}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
     </>
   )
 }
 
-export function AdminInvoiceDetails({ invoice: initial }: { invoice: Invoice }) {
-  const [invoice, setInvoice] = useState(initial)
-  const [payments, setPayments] = useState(() => getPaymentsForInvoice(initial.id).map((item) => ({ ...item })))
-  const [payOpen, setPayOpen] = useState(false)
-  const [notice, setNotice] = useState('')
+export function AdminInvoiceDetails({
+  invoice,
+  payments,
+  options,
+  paymentsError,
+}: {
+  invoice: Invoice
+  payments: Payment[]
+  options: InvoiceFormOptions
+  paymentsError?: string | null
+}) {
+  const router = useRouter()
+  const [pending, startTransition] = useTransition()
+  const [editOpen, setEditOpen] = useState(false)
+  const [statusAction, setStatusAction] = useState<{
+    next: InvoiceStatus
+    title: string
+    body: string
+  } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(
+    null,
+  )
+
+  function handleStatusConfirm() {
+    if (!statusAction) return
+    const formData = new FormData()
+    formData.set('id', invoice.id)
+    formData.set('status', statusAction.next)
+
+    startTransition(async () => {
+      const result = await setInvoiceStatus(formData)
+      if (!result.ok) {
+        setNotice({ tone: 'error', text: result.message })
+        setStatusAction(null)
+        return
+      }
+      setStatusAction(null)
+      setNotice({ tone: 'success', text: result.message })
+      router.refresh()
+    })
+  }
+
+  const canEdit = invoice.status !== 'Cancelled' && invoice.status !== 'Paid'
 
   return (
     <>
@@ -173,43 +412,61 @@ export function AdminInvoiceDetails({ invoice: initial }: { invoice: Invoice }) 
         <header className="admin-student-detail-header">
           <div>
             <div className="eyebrow orange-text">Invoice profile</div>
-            <h1>{invoice.id}</h1>
+            <h1>{invoice.invoiceNumber}</h1>
             <p>
-              {resolveStudentName(invoice.studentId)} · {resolveProgramName(invoice.programId)} · {invoice.description}
+              {invoice.studentName || invoice.studentId} · {invoice.programName || invoice.programId}{' '}
+              · {invoice.description}
             </p>
             <StatusBadge status={invoice.status} />
           </div>
           <div className="admin-course-actions">
-            {invoice.balance > 0 && (
-              <button type="button" className="button" onClick={() => setPayOpen(true)}>
-                Record Payment
+            {canEdit ? (
+              <button type="button" className="button" onClick={() => setEditOpen(true)}>
+                Edit Invoice
               </button>
-            )}
-            <button
-              type="button"
-              className="outline-button"
-              onClick={() => {
-                setInvoice((current) => ({
-                  ...current,
-                  amountPaid: current.total,
-                  balance: 0,
-                  status: 'Paid',
-                }))
-                setNotice('Marked as paid (mock only).')
-              }}
-            >
-              Mark as Paid
-            </button>
+            ) : null}
+            {canEdit && invoice.status !== 'Overdue' ? (
+              <button
+                type="button"
+                className="outline-button"
+                disabled={pending}
+                onClick={() =>
+                  setStatusAction({
+                    next: 'Overdue',
+                    title: 'Mark invoice overdue?',
+                    body: `${invoice.invoiceNumber} will be marked Overdue.`,
+                  })
+                }
+              >
+                Mark Overdue
+              </button>
+            ) : null}
+            {canEdit ? (
+              <button
+                type="button"
+                className="outline-button"
+                disabled={pending}
+                onClick={() =>
+                  setStatusAction({
+                    next: 'Cancelled',
+                    title: 'Cancel this invoice?',
+                    body: `${invoice.invoiceNumber} will be marked Cancelled.`,
+                  })
+                }
+              >
+                Cancel Invoice
+              </button>
+            ) : null}
           </div>
         </header>
         <FinanceSubNav />
-        {notice && <Notice>{notice}</Notice>}
+        {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
         <StatGrid
           className="student-admin-stats"
           items={[
-            { label: 'Total', value: formatMoney(invoice.total) },
-            { label: 'Paid', value: formatMoney(invoice.amountPaid) },
-            { label: 'Balance', value: formatMoney(invoice.balance) },
+            { label: 'Total', value: formatMoney(invoiceAmount(invoice), invoice.currency) },
+            { label: 'Paid', value: formatMoney(invoice.amountPaid, invoice.currency) },
+            { label: 'Balance', value: formatMoney(invoice.balance, invoice.currency) },
             { label: 'Due Date', value: invoice.dueDate },
           ]}
         />
@@ -219,57 +476,100 @@ export function AdminInvoiceDetails({ invoice: initial }: { invoice: Invoice }) 
             <h2>Invoice Information</h2>
             <dl className="profile-detail-list">
               <div>
-                <dt>Invoice ID</dt>
-                <dd>{invoice.id}</dd>
+                <dt>Invoice number</dt>
+                <dd>{invoice.invoiceNumber}</dd>
               </div>
               <div>
                 <dt>Description</dt>
                 <dd>{invoice.description}</dd>
               </div>
               <div>
-                <dt>Invoice Date</dt>
+                <dt>Issued</dt>
                 <dd>{invoice.invoiceDate}</dd>
+              </div>
+              <div>
+                <dt>Due date</dt>
+                <dd>{invoice.dueDate}</dd>
               </div>
               <div>
                 <dt>Enrollment</dt>
                 <dd>{invoice.enrollmentId}</dd>
               </div>
               <div>
-                <dt>Fee Structure</dt>
-                <dd>{invoice.feeStructureId}</dd>
+                <dt>Fee structure</dt>
+                <dd>
+                  {invoice.feeStructureName || invoice.feeStructureId || '—'}
+                </dd>
               </div>
             </dl>
           </section>
           <section className="admin-panel">
-            <div className="eyebrow">Financial summary</div>
-            <h2>Financial Summary</h2>
+            <div className="eyebrow">Student & program</div>
+            <h2>Student & Program</h2>
             <dl className="profile-detail-list">
               <div>
-                <dt>Subtotal</dt>
-                <dd>{formatMoney(invoice.subtotal)}</dd>
+                <dt>Student</dt>
+                <dd>{invoice.studentName || '—'}</dd>
               </div>
               <div>
-                <dt>Discount</dt>
-                <dd>{formatMoney(invoice.discount)}</dd>
+                <dt>Student ID</dt>
+                <dd>{invoice.studentId || '—'}</dd>
               </div>
               <div>
-                <dt>Total</dt>
-                <dd>{formatMoney(invoice.total)}</dd>
+                <dt>Email</dt>
+                <dd>{invoice.studentEmail || '—'}</dd>
               </div>
               <div>
-                <dt>Paid</dt>
-                <dd>{formatMoney(invoice.amountPaid)}</dd>
+                <dt>Program</dt>
+                <dd>{invoice.programName || invoice.programId || '—'}</dd>
               </div>
               <div>
-                <dt>Balance</dt>
-                <dd>{formatMoney(invoice.balance)}</dd>
+                <dt>Academic year</dt>
+                <dd>{invoice.academicYearName || (invoice.academicYearId ? invoice.academicYearId : 'Short Course')}</dd>
+              </div>
+              <div>
+                <dt>Semester</dt>
+                <dd>{invoice.semesterName || (invoice.semesterId ? invoice.semesterId : '—')}</dd>
               </div>
             </dl>
           </section>
         </div>
         <section className="admin-panel" style={{ marginTop: 18 }}>
+          <div className="eyebrow">Financial summary</div>
+          <h2>Financial Summary</h2>
+          <dl className="profile-detail-list">
+            <div>
+              <dt>Amount</dt>
+              <dd>{formatMoney(invoiceAmount(invoice), invoice.currency)}</dd>
+            </div>
+            <div>
+              <dt>Amount paid</dt>
+              <dd>{formatMoney(invoice.amountPaid, invoice.currency)}</dd>
+            </div>
+            <div>
+              <dt>Balance</dt>
+              <dd>{formatMoney(invoice.balance, invoice.currency)}</dd>
+            </div>
+            <div>
+              <dt>Currency</dt>
+              <dd>{invoice.currency}</dd>
+            </div>
+            <div>
+              <dt>Status</dt>
+              <dd>
+                <StatusBadge status={invoice.status} />
+              </dd>
+            </div>
+          </dl>
+          <p className="modal-muted" style={{ marginTop: 12 }}>
+            Balance is calculated in the database (amount − amount paid). Payments are applied only
+            through settlement — not from this screen.
+          </p>
+        </section>
+        <section className="admin-panel" style={{ marginTop: 18 }}>
           <div className="eyebrow">Payments</div>
           <h2>Payment History</h2>
+          {paymentsError ? <Notice tone="error">{paymentsError}</Notice> : null}
           <div className="results-table-wrap">
             <table className="results-table">
               <thead>
@@ -282,34 +582,70 @@ export function AdminInvoiceDetails({ invoice: initial }: { invoice: Invoice }) 
                 </tr>
               </thead>
               <tbody>
-                {payments.map((payment) => (
-                  <tr key={payment.id}>
-                    <td>{payment.completedAt || payment.createdAt}</td>
-                    <td>{formatMoney(payment.amount)}</td>
-                    <td>{payment.method}</td>
-                    <td>{payment.reference}</td>
-                    <td>
-                      <StatusBadge status={payment.status} variant="result-status" />
+                {payments.length === 0 ? (
+                  <tr>
+                    <td colSpan={5}>
+                      {paymentsError
+                        ? 'Payment rows cannot be loaded yet.'
+                        : 'No payments recorded for this invoice.'}
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  payments.map((payment) => (
+                    <tr key={payment.id}>
+                      <td>{payment.completedAt || payment.createdAt}</td>
+                      <td>{formatMoney(payment.amount, payment.currency)}</td>
+                      <td>{payment.method}</td>
+                      <td>{payment.reference}</td>
+                      <td>
+                        <StatusBadge status={payment.status} variant="result-status" />
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           </div>
         </section>
       </section>
-      {payOpen && (
-        <PaymentFlowModal
+
+      {editOpen ? (
+        <InvoiceFormModal
           invoice={invoice}
-          onClose={() => setPayOpen(false)}
-          onSuccess={(payment, _receipt, updated) => {
-            setInvoice(updated)
-            setPayments((current) => [payment, ...current])
-            setNotice(`Recorded demo payment ${payment.reference}.`)
-            setPayOpen(false)
+          options={options}
+          onClose={() => setEditOpen(false)}
+          onSaved={(result) => {
+            setEditOpen(false)
+            setNotice({ tone: 'success', text: result.message })
           }}
         />
-      )}
+      ) : null}
+
+      {statusAction ? (
+        <Modal
+          className="admin-course-form"
+          onClose={pending ? () => undefined : () => setStatusAction(null)}
+          showClose={!pending}
+          labelledBy="invoice-detail-status-title"
+        >
+          <div className="eyebrow orange-text">Confirm status change</div>
+          <h2 id="invoice-detail-status-title">{statusAction.title}</h2>
+          <p>{statusAction.body}</p>
+          <div className="modal-actions">
+            <button
+              type="button"
+              className="outline-button"
+              disabled={pending}
+              onClick={() => setStatusAction(null)}
+            >
+              Back
+            </button>
+            <button type="button" className="button" disabled={pending} onClick={handleStatusConfirm}>
+              {pending ? 'Updating…' : 'Confirm'}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
     </>
   )
 }

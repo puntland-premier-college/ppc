@@ -1,0 +1,463 @@
+/**
+ * Server-only admin course create/update/assign (session client + RLS).
+ * Never import from Client Components. Never use a privileged admin client here.
+ */
+
+import type { SupabaseClient } from "@supabase/supabase-js"
+
+import {
+  appendOfferingSyncMessage,
+  enrollActiveStudentsInOffering,
+  type CourseEnrollmentSyncResult,
+} from "@/lib/admin/course-enrollment-sync"
+import { toDbCourseStatus } from "@/lib/admin/courses"
+import {
+  authorizeAdminCaller,
+  type SessionLoader,
+} from "@/lib/provisioning/authorize"
+import { createClient } from "@/lib/supabase/server"
+
+export type CourseMutationCode =
+  | "forbidden"
+  | "validation"
+  | "not_found"
+  | "duplicate"
+  | "db_error"
+  | "privilege"
+
+export type CourseMutationResult =
+  | { ok: true; message: string; code: string }
+  | { ok: false; code: CourseMutationCode; message: string }
+
+export type CourseMutationDeps = {
+  loadSession?: SessionLoader
+  createSessionClient?: () => Promise<SupabaseClient>
+  /** Test seam; defaults to enrollActiveStudentsInOffering. */
+  syncOfferingEnrollments?: (
+    supabase: SupabaseClient,
+    input: { offeringId: string },
+  ) => Promise<CourseEnrollmentSyncResult>
+}
+
+/** Course codes: start with a letter; letters/digits/hyphen; 2–16 chars. */
+export const COURSE_CODE_RE = /^[A-Z][A-Z0-9-]{1,15}$/
+
+function str(formData: FormData, key: string): string {
+  const value = formData.get(key)
+  return typeof value === "string" ? value : ""
+}
+
+function trimOrNull(value: string): string | null {
+  const t = value.trim()
+  return t.length === 0 ? null : t
+}
+
+async function resolveClient(
+  deps: CourseMutationDeps,
+): Promise<SupabaseClient> {
+  if (deps.createSessionClient) return deps.createSessionClient()
+  return createClient()
+}
+
+async function syncNewOfferingEnrollments(
+  supabase: SupabaseClient,
+  offeringId: string,
+  deps: CourseMutationDeps,
+): Promise<CourseEnrollmentSyncResult> {
+  const sync =
+    deps.syncOfferingEnrollments ?? enrollActiveStudentsInOffering
+  return sync(supabase, { offeringId })
+}
+
+function mapWriteError(
+  error: { code?: string; message?: string },
+  entity = "course",
+): CourseMutationResult {
+  const pg = error.code ?? ""
+  const msg = (error.message ?? "").toLowerCase()
+  if (pg === "23505" || msg.includes("duplicate") || msg.includes("unique")) {
+    return {
+      ok: false,
+      code: "duplicate",
+      message:
+        entity === "offering"
+          ? "This course already has an offering for that semester and instructor."
+          : "A course with this code already exists.",
+    }
+  }
+  if (pg === "23503" || msg.includes("foreign key")) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "A selected program, semester, or instructor is invalid.",
+    }
+  }
+  if (
+    pg === "42501" ||
+    msg.includes("permission denied") ||
+    msg.includes("privilege")
+  ) {
+    return {
+      ok: false,
+      code: "privilege",
+      message:
+        "Course writes are not granted for this environment yet. Apply the courses admin write grants migration locally, then retry.",
+    }
+  }
+  return {
+    ok: false,
+    code: "db_error",
+    message: "The course could not be saved. Please try again.",
+  }
+}
+
+type ValidatedCourseFields = {
+  title: string
+  description: string | null
+  credits: number | null
+  status: "active" | "inactive" | "archived"
+}
+
+function validateCourseFields(
+  formData: FormData,
+):
+  | { ok: true; fields: ValidatedCourseFields }
+  | { ok: false; result: CourseMutationResult } {
+  const title = str(formData, "name").trim()
+  const description = trimOrNull(str(formData, "description"))
+  const creditsRaw = str(formData, "credits").trim()
+  const status = toDbCourseStatus(str(formData, "status"))
+
+  if (title.length < 2) {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        code: "validation",
+        message: "Course name is required.",
+      },
+    }
+  }
+  if (!status) {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        code: "validation",
+        message: "Status must be Draft, Active, or Archived.",
+      },
+    }
+  }
+
+  let credits: number | null = null
+  if (creditsRaw) {
+    const n = Number(creditsRaw)
+    if (!Number.isFinite(n) || n <= 0) {
+      return {
+        ok: false,
+        result: {
+          ok: false,
+          code: "validation",
+          message: "Credits must be a positive number.",
+        },
+      }
+    }
+    credits = n
+  }
+
+  return { ok: true, fields: { title, description, credits, status } }
+}
+
+export async function runCreateCourse(
+  formData: FormData,
+  deps: CourseMutationDeps = {},
+): Promise<CourseMutationResult> {
+  const authz = await authorizeAdminCaller(deps.loadSession)
+  if (!authz.ok) {
+    return { ok: false, code: "forbidden", message: authz.message }
+  }
+
+  const code = str(formData, "code").trim().toUpperCase()
+  if (!code || !COURSE_CODE_RE.test(code)) {
+    return {
+      ok: false,
+      code: "validation",
+      message:
+        "Course code must be 2–16 characters, start with a letter, and use only letters, numbers, or hyphens.",
+    }
+  }
+
+  const validated = validateCourseFields(formData)
+  if (!validated.ok) return validated.result
+  const { title, description, credits, status } = validated.fields
+
+  const semesterId = str(formData, "semesterId").trim()
+  const instructorUserId = str(formData, "instructorUserId").trim()
+  if ((semesterId && !instructorUserId) || (!semesterId && instructorUserId)) {
+    return {
+      ok: false,
+      code: "validation",
+      message:
+        "To place a course in a semester, select both a semester and an instructor (or leave both empty).",
+    }
+  }
+
+  try {
+    const supabase = await resolveClient(deps)
+    const { data: existing, error: lookupError } = await supabase
+      .from("courses")
+      .select("code")
+      .eq("code", code)
+      .maybeSingle()
+
+    if (lookupError) return mapWriteError(lookupError)
+    if (existing) {
+      return {
+        ok: false,
+        code: "duplicate",
+        message: "A course with this code already exists.",
+      }
+    }
+
+    const { data: inserted, error } = await supabase
+      .from("courses")
+      .insert({
+        code,
+        title,
+        description,
+        credits,
+        status,
+      })
+      .select("id")
+      .maybeSingle()
+
+    if (error) return mapWriteError(error)
+    if (!inserted?.id) {
+      return {
+        ok: false,
+        code: "db_error",
+        message: "The course could not be saved. Please try again.",
+      }
+    }
+
+    let message = `Course ${code} created successfully.`
+    if (semesterId && instructorUserId) {
+      const { data: offering, error: offeringError } = await supabase
+        .from("course_offerings")
+        .insert({
+          course_id: inserted.id,
+          semester_id: semesterId,
+          instructor_id: instructorUserId,
+          status: "active",
+        })
+        .select("id")
+        .maybeSingle()
+      if (offeringError) return mapWriteError(offeringError, "offering")
+      if (offering?.id) {
+        const courseSync = await syncNewOfferingEnrollments(
+          supabase,
+          String(offering.id),
+          deps,
+        )
+        message = appendOfferingSyncMessage(message, courseSync)
+      }
+    }
+
+    return {
+      ok: true,
+      code,
+      message,
+    }
+  } catch {
+    return {
+      ok: false,
+      code: "db_error",
+      message: "The course could not be saved. Please try again.",
+    }
+  }
+}
+
+export async function runUpdateCourse(
+  formData: FormData,
+  deps: CourseMutationDeps = {},
+): Promise<CourseMutationResult> {
+  const authz = await authorizeAdminCaller(deps.loadSession)
+  if (!authz.ok) {
+    return { ok: false, code: "forbidden", message: authz.message }
+  }
+
+  const code = str(formData, "code").trim().toUpperCase()
+  if (!code || !COURSE_CODE_RE.test(code)) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "A valid course code is required.",
+    }
+  }
+
+  const validated = validateCourseFields(formData)
+  if (!validated.ok) return validated.result
+  const { title, description, credits, status } = validated.fields
+
+  try {
+    const supabase = await resolveClient(deps)
+    const { data: existing, error: lookupError } = await supabase
+      .from("courses")
+      .select("id, code")
+      .eq("code", code)
+      .maybeSingle()
+
+    if (lookupError) return mapWriteError(lookupError)
+    if (!existing) {
+      return { ok: false, code: "not_found", message: "Course not found." }
+    }
+
+    const { error, count } = await supabase
+      .from("courses")
+      .update(
+        {
+          title,
+          description,
+          credits,
+          status,
+        },
+        { count: "exact" },
+      )
+      .eq("code", code)
+
+    if (error) return mapWriteError(error)
+    if (count === 0) {
+      return { ok: false, code: "not_found", message: "Course not found." }
+    }
+
+    return {
+      ok: true,
+      code,
+      message: `Course ${code} updated successfully.`,
+    }
+  } catch {
+    return {
+      ok: false,
+      code: "db_error",
+      message: "The course could not be saved. Please try again.",
+    }
+  }
+}
+
+/**
+ * Assign or reassign the primary offering instructor.
+ * Creates an offering when none exists (semester required).
+ * Clears assignment is not supported (instructor_id is NOT NULL).
+ */
+export async function runAssignCourseInstructor(
+  formData: FormData,
+  deps: CourseMutationDeps = {},
+): Promise<CourseMutationResult> {
+  const authz = await authorizeAdminCaller(deps.loadSession)
+  if (!authz.ok) {
+    return { ok: false, code: "forbidden", message: authz.message }
+  }
+
+  const code = str(formData, "code").trim().toUpperCase()
+  const instructorUserId = str(formData, "instructorUserId").trim()
+  const semesterId = str(formData, "semesterId").trim()
+
+  if (!code || !COURSE_CODE_RE.test(code)) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "A valid course code is required.",
+    }
+  }
+  if (!instructorUserId) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "Select an instructor to assign.",
+    }
+  }
+
+  try {
+    const supabase = await resolveClient(deps)
+    const { data: course, error: courseError } = await supabase
+      .from("courses")
+      .select("id, code")
+      .eq("code", code)
+      .maybeSingle()
+
+    if (courseError) return mapWriteError(courseError)
+    if (!course) {
+      return { ok: false, code: "not_found", message: "Course not found." }
+    }
+
+    const { data: offerings, error: offeringLookupError } = await supabase
+      .from("course_offerings")
+      .select("id, status")
+      .eq("course_id", course.id)
+
+    if (offeringLookupError) return mapWriteError(offeringLookupError, "offering")
+
+    const primary = (offerings ?? [])
+      .slice()
+      .sort((a, b) => {
+        const rank = (s: string) =>
+          s === "active" ? 0 : s === "planned" ? 1 : s === "completed" ? 2 : 3
+        return rank(String(a.status)) - rank(String(b.status))
+      })[0]
+
+    if (primary) {
+      const { error } = await supabase
+        .from("course_offerings")
+        .update({ instructor_id: instructorUserId })
+        .eq("id", primary.id)
+      if (error) return mapWriteError(error, "offering")
+      return {
+        ok: true,
+        code,
+        message: `Instructor assigned to ${code}.`,
+      }
+    }
+
+    if (!semesterId) {
+      return {
+        ok: false,
+        code: "validation",
+        message: "Select a semester to create the first course offering.",
+      }
+    }
+
+    const { data: offering, error: insertError } = await supabase
+      .from("course_offerings")
+      .insert({
+        course_id: course.id,
+        semester_id: semesterId,
+        instructor_id: instructorUserId,
+        status: "active",
+      })
+      .select("id")
+      .maybeSingle()
+    if (insertError) return mapWriteError(insertError, "offering")
+
+    let message = `Instructor assigned to ${code}.`
+    if (offering?.id) {
+      const courseSync = await syncNewOfferingEnrollments(
+        supabase,
+        String(offering.id),
+        deps,
+      )
+      message = appendOfferingSyncMessage(message, courseSync)
+    }
+
+    return {
+      ok: true,
+      code,
+      message,
+    }
+  } catch {
+    return {
+      ok: false,
+      code: "db_error",
+      message: "The instructor could not be assigned. Please try again.",
+    }
+  }
+}

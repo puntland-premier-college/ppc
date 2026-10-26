@@ -169,15 +169,16 @@ export function validateProvisionInput(raw: unknown): ValidationResult {
     }
   }
 
-  const instructorNumber =
-    typeof input.instructorNumber === "string"
-      ? input.instructorNumber.trim().toUpperCase()
-      : ""
-  if (!instructorNumber || !INSTRUCTOR_NUMBER_RE.test(instructorNumber)) {
-    issues.push({
-      field: "instructorNumber",
-      message: "Instructor number must match INS-YYYY-nnn (e.g. INS-2026-001).",
-    })
+  // Optional: when omitted, provisionAccount allocates via DB RPC.
+  let instructorNumber: string | undefined
+  if (typeof input.instructorNumber === "string" && input.instructorNumber.trim()) {
+    instructorNumber = input.instructorNumber.trim().toUpperCase()
+    if (!INSTRUCTOR_NUMBER_RE.test(instructorNumber)) {
+      issues.push({
+        field: "instructorNumber",
+        message: "Instructor number must match INS-YYYY-nnn (e.g. INS-2026-001).",
+      })
+    }
   }
 
   const specialization = trimOptional(
@@ -203,7 +204,7 @@ export function validateProvisionInput(raw: unknown): ValidationResult {
       city,
       country,
       status,
-      instructorNumber,
+      ...(instructorNumber ? { instructorNumber } : {}),
       specialization,
       bio,
     },

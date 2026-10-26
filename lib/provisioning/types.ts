@@ -27,7 +27,11 @@ export type ProvisionInstructorInput = {
   role: "instructor"
   email: string
   fullName: string
-  instructorNumber: string
+  /**
+   * Optional official ID. When omitted, the server allocates via
+   * `allocate_next_instructor_number()` (INS-YYYY-nnn). Never trust browser generation.
+   */
+  instructorNumber?: string
   temporaryPassword: string
   phone?: string
   dateOfBirth?: string

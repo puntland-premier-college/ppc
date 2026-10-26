@@ -71,7 +71,7 @@ export const feeStructures: FeeStructure[] = [
     amount: 280,
     currency: 'USD',
     dueDate: '01 Nov 2026',
-    status: 'Scheduled',
+    status: 'Inactive',
   },
 ]
 

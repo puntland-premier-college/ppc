@@ -193,14 +193,7 @@ export function AdminInstructors({
             onClose={() => setModal(null)}
             onSaved={(save) => {
               setModal(null)
-              if (save.kind === 'updated') {
-                setNotice({ tone: 'success', text: save.result.message })
-                return
-              }
-              setNotice({
-                tone: 'success',
-                text: `${save.result.message} Refresh the page to see the new record in this list.`,
-              })
+              setNotice({ tone: 'success', text: save.result.message })
             }}
           />
         )}

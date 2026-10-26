@@ -25,6 +25,8 @@ export interface NavItem {
   href?: string
   /** Server action triggered instead of navigation (e.g. sign out). */
   action?: "signOut"
+  /** Nested items for expandable sidebar groups (admin Academic Management). */
+  children?: NavItem[]
 }
 
 export interface PortalNavigation {
@@ -41,6 +43,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
     main: [
       { label: 'Overview', icon: LayoutDashboard, href: '/student' },
       { label: 'My programs', icon: BookOpen, href: '/student/programs' },
+      { label: 'My courses', icon: ClipboardCheck, href: '/student/courses' },
       { label: 'Calendar', icon: CalendarDays, href: '/student/calendar' },
       { label: 'Results', icon: Check, href: '/student/results' },
       { label: 'Finance', icon: Wallet, href: '/student/finance' },
@@ -76,6 +79,14 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'Students', icon: Users, href: '/admin/students' },
       { label: 'Instructors', icon: UserRound, href: '/admin/instructors' },
       { label: 'Programs', icon: GraduationCap, href: '/admin/programs' },
+      {
+        label: 'Academic Management',
+        icon: CalendarDays,
+        children: [
+          { label: 'Academic Years', icon: CalendarDays, href: '/admin/academic/years' },
+          { label: 'Semesters', icon: BookOpen, href: '/admin/academic/semesters' },
+        ],
+      },
       { label: 'Courses', icon: BookOpen, href: '/admin/courses' },
       { label: 'Enrollment', icon: ClipboardCheck, href: '/admin/enrollments' },
       { label: 'Exams & Results', icon: ClipboardCheck, href: '/admin/exams' },
@@ -95,4 +106,11 @@ export function isNavItemActive(pathname: string, href: string, root: string) {
   if (href === root) return pathname === root
   if (href === '/admin/finance/fees') return pathname.startsWith('/admin/finance')
   return pathname === href || pathname.startsWith(`${href}/`)
+}
+
+export function isNavGroupActive(pathname: string, item: NavItem, root: string) {
+  if (item.href && isNavItemActive(pathname, item.href, root)) return true
+  return (item.children ?? []).some(
+    (child) => child.href && isNavItemActive(pathname, child.href, root),
+  )
 }

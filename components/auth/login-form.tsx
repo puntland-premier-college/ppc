@@ -1,5 +1,6 @@
 "use client"
 
+import { Eye, EyeOff } from "lucide-react"
 import { useActionState, useState, type FormEvent } from "react"
 
 import { requestPasswordReset, signOut, type AuthActionState } from "@/lib/auth/actions"
@@ -27,6 +28,7 @@ export function LoginForm({
   const [mode, setMode] = useState<"sign-in" | "reset">("sign-in")
   const [signInError, setSignInError] = useState<string | null>(null)
   const [pendingSignIn, setPendingSignIn] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [resetState, resetAction, resetPending] = useActionState(requestPasswordReset, initialState)
   const destination = safeNextPath(next)
 
@@ -102,13 +104,25 @@ export function LoginForm({
           </label>
           <label>
             Password
-            <input
-              name="password"
-              type="password"
-              autoComplete="current-password"
-              required
-              disabled={!configured || pendingSignIn}
-            />
+            <span className="auth-password-field">
+              <input
+                name="password"
+                type={showPassword ? "text" : "password"}
+                autoComplete="current-password"
+                required
+                disabled={!configured || pendingSignIn}
+              />
+              <button
+                type="button"
+                className="auth-password-toggle"
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                aria-pressed={showPassword}
+                disabled={!configured || pendingSignIn}
+                onClick={() => setShowPassword((current) => !current)}
+              >
+                {showPassword ? <EyeOff /> : <Eye />}
+              </button>
+            </span>
           </label>
           <button className="button" type="submit" disabled={!configured || pendingSignIn}>
             {pendingSignIn ? "Signing in…" : "Sign in"}

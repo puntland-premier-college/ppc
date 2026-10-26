@@ -158,6 +158,13 @@ async function insertSpecializedProfile(
     return { ok: true }
   }
 
+  if (!input.instructorNumber) {
+    return {
+      ok: false,
+      duplicate: false,
+      message: "Instructor number is required before creating instructor profile.",
+    }
+  }
   const { error } = await admin.from("instructor_profiles").insert({
     user_id: userId,
     instructor_number: input.instructorNumber,
@@ -192,10 +199,11 @@ async function numberAlreadyTaken(
     return data !== null
   }
 
+  if (!input.instructorNumber) return false
   const { data, error } = await admin
     .from("instructor_profiles")
     .select("user_id")
-    .eq("instructor_number", input.instructorNumber!)
+    .eq("instructor_number", input.instructorNumber)
     .maybeSingle()
   if (error) return false
   return data !== null
@@ -217,6 +225,26 @@ export async function allocateStudentNumber(
     }
   }
   return { ok: true, studentNumber: data.trim().toUpperCase() }
+}
+
+/**
+ * Race-safe official instructor ID via DB counter (INS-YYYY-nnn).
+ * Requires migration `allocate_next_instructor_number` (service_role EXECUTE).
+ */
+export async function allocateInstructorNumber(
+  admin: SupabaseClient,
+): Promise<
+  { ok: true; instructorNumber: string } | { ok: false; message: string }
+> {
+  const { data, error } = await admin.rpc("allocate_next_instructor_number")
+  if (error || typeof data !== "string" || !data.trim()) {
+    return {
+      ok: false,
+      message:
+        "Failed to allocate instructor number. Apply migration allocate_instructor_number on the active Supabase target.",
+    }
+  }
+  return { ok: true, instructorNumber: data.trim().toUpperCase() }
 }
 
 /**
@@ -298,6 +326,14 @@ export async function provisionAccount(
       return failure("validate", "misconfigured", allocated.message)
     }
     input = { ...input, studentNumber: allocated.studentNumber }
+  }
+
+  if (input.role === "instructor" && !input.instructorNumber) {
+    const allocated = await allocateInstructorNumber(admin)
+    if (!allocated.ok) {
+      return failure("validate", "misconfigured", allocated.message)
+    }
+    input = { ...input, instructorNumber: allocated.instructorNumber }
   }
 
   if (await numberAlreadyTaken(admin, input)) {

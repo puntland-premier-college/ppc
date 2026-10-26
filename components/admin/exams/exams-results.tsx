@@ -1,43 +1,156 @@
 'use client'
 
 import Link from 'next/link'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { ExamFormModal } from '@/components/admin/exams/exam-form-modal'
-import { ResultEditorModal } from '@/components/admin/exams/result-editor-modal'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { exams, examResults, getExam } from '@/data/assessments'
-import { resolveCourseName, resolveExamResult, resolveProgramName, resolveSemesterName, resolveYearName } from '@/data/resolve'
-import type { ExamResult } from '@/types'
+import type { ExamFormOptions, ExamResultAggregate } from '@/lib/admin/exam-shared'
+import type { Exam } from '@/types'
 
-export function AdminExams() {
+function tabMatches(tab: string, status: Exam['status']): boolean {
+  if (tab === 'All Exams') return true
+  if (tab === 'Upcoming') return status === 'Scheduled'
+  if (tab === 'Ongoing') return status === 'Open'
+  if (tab === 'Completed') return status === 'Closed' || status === 'Published'
+  return false
+}
+
+function formatStat(value: number | null, suffix = ''): string {
+  if (value == null || Number.isNaN(value)) return '—'
+  return `${value}${suffix}`
+}
+
+export function AdminExams({
+  exams,
+  options,
+  resultStats,
+  loadError,
+}: {
+  exams: Exam[]
+  options: ExamFormOptions
+  resultStats: ExamResultAggregate
+  loadError?: string | null
+}) {
   const [tab, setTab] = useState('All Exams')
-  const [view, setView] = useState<'exams' | 'results'>('exams')
   const [query, setQuery] = useState('')
+  const [program, setProgram] = useState('All Programs')
+  const [course, setCourse] = useState('All Courses')
+  const [year, setYear] = useState('All Years')
+  const [semester, setSemester] = useState('All Semesters')
   const [status, setStatus] = useState('All')
-  const [modal, setModal] = useState(false)
-  const [resultEditor, setResultEditor] = useState<ExamResult | null>(null)
-  const [notice, setNotice] = useState('')
-  const filteredExams = exams.filter((item) => {
-    const courseName = resolveCourseName(item.courseCode)
-    const programName = resolveProgramName(item.programId)
-    return (
-      (tab === 'All Exams' ||
-        (tab === 'Upcoming' ? item.status === 'Upcoming' : tab === 'Ongoing' ? item.status === 'Ongoing' : item.status === 'Completed')) &&
-      (status === 'All' || item.status === status) &&
-      `${item.title} ${courseName} ${programName}`.toLowerCase().includes(query.toLowerCase())
-    )
-  })
-  const resultRows = examResults.map((item) => resolveExamResult(item, getExam(item.examId)))
-  const filteredResults = resultRows.filter(
-    (item) =>
-      `${item.studentName} ${item.studentId} ${item.courseName} ${item.examTitle}`.toLowerCase().includes(query.toLowerCase()) &&
-      (status === 'All' || item.status === status),
+  const [modal, setModal] = useState<{ exam?: Exam } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(
+    null,
   )
+
+  const programOptions = useMemo(() => {
+    const names = new Set<string>()
+    for (const item of exams) {
+      if (item.programName) names.add(item.programName)
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b))
+  }, [exams])
+
+  const courseOptions = useMemo(() => {
+    const codes = new Set<string>()
+    for (const item of exams) {
+      if (item.courseCode) codes.add(item.courseCode)
+    }
+    return Array.from(codes).sort((a, b) => a.localeCompare(b))
+  }, [exams])
+
+  const yearOptions = useMemo(() => {
+    const names = new Set<string>()
+    for (const item of exams) {
+      if (item.academicYearName) names.add(item.academicYearName)
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b))
+  }, [exams])
+
+  const semesterOptions = useMemo(() => {
+    const names = new Set<string>()
+    for (const item of exams) {
+      if (year !== 'All Years' && item.academicYearName !== year) continue
+      if (item.semesterName) names.add(item.semesterName)
+    }
+    return Array.from(names).sort((a, b) => a.localeCompare(b))
+  }, [exams, year])
+
+  const filtered = useMemo(
+    () =>
+      exams.filter((item) => {
+        if (!tabMatches(tab, item.status)) return false
+        if (status !== 'All' && item.status !== status) return false
+        if (program !== 'All Programs' && item.programName !== program) return false
+        if (course !== 'All Courses' && item.courseCode !== course) return false
+        if (year !== 'All Years' && item.academicYearName !== year) return false
+        if (semester !== 'All Semesters' && item.semesterName !== semester) return false
+        const haystack =
+          `${item.title} ${item.courseCode} ${item.courseName || ''} ${item.programName || ''} ${item.examType || ''}`.toLowerCase()
+        return haystack.includes(query.toLowerCase())
+      }),
+    [exams, tab, status, program, course, year, semester, query],
+  )
+
+  const examStats = useMemo(() => {
+    const upcoming = exams.filter((item) => item.status === 'Scheduled').length
+    const open = exams.filter((item) => item.status === 'Open').length
+    const completed = exams.filter(
+      (item) => item.status === 'Closed' || item.status === 'Published',
+    ).length
+    return [
+      { label: 'Total Exams', value: String(exams.length) },
+      { label: 'Upcoming Exams', value: String(upcoming) },
+      { label: 'Open Exams', value: String(open) },
+      { label: 'Completed Exams', value: String(completed) },
+    ]
+  }, [exams])
+
+  const overviewStats = useMemo(
+    () => [
+      {
+        label: 'Average Score',
+        value: formatStat(resultStats.averageScore),
+      },
+      {
+        label: 'Highest Score',
+        value: formatStat(resultStats.highestScore),
+      },
+      {
+        label: 'Lowest Score',
+        value: formatStat(resultStats.lowestScore),
+      },
+      {
+        label: 'Published Results',
+        value: String(resultStats.published),
+      },
+      {
+        label: 'Draft Results',
+        value: String(resultStats.draft),
+      },
+      {
+        label: 'Results Pending',
+        value: String(resultStats.pendingEligible),
+      },
+    ],
+    [resultStats],
+  )
+
+  const clear = () => {
+    setQuery('')
+    setTab('All Exams')
+    setProgram('All Programs')
+    setCourse('All Courses')
+    setYear('All Years')
+    setSemester('All Semesters')
+    setStatus('All')
+  }
+
   return (
     <>
       <section className="dashboard-content exams-results-page">
@@ -48,259 +161,194 @@ export function AdminExams() {
           description="Manage exams, assessments, grades, and student academic results."
         >
           <div className="admin-course-actions">
-            <button className="outline-button" onClick={() => setNotice('Results export prepared in prototype.')}>
-              Export Results
-            </button>
             <button
               className="button"
+              type="button"
               onClick={() => {
-                setModal(true)
-                setNotice('')
+                setModal({})
+                setNotice(null)
               }}
             >
               Create Exam
             </button>
           </div>
         </PageHeader>
-        {notice && <Notice>{notice}</Notice>}
-        <StatGrid
-          className="student-admin-stats exam-stats"
-          items={[
-            { label: 'Total Exams', value: '48' },
-            { label: 'Upcoming Exams', value: '12' },
-            { label: 'Completed Exams', value: '31' },
-            { label: 'Results Pending', value: '86' },
-          ]}
-        />
-        <StatGrid
-          className="student-admin-stats result-overview-stats"
-          items={[
-            { label: 'Average Score', value: '76%' },
-            { label: 'Highest Score', value: '98%' },
-            { label: 'Lowest Score', value: '42%' },
-            { label: 'Pass Rate', value: '88%' },
-            { label: 'Published', value: '142' },
-            { label: 'Pending', value: '24' },
-          ]}
-        />
-        <div className="results-view-toggle">
-          <button className={view === 'exams' ? 'active' : ''} onClick={() => setView('exams')}>
-            Exams
-          </button>
-          <button className={view === 'results' ? 'active' : ''} onClick={() => setView('results')}>
-            Results
+        {loadError ? <Notice tone="error">{loadError}</Notice> : null}
+        {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
+        <StatGrid className="student-admin-stats exam-stats" items={examStats} />
+        <StatGrid className="student-admin-stats result-overview-stats" items={overviewStats} />
+        <div className="enrollment-tabs">
+          {['All Exams', 'Upcoming', 'Ongoing', 'Completed'].map((item) => (
+            <button
+              key={item}
+              type="button"
+              className={tab === item ? 'active' : ''}
+              onClick={() => setTab(item)}
+            >
+              {item}
+            </button>
+          ))}
+        </div>
+        <div className="admin-student-filters exam-filters">
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search exams, courses, or programs..."
+            label="Search exams"
+          />
+          <select
+            value={program}
+            onChange={(event) => setProgram(event.target.value)}
+            aria-label="Filter by program"
+          >
+            <option>All Programs</option>
+            {programOptions.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+          <select
+            value={course}
+            onChange={(event) => setCourse(event.target.value)}
+            aria-label="Filter by course"
+          >
+            <option>All Courses</option>
+            {courseOptions.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+          <select
+            value={year}
+            onChange={(event) => {
+              setYear(event.target.value)
+              setSemester('All Semesters')
+            }}
+            aria-label="Filter by academic year"
+          >
+            <option>All Years</option>
+            {yearOptions.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+          <select
+            value={semester}
+            onChange={(event) => setSemester(event.target.value)}
+            aria-label="Filter by semester"
+          >
+            <option>All Semesters</option>
+            {semesterOptions.map((item) => (
+              <option key={item}>{item}</option>
+            ))}
+          </select>
+          <select
+            value={status}
+            onChange={(event) => setStatus(event.target.value)}
+            aria-label="Filter by status"
+          >
+            <option>All</option>
+            <option>Draft</option>
+            <option>Scheduled</option>
+            <option>Open</option>
+            <option>Closed</option>
+            <option>Published</option>
+            <option>Cancelled</option>
+          </select>
+          <button className="outline-button" type="button" onClick={clear}>
+            Clear Filters
           </button>
         </div>
-        {view === 'exams' ? (
-          <>
-            <div className="enrollment-tabs">
-              {['All Exams', 'Upcoming', 'Ongoing', 'Completed'].map((item) => (
-                <button key={item} className={tab === item ? 'active' : ''} onClick={() => setTab(item)}>
-                  {item}
-                </button>
-              ))}
-              <button className={tab === 'Results' ? 'active' : ''} onClick={() => setView('results')}>
-                Results
+        {!loadError && filtered.length ? (
+          <div className="managed-student-table-wrap">
+            <table className="managed-student-table exams-table">
+              <caption className="sr-only">Exams list</caption>
+              <thead>
+                <tr>
+                  <th>Exam</th>
+                  <th>Course</th>
+                  <th>Type</th>
+                  <th>Program</th>
+                  <th>Academic Year</th>
+                  <th>Semester</th>
+                  <th>Exam Date</th>
+                  <th>Duration</th>
+                  <th>Students</th>
+                  <th>Status</th>
+                  <th>Actions</th>
+                </tr>
+              </thead>
+              <tbody>
+                {filtered.map((item) => (
+                  <tr key={item.id}>
+                    <td>
+                      <strong className="program-name-cell">{item.title}</strong>
+                    </td>
+                    <td>
+                      {item.courseName || '—'} · {item.courseCode}
+                    </td>
+                    <td>{item.examType || '—'}</td>
+                    <td>{item.programName || item.programId || '—'}</td>
+                    <td>{item.academicYearName || '—'}</td>
+                    <td>{item.semesterName || '—'}</td>
+                    <td>{item.date}</td>
+                    <td>{item.duration}</td>
+                    <td>
+                      {item.graded}/{item.students}
+                    </td>
+                    <td>
+                      <StatusBadge status={item.status} />
+                    </td>
+                    <td>
+                      <Link className="text-link" href={`/admin/exams/${item.id}`}>
+                        View
+                      </Link>
+                      <button
+                        className="text-link"
+                        type="button"
+                        onClick={() => {
+                          setModal({ exam: item })
+                          setNotice(null)
+                        }}
+                      >
+                        Edit
+                      </button>
+                      <Link className="text-link" href={`/admin/exams/${item.id}`}>
+                        Manage Results
+                      </Link>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : !loadError ? (
+          <div className="managed-student-empty">
+            <h2>{exams.length === 0 ? 'No exams yet' : 'No exams match your filters.'}</h2>
+            <p>
+              {exams.length === 0
+                ? 'Create an exam for a course offering to begin collecting results.'
+                : 'Try clearing filters or adjusting your search.'}
+            </p>
+            {exams.length === 0 ? (
+              <button className="button" type="button" onClick={() => setModal({})}>
+                Create Exam
               </button>
-            </div>
-            <div className="admin-student-filters exam-filters">
-              <SearchInput value={query} onChange={setQuery} placeholder="Search exams, courses, or programs..." label="Search exams" />
-              <select aria-label="Filter by program">
-                <option>All Programs</option>
-                <option>Bachelor Programs</option>
-                <option>Diploma Programs</option>
-              </select>
-              <select aria-label="Filter by course">
-                <option>All Courses</option>
-                <option>CS101</option>
-                <option>BUS102</option>
-              </select>
-              <select aria-label="Filter by academic year">
-                <option>All Years</option>
-                <option>Year 1</option>
-                <option>Year 2</option>
-              </select>
-              <select aria-label="Filter by semester">
-                <option>All Semesters</option>
-                <option>Semester 1</option>
-                <option>Semester 2</option>
-              </select>
-              <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
-                <option>All</option>
-                <option>Upcoming</option>
-                <option>Ongoing</option>
-                <option>Completed</option>
-              </select>
-            </div>
-            <div className="managed-student-table-wrap">
-              <table className="managed-student-table exams-table">
-                <caption className="sr-only">Exams list</caption>
-                <thead>
-                  <tr>
-                    <th>Exam</th>
-                    <th>Course</th>
-                    <th>Program</th>
-                    <th>Academic Year</th>
-                    <th>Semester</th>
-                    <th>Exam Date</th>
-                    <th>Duration</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredExams.map((item) => (
-                    <tr key={item.id}>
-                      <td>
-                        <strong className="program-name-cell">{item.title}</strong>
-                      </td>
-                      <td>
-                        {resolveCourseName(item.courseCode)} · {item.courseCode}
-                      </td>
-                      <td>{resolveProgramName(item.programId)}</td>
-                      <td>{resolveYearName(item.academicYearId)}</td>
-                      <td>{resolveSemesterName(item.semesterId)}</td>
-                      <td>{item.date}</td>
-                      <td>{item.duration}</td>
-                      <td>
-                        <StatusBadge status={item.status} />
-                      </td>
-                      <td>
-                        <Link className="text-link" href={`/admin/exams/${item.id}`}>
-                          View
-                        </Link>
-                        <button className="text-link">Edit</button>
-                        <button className="text-link" onClick={() => setNotice('Results manager opened in prototype.')}>
-                          Manage Results
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        ) : (
-          <>
-            <div className="results-action-row">
-              <div>
-                <div className="eyebrow">Student results</div>
-                <h2>Results</h2>
-              </div>
-              <div>
-                <button className="outline-button" onClick={() => setNotice('Results import is available in a future release.')}>
-                  Import Results
-                </button>
-                <button className="button" onClick={() => setResultEditor(examResults[2])}>
-                  Enter Results
-                </button>
-              </div>
-            </div>
-            <div className="admin-student-filters exam-filters">
-              <SearchInput value={query} onChange={setQuery} placeholder="Search student name or ID..." label="Search results" />
-              <select aria-label="Filter result program">
-                <option>All Programs</option>
-              </select>
-              <select aria-label="Filter result course">
-                <option>All Courses</option>
-              </select>
-              <select aria-label="Filter result exam">
-                <option>All Exams</option>
-              </select>
-              <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter result status">
-                <option>All</option>
-                <option>Pending</option>
-                <option>Graded</option>
-                <option>Published</option>
-              </select>
-            </div>
-            <div className="managed-student-table-wrap">
-              <table className="managed-student-table results-table">
-                <caption className="sr-only">Student results list</caption>
-                <thead>
-                  <tr>
-                    <th>Student</th>
-                    <th>Student ID</th>
-                    <th>Program</th>
-                    <th>Course</th>
-                    <th>Exam</th>
-                    <th>Score</th>
-                    <th>Grade</th>
-                    <th>Status</th>
-                    <th>Actions</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredResults.map((item) => (
-                    <tr key={`${item.studentId}-${item.examId}`}>
-                      <td>
-                        <strong>{item.studentName}</strong>
-                      </td>
-                      <td>{item.studentId}</td>
-                      <td>{item.programName}</td>
-                      <td>{item.courseName}</td>
-                      <td>{item.examTitle}</td>
-                      <td>
-                        <strong>{item.score}</strong>
-                      </td>
-                      <td>
-                        <span className="grade-badge">{item.grade}</span>
-                      </td>
-                      <td>
-                        <StatusBadge status={item.status} />
-                      </td>
-                      <td>
-                        <button className="text-link" onClick={() =>
-                          setResultEditor({
-                            examId: item.examId,
-                            studentId: item.studentId,
-                            score: item.score,
-                            grade: item.grade,
-                            status: item.status,
-                            remarks: item.remarks,
-                          })
-                        }>
-                          View
-                        </button>
-                        <button className="text-link" onClick={() =>
-                          setResultEditor({
-                            examId: item.examId,
-                            studentId: item.studentId,
-                            score: item.score,
-                            grade: item.grade,
-                            status: item.status,
-                            remarks: item.remarks,
-                          })
-                        }>
-                          Edit Result
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-        {modal && (
+            ) : (
+              <button className="button" type="button" onClick={clear}>
+                Clear Filters
+              </button>
+            )}
+          </div>
+        ) : null}
+        {modal ? (
           <ExamFormModal
-            onClose={() => setModal(false)}
-            onSaved={(message) => {
-              setModal(false)
-              setNotice(message)
+            exam={modal.exam}
+            options={options}
+            onClose={() => setModal(null)}
+            onSaved={(result) => {
+              setModal(null)
+              setNotice({ tone: 'success', text: result.message })
             }}
           />
-        )}
-        {resultEditor && (
-          <ResultEditorModal
-            result={resultEditor}
-            onClose={() => setResultEditor(null)}
-            onSaved={(message) => {
-              setResultEditor(null)
-              setNotice(message)
-            }}
-          />
-        )}
+        ) : null}
       </section>
     </>
   )

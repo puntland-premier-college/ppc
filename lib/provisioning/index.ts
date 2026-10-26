@@ -24,6 +24,7 @@ export {
 } from "@/lib/provisioning/admin-actions"
 export { authorizeAdminCaller } from "@/lib/provisioning/authorize"
 export {
+  allocateInstructorNumber,
   allocateStudentNumber,
   compensatePartialProvision,
   provisionAccount,

@@ -35,7 +35,7 @@ export interface StudentProfile {
   academicYear: string
 }
 
-/** A program the signed-in student is enrolled in. */
+/** A program the signed-in student is enrolled in (legacy mock shape). */
 export interface StudentProgram {
   /** Catalog program code when the enrollment maps to one; otherwise a display-only key. */
   programId: string
@@ -48,6 +48,39 @@ export interface StudentProgram {
   courses: number
   status: 'In progress' | 'Completed'
   next: string
+  accent: Accent
+}
+
+/**
+ * Live student enrollment card for My Programs / Dashboard.
+ * Progress and continue destinations are null when the schema/UI cannot support them safely.
+ */
+export interface StudentEnrollmentProgram {
+  enrollmentId: string
+  /** public.programs.id when visible under RLS; otherwise null. */
+  programUuid: string | null
+  /** Catalog code when the program row is visible. */
+  programCode: string | null
+  title: string
+  typeLabel: string
+  /** Short meta line, e.g. "BCS · Year 1" or enrollment date. */
+  label: string
+  /** Academic placement line when year/semester are visible. */
+  level: string
+  /** Course enrollment count for this program enrollment (0 is valid). */
+  courseCount: number
+  /** DB enrollment status. */
+  enrollmentStatus: 'pending' | 'active' | 'suspended' | 'completed' | 'withdrawn' | 'cancelled'
+  /** UI filter bucket for the existing tabs. */
+  filterStatus: 'In progress' | 'Completed' | 'Other'
+  /** Human-readable enrollment status. */
+  statusLabel: string
+  /** Overall learning progress when reliably available; otherwise null. */
+  progressPercent: number | null
+  /** Next lesson/course focus when known; otherwise null. */
+  nextFocus: string | null
+  /** Authorized continue URL when a student learning route exists; otherwise null. */
+  continueHref: string | null
   accent: Accent
 }
 

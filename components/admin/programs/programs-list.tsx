@@ -2,7 +2,7 @@
 
 import { GraduationCap } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { ProgramFormModal } from '@/components/admin/programs/program-form-modal'
 import { Notice } from '@/components/shared/notice'
@@ -10,25 +10,50 @@ import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { programs } from '@/data/programs'
+import type { Program } from '@/types'
 
-export function AdminPrograms() {
+export function AdminPrograms({
+  programs,
+  loadError,
+}: {
+  programs: Program[]
+  loadError?: string | null
+}) {
   const [query, setQuery] = useState('')
   const [type, setType] = useState('All')
   const [status, setStatus] = useState('All')
-  const [modal, setModal] = useState(false)
-  const [notice, setNotice] = useState('')
-  const filtered = programs.filter(
-    (item) =>
-      (type === 'All' || item.type === type) &&
-      (status === 'All' || item.status === status) &&
-      `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase()),
+  const [modal, setModal] = useState<{ program?: Program } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
+
+  const filtered = useMemo(
+    () =>
+      programs.filter(
+        (item) =>
+          (type === 'All' || item.type === type) &&
+          (status === 'All' || item.status === status) &&
+          `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase()),
+      ),
+    [programs, query, type, status],
   )
+
+  const stats = useMemo(() => {
+    const bachelor = programs.filter((p) => p.type === 'Bachelor Degree').length
+    const diploma = programs.filter((p) => p.type === 'Diploma').length
+    const shortCourse = programs.filter((p) => p.type === 'Short Course').length
+    return [
+      { label: 'Total Programs', value: String(programs.length) },
+      { label: 'Bachelor Programs', value: String(bachelor) },
+      { label: 'Diploma Programs', value: String(diploma) },
+      { label: 'Short Courses', value: String(shortCourse) },
+    ]
+  }, [programs])
+
   const clear = () => {
     setQuery('')
     setType('All')
     setStatus('All')
   }
+
   return (
     <>
       <section className="dashboard-content programs-management-page">
@@ -41,25 +66,23 @@ export function AdminPrograms() {
           <button
             className="button"
             onClick={() => {
-              setModal(true)
-              setNotice('')
+              setModal({})
+              setNotice(null)
             }}
           >
             + Create Program
           </button>
         </PageHeader>
-        {notice && <Notice>{notice}</Notice>}
-        <StatGrid
-          className="student-admin-stats program-stats"
-          items={[
-            { label: 'Total Programs', value: '12' },
-            { label: 'Bachelor Programs', value: '5' },
-            { label: 'Diploma Programs', value: '4' },
-            { label: 'Short Courses', value: '3' },
-          ]}
-        />
+        {loadError ? <Notice tone="error">{loadError}</Notice> : null}
+        {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
+        <StatGrid className="student-admin-stats program-stats" items={stats} />
         <div className="admin-student-filters">
-          <SearchInput value={query} onChange={setQuery} placeholder="Search program name or code" label="Search programs" />
+          <SearchInput
+            value={query}
+            onChange={setQuery}
+            placeholder="Search program name or code"
+            label="Search programs"
+          />
           <select value={type} onChange={(event) => setType(event.target.value)} aria-label="Filter by program type">
             <option>All</option>
             <option>Bachelor Degree</option>
@@ -76,7 +99,7 @@ export function AdminPrograms() {
             Clear Filters
           </button>
         </div>
-        {filtered.length ? (
+        {!loadError && filtered.length ? (
           <>
             <div className="managed-student-table-wrap">
               <table className="managed-student-table programs-table">
@@ -110,10 +133,18 @@ export function AdminPrograms() {
                         <StatusBadge status={item.status} />
                       </td>
                       <td>
-                        <Link className="text-link" href={`/admin/programs/${item.code}`}>
+                        <Link className="text-link" href={`/admin/programs/${encodeURIComponent(item.code)}`}>
                           View
                         </Link>
-                        <button className="text-link">Edit</button>
+                        <button
+                          className="text-link"
+                          onClick={() => {
+                            setModal({ program: item })
+                            setNotice(null)
+                          }}
+                        >
+                          Edit
+                        </button>
                       </td>
                     </tr>
                   ))}
@@ -139,34 +170,53 @@ export function AdminPrograms() {
                     {item.students} students · {item.units} courses/modules
                   </small>
                   <div>
-                    <Link className="text-link" href={`/admin/programs/${item.code}`}>
+                    <Link className="text-link" href={`/admin/programs/${encodeURIComponent(item.code)}`}>
                       View
                     </Link>
-                    <button className="text-link">Edit</button>
+                    <button
+                      className="text-link"
+                      onClick={() => {
+                        setModal({ program: item })
+                        setNotice(null)
+                      }}
+                    >
+                      Edit
+                    </button>
                   </div>
                 </article>
               ))}
             </div>
           </>
-        ) : (
+        ) : !loadError ? (
           <div className="managed-student-empty">
             <GraduationCap />
-            <h2>No programs yet</h2>
-            <p>Create your first academic program to begin building the PPC learning structure.</p>
-            <button className="button" onClick={() => setModal(true)}>
-              + Create Program
-            </button>
+            <h2>{programs.length === 0 ? 'No programs yet' : 'No programs match your filters.'}</h2>
+            <p>
+              {programs.length === 0
+                ? 'Create your first academic program to begin building the PPC learning structure.'
+                : 'Try clearing filters or adjusting your search.'}
+            </p>
+            {programs.length === 0 ? (
+              <button className="button" onClick={() => setModal({})}>
+                + Create Program
+              </button>
+            ) : (
+              <button className="button" onClick={clear}>
+                Clear Filters
+              </button>
+            )}
           </div>
-        )}
-        {modal && (
+        ) : null}
+        {modal ? (
           <ProgramFormModal
-            onClose={() => setModal(false)}
-            onSaved={() => {
-              setModal(false)
-              setNotice('Program created successfully.')
+            program={modal.program}
+            onClose={() => setModal(null)}
+            onSaved={(result) => {
+              setModal(null)
+              setNotice({ tone: 'success', text: result.message })
             }}
           />
-        )}
+        ) : null}
       </section>
     </>
   )

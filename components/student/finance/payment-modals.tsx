@@ -215,9 +215,10 @@ export function PaymentFlowModal({ invoice, onClose, onSuccess, forceFail = fals
       {step === 'success' && created && (
         <div className="finance-payment-state">
           <StatusBadge status="Successful" variant="result-status" />
-          <h3>Payment Successful</h3>
+          <h3>Demo payment recorded</h3>
           <p>
-            Your payment of {formatMoney(created.payment.amount)} has been recorded in this demo.
+            {formatMoney(created.payment.amount)} was recorded in this browser session only. Waafi is not
+            connected — no real payment was processed or confirmed.
           </p>
           <dl className="profile-detail-list">
             <div>

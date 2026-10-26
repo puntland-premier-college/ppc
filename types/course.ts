@@ -4,6 +4,8 @@ export type CourseStatus = 'Active' | 'Draft' | 'Archived'
 
 /** Course as managed in the admin catalog. */
 export interface Course {
+  /** public.courses.id (uuid). */
+  id: string
   code: string
   name: string
   programId: string
@@ -14,6 +16,7 @@ export interface Course {
   semesterId: string
   /** Display label such as "Year 1 — Semester 1" or "Module 1". */
   placement: string
+  /** Not stored on public.courses; UI shows "—" until a department model exists. */
   department: string
   students: number
   lessons: number
@@ -21,13 +24,31 @@ export interface Course {
   liveClasses: number
   progress: number
   status: CourseStatus
+  /** Optional catalog description from public.courses.description. */
+  description?: string
+  /** Optional credits from public.courses.credits. */
+  credits?: number | null
+  /** Resolved program name for admin list/detail (from offering → semester → year). */
+  programName?: string
+  /** Program type label used for list filters (Bachelor Degree / Diploma / Short Course). */
+  programType?: string
+  /** Resolved instructor display name when an offering exists. */
+  instructorName?: string
+  /** instructor_profiles.user_id for offering assignment (not the INS- number). */
+  instructorUserId?: string
+  /** Primary course_offerings.id when present. */
+  offeringId?: string
 }
 
 /** Course as seen by the instructor who teaches it. */
 export interface TeachingCourse {
+  /** public.courses.id (uuid). */
+  id: string
   code: string
   name: string
   programId: string
+  /** Catalog program display name when available. */
+  programName?: string
   academicYearId: string
   semesterId: string
   placement: string
@@ -38,8 +59,63 @@ export interface TeachingCourse {
   status: 'Active' | 'Draft' | 'Completed'
   updated: string
   accent: Accent
+  /** Optional catalog description. */
+  description?: string
+  /** Primary offering id when present. */
+  offeringId?: string
 }
 
+/** DB lesson_type values on public.lessons. */
+export type DbLessonType = 'video' | 'pdf' | 'written' | 'mixed'
+
+/** DB material_type values on public.lesson_materials. */
+export type DbMaterialType =
+  | 'video'
+  | 'pdf'
+  | 'document'
+  | 'file'
+  | 'external_link'
+  | 'text'
+
+/** Live lesson material row for admin/instructor content editors. */
+export interface LearningMaterial {
+  id: string
+  lessonId: string
+  title: string
+  materialType: DbMaterialType
+  fileUrl: string | null
+  externalUrl: string | null
+  content: string | null
+  sortOrder: number
+  isRequired: boolean
+  updatedAt: string
+}
+
+/** Live lesson row for admin/instructor content editors. */
+export interface LearningLesson {
+  id: string
+  moduleId: string
+  title: string
+  lessonType: DbLessonType
+  description: string | null
+  sortOrder: number
+  isPublished: boolean
+  updatedAt: string
+  materials: LearningMaterial[]
+}
+
+/** Live module row for admin/instructor content editors. */
+export interface LearningModule {
+  id: string
+  courseId: string
+  title: string
+  description: string | null
+  sortOrder: number
+  updatedAt: string
+  lessons: LearningLesson[]
+}
+
+/** Legacy mock lesson type labels (instructor mock UI). */
 export type LessonType = 'Video' | 'PDF' | 'Written Lesson' | 'Quiz' | 'Assignment'
 
 export interface Lesson {

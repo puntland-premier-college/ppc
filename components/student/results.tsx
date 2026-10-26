@@ -1,110 +1,177 @@
 'use client'
 
-import { useState } from 'react'
+import { FileText } from 'lucide-react'
+import { useMemo, useState } from 'react'
 
 import { FilterTabs } from '@/components/shared/filter-tabs'
+import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { courseResults } from '@/data/assessments'
-import { resolveCourseName } from '@/data/resolve'
+import type { ExamResult } from '@/types'
 
-export function StudentResults() {
+export function StudentResults({
+  results,
+  loadError,
+}: {
+  results: ExamResult[]
+  loadError?: string | null
+}) {
   const [filter, setFilter] = useState('All Results')
-  const filtered = courseResults.filter(
-    (row) => filter === 'All Results' || row.status === filter || (filter === 'Completed' && row.status === 'Passed'),
-  )
+
+  const filtered = useMemo(() => {
+    if (filter === 'All Results') return results
+    if (filter === 'Published') return results.filter((row) => row.status === 'Published')
+    return results
+  }, [filter, results])
+
+  const average = useMemo(() => {
+    const scores = results
+      .map((row) => row.scoreValue)
+      .filter((value): value is number => value != null && Number.isFinite(value))
+    if (!scores.length) return null
+    return Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 10) / 10
+  }, [results])
+
+  const highest = useMemo(() => {
+    const scores = results
+      .map((row) => row.scoreValue)
+      .filter((value): value is number => value != null && Number.isFinite(value))
+    if (!scores.length) return null
+    return Math.max(...scores)
+  }, [results])
+
   return (
-    <>
-      <section className="dashboard-content results-page">
-        <PageHeader
-          className="page-title-row results-title"
-          eyebrow="Your academic record"
-          title="Results"
-          description="Track your academic performance and view your results."
-        >
-          <span className="prototype-note">Prototype data</span>
-        </PageHeader>
-        <StatGrid
-          className="result-summary"
-          items={[
-            { label: 'Overall average', value: '82.0%', hint: 'GPA equivalent 3.6' },
-            { label: 'Courses completed', value: '3', hint: 'of 8 enrolled' },
-            { label: 'Exams completed', value: '4', hint: 'this academic year' },
-            { label: 'Credits earned', value: '36', hint: 'of 120 credits' },
-          ]}
+    <section className="dashboard-content results-page">
+      <PageHeader
+        className="page-title-row results-title"
+        eyebrow="Your academic record"
+        title="Results"
+        description="Published exam results for courses you are enrolled in. Draft and withheld scores stay hidden."
+      />
+      {loadError ? <Notice tone="error">{loadError}</Notice> : null}
+      <StatGrid
+        className="result-summary"
+        items={[
+          {
+            label: 'Published results',
+            value: String(results.length),
+            hint: 'Visible after publication',
+          },
+          {
+            label: 'Average score',
+            value: average == null ? '—' : String(average),
+            hint: 'Across published exams',
+          },
+          {
+            label: 'Highest score',
+            value: highest == null ? '—' : String(highest),
+            hint: 'Published only',
+          },
+          {
+            label: 'Courses covered',
+            value: String(new Set(results.map((row) => row.courseCode).filter(Boolean)).size),
+            hint: 'With published results',
+          },
+        ]}
+      />
+      <section className="results-panel">
+        <div className="results-panel-heading">
+          <div>
+            <div className="eyebrow">Academic performance</div>
+            <h2>Exam results</h2>
+          </div>
+          <span className="results-count">{filtered.length} results</span>
+        </div>
+        <FilterTabs
+          className="results-filters"
+          label="Filter results"
+          options={['All Results', 'Published']}
+          value={filter}
+          onChange={setFilter}
         />
-        <section className="results-panel">
-          <div className="results-panel-heading">
-            <div>
-              <div className="eyebrow">Academic performance</div>
-              <h2>Course results</h2>
-            </div>
-            <span className="results-count">{filtered.length} results</span>
-          </div>
-          <FilterTabs
-            className="results-filters"
-            label="Filter results"
-            options={['All Results', 'Completed', 'In Progress', 'Pending']}
-            value={filter}
-            onChange={setFilter}
-          />
-          <div className="results-table-wrap">
-            <table className="results-table">
-              <caption className="sr-only">Academic course results</caption>
-              <thead>
-                <tr>
-                  <th>Course</th>
-                  <th>Academic period</th>
-                  <th>Grade</th>
-                  <th>Score</th>
-                  <th>Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((row) => (
-                  <tr key={row.courseCode}>
-                    <td>
-                      <strong>{resolveCourseName(row.courseCode)}</strong>
-                      <span>{row.courseCode}</span>
-                    </td>
-                    <td>{row.period}</td>
-                    <td className="grade-cell">{row.grade}</td>
-                    <td>{row.score}</td>
-                    <td>
-                      <StatusBadge variant="result-status" status={row.status} />
-                    </td>
+        {!loadError && filtered.length ? (
+          <>
+            <div className="results-table-wrap">
+              <table className="results-table">
+                <caption className="sr-only">Published exam results</caption>
+                <thead>
+                  <tr>
+                    <th>Exam</th>
+                    <th>Course</th>
+                    <th>Program</th>
+                    <th>Date</th>
+                    <th>Grade</th>
+                    <th>Score</th>
+                    <th>Status</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-        <section className="performance-panel">
-          <div className="results-panel-heading">
-            <div>
-              <div className="eyebrow">Progress snapshot</div>
-              <h2>Course performance</h2>
+                </thead>
+                <tbody>
+                  {filtered.map((row) => (
+                    <tr key={row.id || `${row.examId}-${row.studentId}`}>
+                      <td>
+                        <strong>{row.examTitle || row.examId}</strong>
+                      </td>
+                      <td>
+                        <strong>{row.courseName || row.courseCode || '—'}</strong>
+                        <span>{row.courseCode}</span>
+                      </td>
+                      <td>{row.programName || '—'}</td>
+                      <td>{row.examDate || '—'}</td>
+                      <td className="grade-cell">{row.grade || '—'}</td>
+                      <td>{row.score || '—'}</td>
+                      <td>
+                        <StatusBadge variant="result-status" status={row.status} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-            <span className="results-count">Current academic year</span>
-          </div>
-          <div className="performance-bars">
-            {courseResults
-              .filter((row) => row.score !== '—')
-              .map((row) => (
-                <div className="performance-row" key={row.courseCode}>
-                  <div>
-                    <span>{resolveCourseName(row.courseCode)}</span>
-                    <strong>{row.score}</strong>
+            <div className="student-results-cards" aria-label="Published exam results">
+              {filtered.map((row) => (
+                <article className="student-result-card" key={`card-${row.id || `${row.examId}-${row.studentId}`}`}>
+                  <div className="student-result-card-top">
+                    <h3>{row.examTitle || row.examId}</h3>
+                    <StatusBadge variant="result-status" status={row.status} />
                   </div>
-                  <div className="progress">
-                    <span style={{ width: row.score }} />
+                  <p>
+                    {row.courseName || row.courseCode || '—'}
+                    {row.courseCode ? ` · ${row.courseCode}` : ''}
+                  </p>
+                  <div className="student-result-card-grid">
+                    <div>
+                      <span>Program</span>
+                      <strong>{row.programName || '—'}</strong>
+                    </div>
+                    <div>
+                      <span>Date</span>
+                      <strong>{row.examDate || '—'}</strong>
+                    </div>
+                    <div>
+                      <span>Grade</span>
+                      <strong>{row.grade || '—'}</strong>
+                    </div>
+                    <div>
+                      <span>Score</span>
+                      <strong>{row.score || '—'}</strong>
+                    </div>
                   </div>
-                </div>
+                </article>
               ))}
+            </div>
+          </>
+        ) : !loadError ? (
+          <div className="student-results-empty">
+            <FileText aria-hidden />
+            <h3>No published results yet</h3>
+            <p>
+              When an administrator publishes an exam result for a course you are enrolled in, it will appear
+              here. Draft and withheld scores stay hidden until they are published.
+            </p>
           </div>
-        </section>
+        ) : null}
       </section>
-    </>
+    </section>
   )
 }
