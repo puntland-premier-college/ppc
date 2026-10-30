@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import { Suspense } from 'react'
 
 import { StudentCourseLearning } from '@/components/student/courses/course-learning'
-import { PortalContentSkeleton } from '@/components/shared/skeletons'
+import { StudentCourseLearnSkeleton } from '@/components/shared/skeletons'
 import { createClient } from '@/lib/supabase/server'
 import { getStudentCourseByCode } from '@/lib/student/learning'
 import type { StudentLessonProgress } from '@/types'
@@ -77,7 +77,7 @@ export default async function Page({ params }: Props) {
   return (
     <Suspense
       fallback={
-        <PortalContentSkeleton
+        <StudentCourseLearnSkeleton
           title="Course"
           description="Loading course content…"
         />

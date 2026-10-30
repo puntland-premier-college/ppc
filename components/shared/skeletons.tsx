@@ -30,6 +30,133 @@ export function PortalContentSkeleton({
   )
 }
 
+/**
+ * Student lesson player loading shell — static chrome stays visible;
+ * only outline + lesson body pulse.
+ */
+export function StudentLearnSkeleton({
+  title = "Lesson",
+  description = "Loading lesson…",
+}: {
+  title?: string
+  description?: string
+}) {
+  return (
+    <section
+      className="dashboard-content slp student-learn-skeleton"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <nav className="slp-breadcrumb" aria-label="Breadcrumb">
+        <span>Courses</span>
+        <span aria-hidden>/</span>
+        <span>{title}</span>
+      </nav>
+      <header className="slp-course-header">
+        <div className="slp-course-header-main">
+          <span className="slp-back">← Back to course</span>
+          <p className="slp-course-code">Course</p>
+          <h1>{title}</h1>
+          <p className="slp-course-desc">{description}</p>
+        </div>
+      </header>
+      <div className="slp-layout">
+        <div className="slp-primary">
+          <div className="slp-stage slp-stage-empty" aria-hidden="true">
+            <div className="student-learn-skeleton-block" style={{ width: "100%" }}>
+              <Skeleton className="ppc-skeleton-line ppc-skeleton-line-lg" />
+              <Skeleton className="ppc-skeleton-line" />
+            </div>
+          </div>
+          <div className="slp-lesson-card">
+            <div className="student-learn-skeleton-block">
+              <Skeleton className="ppc-skeleton-line ppc-skeleton-line-sm" />
+              <Skeleton className="ppc-skeleton-line ppc-skeleton-line-lg" />
+              <Skeleton className="ppc-skeleton-line" />
+              <Skeleton className="ppc-skeleton-line" />
+            </div>
+          </div>
+        </div>
+        <aside className="slp-rail" aria-hidden="true">
+          <section className="slp-panel">
+            <h3>Your Study Progress</h3>
+            <div className="student-learn-skeleton-block" style={{ padding: 0 }}>
+              <Skeleton className="ppc-skeleton-line ppc-skeleton-line-lg" />
+              <Skeleton className="ppc-skeleton-line" />
+            </div>
+          </section>
+          <section className="slp-panel">
+            <h3>Course Tools</h3>
+            <div className="student-learn-skeleton-block" style={{ padding: 0 }}>
+              <Skeleton className="ppc-skeleton-line" />
+            </div>
+          </section>
+          <section className="slp-panel slp-overview-panel">
+            <div className="slp-overview-head">
+              <h3>Course Overview</h3>
+            </div>
+            <div className="student-learn-skeleton-block">
+              {Array.from({ length: 5 }, (_, i) => (
+                <Skeleton key={i} className="ppc-skeleton-line" />
+              ))}
+            </div>
+          </section>
+        </aside>
+      </div>
+    </section>
+  )
+}
+
+/** Student course hub loading shell — header chrome + outline panel pulse. */
+export function StudentCourseLearnSkeleton({
+  title = "Course",
+  description = "Loading course content…",
+}: {
+  title?: string
+  description?: string
+}) {
+  return (
+    <section
+      className="dashboard-content student-course-learning"
+      aria-busy="true"
+      aria-live="polite"
+    >
+      <header className="student-learn-top student-course-hub-top">
+        <div className="student-learn-top-main">
+          <span className="student-learn-back">← Back to Courses</span>
+          <div className="student-learn-course-meta">
+            <span className="student-learn-course-code">Course</span>
+            <h1 className="student-learn-course-title">{title}</h1>
+            <p className="student-course-hub-meta">{description}</p>
+          </div>
+        </div>
+        <div className="student-learn-top-aside">
+          <div className="student-learn-progress" aria-hidden="true">
+            <div className="student-learn-progress-label">
+              <span>Progress</span>
+              <Skeleton className="ppc-skeleton-line ppc-skeleton-line-sm" />
+            </div>
+            <div className="student-learn-progress-track">
+              <i style={{ width: "0%" }} />
+            </div>
+          </div>
+        </div>
+      </header>
+      <div className="student-course-hub-panel">
+        <div className="student-course-hub-panel-heading">
+          <div className="eyebrow">Course structure</div>
+          <h2>Modules & lessons</h2>
+        </div>
+        <div className="student-learn-skeleton-block" aria-hidden="true">
+          {Array.from({ length: 6 }, (_, i) => (
+            <Skeleton key={i} className="ppc-skeleton-line" />
+          ))}
+        </div>
+      </div>
+    </section>
+  )
+}
+
 export function StatGridSkeleton({
   count = 4,
   className = "student-admin-stats",

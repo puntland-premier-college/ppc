@@ -5,6 +5,11 @@ import { Notice } from '@/components/shared/notice'
 import { calendarEvents } from '@/data/schedule'
 import { getPortalSession } from '@/lib/auth/access'
 import { listStudentPrograms } from '@/lib/student/programs'
+import {
+  eatGreetingPeriod,
+  eatTodayLocalDate,
+  formatEatGreetingDate,
+} from '@/lib/timezone/somalia'
 
 const MONTHS = [
   'January',
@@ -20,7 +25,6 @@ const MONTHS = [
   'November',
   'December',
 ]
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
 
 function parseEventDate(value: string) {
   const [dayText, monthName, yearText] = value.trim().split(/\s+/)
@@ -31,20 +35,11 @@ function parseEventDate(value: string) {
   return new Date(year, monthIndex, day)
 }
 
-function startOfToday() {
-  const now = new Date()
-  return new Date(now.getFullYear(), now.getMonth(), now.getDate())
-}
-
 function greetingLabel(now: Date) {
-  const hour = now.getHours()
-  if (hour < 12) return 'Good morning'
-  if (hour < 17) return 'Good afternoon'
+  const period = eatGreetingPeriod(now)
+  if (period === 'morning') return 'Good morning'
+  if (period === 'afternoon') return 'Good afternoon'
   return 'Good evening'
-}
-
-function formatGreetingDate(now: Date) {
-  return `${WEEKDAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`
 }
 
 export async function StudentDashboard() {
@@ -53,7 +48,7 @@ export async function StudentDashboard() {
   const programs = programsResult.ok ? programsResult.programs : []
   const programsInProgress = programs.filter((program) => program.filterStatus === 'In progress')
   const now = new Date()
-  const today = startOfToday()
+  const today = eatTodayLocalDate(now)
   const firstName = session?.displayName.split(/\s+/)[0] || 'there'
   const nextProgram = programsInProgress[0] ?? null
 
@@ -77,7 +72,7 @@ export async function StudentDashboard() {
     <section className="dashboard-content student-dashboard">
       <div className="welcome">
         <div>
-          <div className="eyebrow orange-text">{formatGreetingDate(now)}</div>
+          <div className="eyebrow orange-text">{formatEatGreetingDate(now)}</div>
           <h1>
             {greetingLabel(now)}, {firstName}.
           </h1>

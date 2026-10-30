@@ -134,8 +134,11 @@ export function AdminExamDetails({
                 <dd>{exam.date}</dd>
               </div>
               <div>
-                <dt>Time</dt>
-                <dd>{formatStartTime(exam.startTime)}</dd>
+                <dt>Time (EAT)</dt>
+                <dd>
+                  {formatStartTime(exam.startTime)}
+                  {exam.startTime ? ' EAT' : ''}
+                </dd>
               </div>
               <div>
                 <dt>Duration</dt>

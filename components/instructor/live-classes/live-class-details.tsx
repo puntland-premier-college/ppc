@@ -2,26 +2,71 @@
 
 import { ExternalLink, Link2, Video } from 'lucide-react'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useRouter } from 'next/navigation'
+import { useState, useTransition } from 'react'
 
 import { LiveClassFormModal } from '@/components/instructor/live-classes/live-class-form-modal'
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { resolveCourseName, resolveStudentName } from '@/data/resolve'
-import { getAttendanceForLiveClass } from '@/data/schedule'
-import { formatLongDate, getInitials, toStatusClass } from '@/lib/format'
-import type { LiveClass } from '@/types'
+import { cancelLiveClass, upsertAttendance } from '@/lib/live-classes/actions'
+import { formatLiveClassTime } from '@/lib/live-classes/format'
+import { getInitials, toStatusClass } from '@/lib/format'
+import type {
+  LiveClassAttendanceRow,
+  LiveClassDetail,
+  LiveClassOfferingOption,
+} from '@/types/live-class-live'
 
-export function InstructorLiveClassDetails({ liveClass }: { liveClass: LiveClass }) {
+export function InstructorLiveClassDetails({
+  liveClass,
+  roster,
+  offerings,
+}: {
+  liveClass: LiveClassDetail
+  roster: LiveClassAttendanceRow[]
+  offerings: LiveClassOfferingOption[]
+}) {
+  const router = useRouter()
   const [modal, setModal] = useState<'form' | 'cancel' | null>(null)
-  const [cancelled, setCancelled] = useState(false)
-  const [scheduled, setScheduled] = useState(false)
-  const [startTime, endTime] = liveClass.time.split(' — ')
-  const status = cancelled ? 'Cancelled' : liveClass.status
-  const courseName = resolveCourseName(liveClass.courseCode)
-  const attendanceRecords = getAttendanceForLiveClass(liveClass.id)
+  const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [pending, startTransition] = useTransition()
+
+  const onCancel = () => {
+    const formData = new FormData()
+    formData.set('liveClassId', liveClass.id)
+    startTransition(async () => {
+      setError(null)
+      const result = await cancelLiveClass(formData)
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setNotice(result.message)
+      setModal(null)
+      router.refresh()
+    })
+  }
+
+  const onAttendanceChange = (studentUserId: string, status: string) => {
+    const formData = new FormData()
+    formData.set('liveClassId', liveClass.id)
+    formData.set('studentUserId', studentUserId)
+    formData.set('status', status)
+    startTransition(async () => {
+      setError(null)
+      const result = await upsertAttendance(formData)
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setNotice(result.message)
+      router.refresh()
+    })
+  }
+
   return (
     <>
       <section className="dashboard-content live-details-page">
@@ -31,145 +76,226 @@ export function InstructorLiveClassDetails({ liveClass }: { liveClass: LiveClass
         <PageHeader
           className="live-header"
           as="header"
-          eyebrow={`${courseName} · Live class`}
+          eyebrow={`${liveClass.courseCode} · Live class`}
           title={liveClass.title}
-          description={`Scheduled class · ${liveClass.date}`}
+          description={`Scheduled class · ${liveClass.scheduledDateLabel}`}
         >
           <div className="live-detail-actions">
-            <button className="outline-button" onClick={() => setModal('form')}>
+            <button type="button" className="outline-button" onClick={() => setModal('form')}>
               Edit Class
             </button>
-            <button className="outline-button" onClick={() => setModal('cancel')}>
+            <button
+              type="button"
+              className="outline-button"
+              onClick={() => setModal('cancel')}
+              disabled={liveClass.status === 'cancelled' || pending}
+            >
               Cancel Class
             </button>
-            <button className="button" onClick={() => setModal('form')}>
-              Join Class <Video />
-            </button>
+            {liveClass.meetUrl ? (
+              <a
+                className="button"
+                href={liveClass.meetUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                Join Class <Video />
+              </a>
+            ) : (
+              <button type="button" className="button" disabled title="Add a meeting link to join">
+                Join Class <Video />
+              </button>
+            )}
           </div>
         </PageHeader>
+
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {notice ? <Notice tone="success">{notice}</Notice> : null}
+
         <div className="live-overview">
           <div>
             <span>Status</span>
-            <strong className={`live-status ${toStatusClass(status)}`}>{status}</strong>
+            <strong className={`live-status ${toStatusClass(liveClass.statusLabel)}`}>
+              {liveClass.statusLabel}
+            </strong>
           </div>
           <div>
             <span>Course</span>
-            <strong>{courseName}</strong>
+            <strong>
+              {liveClass.courseCode} — {liveClass.courseName}
+            </strong>
           </div>
           <div>
             <span>Date</span>
-            <strong>{liveClass.date}</strong>
+            <strong>{liveClass.scheduledDateLabel}</strong>
           </div>
           <div>
             <span>Time</span>
-            <strong>{liveClass.time}</strong>
+            <strong>{liveClass.timeLabel}</strong>
           </div>
           <div>
             <span>Students</span>
-            <strong>{liveClass.students} enrolled</strong>
+            <strong>{liveClass.studentCount} enrolled</strong>
           </div>
         </div>
-        {cancelled && <Notice>This class has been cancelled in the prototype.</Notice>}
-        {scheduled && <Notice>Live class scheduled successfully.</Notice>}
+
         <div className="live-detail-grid">
           <div>
             <section className="live-detail-panel">
               <div className="eyebrow">Class information</div>
               <h2>{liveClass.title}</h2>
-              <p>Build a practical foundation in variables, data types, and writing your first lines of code.</p>
-              <div className="meet-link-card">
-                <div>
-                  <span>Google Meet</span>
-                  <strong>{liveClass.meet}</strong>
-                  <small>Students enrolled in this course will be able to join this class from their learning dashboard.</small>
+              <p>
+                Live session for {liveClass.courseCode}. Meeting links are optional and are not
+                validated against an external provider.
+              </p>
+              {liveClass.meetUrl ? (
+                <div className="meet-link-card">
+                  <div>
+                    <span>Meeting link</span>
+                    <strong>{liveClass.meetUrl}</strong>
+                    <small>
+                      Students enrolled in this offering can join from their calendar when the class
+                      is scheduled or live.
+                    </small>
+                  </div>
+                  <div>
+                    <button
+                      type="button"
+                      className="outline-button"
+                      onClick={() => navigator.clipboard?.writeText(liveClass.meetUrl!)}
+                    >
+                      <Link2 /> Copy Link
+                    </button>
+                    <button
+                      type="button"
+                      className="button"
+                      onClick={() => window.open(liveClass.meetUrl!, '_blank')}
+                    >
+                      <ExternalLink /> Open Meet
+                    </button>
+                  </div>
                 </div>
-                <div>
-                  <button className="outline-button" onClick={() => navigator.clipboard?.writeText(liveClass.meet)}>
-                    <Link2 /> Copy Link
-                  </button>
-                  <button className="button" onClick={() => window.open(liveClass.meet, '_blank')}>
-                    <ExternalLink /> Open Meet
-                  </button>
-                </div>
-              </div>
+              ) : (
+                <p className="modal-muted">No meeting link has been added yet.</p>
+              )}
             </section>
+
             <section className="live-detail-panel">
               <div className="section-heading">
                 <div>
                   <div className="eyebrow">Attendance</div>
                   <h2>Students</h2>
                 </div>
-                <span className="results-count">{liveClass.students} enrolled</span>
+                <span className="results-count">{roster.length} enrolled</span>
               </div>
               <div className="attendance-list">
-                {attendanceRecords.map((item) => (
-                  <div className="attendance-row" key={item.studentId}>
-                    <span className="submission-avatar">{getInitials(resolveStudentName(item.studentId))}</span>
-                    <div>
-                      <strong>{resolveStudentName(item.studentId)}</strong>
-                      <span>{item.studentId}</span>
+                {roster.length === 0 ? (
+                  <p className="modal-muted">No enrolled students on this offering yet.</p>
+                ) : (
+                  roster.map((item) => (
+                    <div className="attendance-row" key={item.studentUserId}>
+                      <span className="submission-avatar">
+                        {getInitials(item.studentName)}
+                      </span>
+                      <div>
+                        <strong>{item.studentName}</strong>
+                        <span>{item.studentNumber ?? item.studentUserId}</span>
+                      </div>
+                      <StatusBadge
+                        variant="attendance-status"
+                        status={item.statusLabel}
+                      />
+                      <select
+                        aria-label={`Attendance for ${item.studentName}`}
+                        value={item.status === 'pending' ? '' : item.status}
+                        disabled={pending}
+                        onChange={(event) => {
+                          if (!event.target.value) return
+                          onAttendanceChange(item.studentUserId, event.target.value)
+                        }}
+                      >
+                        <option value="" disabled>
+                          Mark…
+                        </option>
+                        <option value="present">Present</option>
+                        <option value="absent">Absent</option>
+                        <option value="late">Late</option>
+                        <option value="excused">Excused</option>
+                      </select>
                     </div>
-                    <StatusBadge variant="attendance-status" status={item.status} />
-                  </div>
-                ))}
+                  ))
+                )}
               </div>
             </section>
           </div>
+
           <aside>
             <section className="live-detail-panel schedule-info">
               <div className="eyebrow">Class schedule</div>
               <h2>Session details</h2>
               <div>
                 <span>Date</span>
-                <strong>{formatLongDate(liveClass.date)}</strong>
+                <strong>{liveClass.scheduledDateLabel}</strong>
               </div>
               <div>
                 <span>Start time</span>
-                <strong>{startTime}</strong>
+                <strong>{formatLiveClassTime(liveClass.startTime)}</strong>
               </div>
               <div>
                 <span>End time</span>
-                <strong>{endTime}</strong>
+                <strong>
+                  {liveClass.endTime ? formatLiveClassTime(liveClass.endTime) : '—'}
+                </strong>
               </div>
               <div>
                 <span>Duration</span>
-                <strong>60 minutes</strong>
+                <strong>
+                  {liveClass.durationMinutes != null
+                    ? `${liveClass.durationMinutes} minutes`
+                    : '—'}
+                </strong>
               </div>
             </section>
           </aside>
         </div>
       </section>
-      {modal === 'form' && (
+
+      {modal === 'form' ? (
         <LiveClassFormModal
+          mode="edit"
+          offerings={offerings}
           liveClass={liveClass}
           onClose={() => setModal(null)}
-          onSaved={() => {
-            setModal(null)
-            setScheduled(true)
-          }}
         />
-      )}
-      {modal === 'cancel' && (
-        <Modal className="cancel-modal" onClose={() => setModal(null)}>
+      ) : null}
+
+      {modal === 'cancel' ? (
+        <Modal className="cancel-modal" onClose={() => setModal(null)} showClose closeOnBackdrop>
           <div className="eyebrow orange-text">Cancel live class</div>
           <h2>Cancel this live class?</h2>
-          <p className="modal-muted">Students will no longer see this class as an upcoming session.</p>
+          <p className="modal-muted">
+            Students will no longer see this class as an upcoming session.
+          </p>
           <div className="modal-actions">
-            <button className="outline-button" onClick={() => setModal(null)}>
+            <button
+              type="button"
+              className="outline-button"
+              onClick={() => setModal(null)}
+              disabled={pending}
+            >
               Keep Class
             </button>
             <button
+              type="button"
               className="button danger-button"
-              onClick={() => {
-                setCancelled(true)
-                setModal(null)
-              }}
+              onClick={onCancel}
+              disabled={pending}
             >
-              Confirm Cancellation
+              {pending ? 'Cancelling…' : 'Confirm Cancellation'}
             </button>
           </div>
         </Modal>
-      )}
+      ) : null}
     </>
   )
 }

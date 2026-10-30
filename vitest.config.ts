@@ -13,7 +13,12 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/security/**/*.test.ts", "tests/auth/**/*.test.ts"],
+    include: [
+      "tests/security/**/*.test.ts",
+      "tests/auth/**/*.test.ts",
+      "tests/assignments/**/*.test.ts",
+      "tests/timezone/**/*.test.ts",
+    ],
     setupFiles: ["tests/security/helpers/vitest-setup.ts"],
     testTimeout: 30_000,
     fileParallelism: false,

@@ -9,6 +9,10 @@ import type {
   PaymentProvider,
   PaymentStatus,
 } from "@/types"
+import {
+  formatCalendarDate,
+  formatInstantInEat,
+} from "@/lib/timezone/somalia"
 
 /** Auto-generated admin manual refs from admin_record_manual_payment. */
 export const ADMIN_PAYMENT_REFERENCE_PREFIX = "ADMIN-PAY-"
@@ -100,15 +104,10 @@ export function mapPaymentStatus(db: string): PaymentStatus {
 
 export function formatPaymentDate(value: string | null | undefined): string {
   if (!value) return "—"
-  const iso = value.slice(0, 10)
-  const d = new Date(value.includes("T") ? value : `${iso}T00:00:00Z`)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  })
+  if (value.includes("T")) {
+    return formatInstantInEat(value, { includeTimezoneLabel: true })
+  }
+  return formatCalendarDate(value)
 }
 
 export function mapCurrency(value: unknown): CurrencyCode {

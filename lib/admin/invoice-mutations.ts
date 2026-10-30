@@ -19,6 +19,7 @@ import {
   type SessionLoader,
 } from "@/lib/provisioning/authorize"
 import { createClient } from "@/lib/supabase/server"
+import { eatTodayYmd } from "@/lib/timezone/somalia"
 
 export type InvoiceMutationCode =
   | "forbidden"
@@ -146,7 +147,7 @@ function parseAmount(raw: string): number | null {
 async function generateInvoiceNumber(
   supabase: SupabaseClient,
 ): Promise<string> {
-  const year = new Date().getUTCFullYear()
+  const year = eatTodayYmd().year
   const prefix = `INV-${year}-`
   const { data } = await supabase
     .from("invoices")

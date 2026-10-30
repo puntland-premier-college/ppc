@@ -41,7 +41,30 @@ export const FIXTURE_IDS = {
   courseEnrollmentA: "b2000000-0000-4000-8000-000000000051",
   courseEnrollmentB: "b2000000-0000-4000-8000-000000000052",
   assignmentA: "b2000000-0000-4000-8000-000000000061",
+  assignmentDraft: "b2000000-0000-4000-8000-000000000062",
+  assignmentB: "b2000000-0000-4000-8000-000000000063",
+  assignmentLateClosed: "b2000000-0000-4000-8000-000000000064",
+  assignmentLateOpen: "b2000000-0000-4000-8000-000000000065",
+  assignmentFuture: "b2000000-0000-4000-8000-000000000066",
+  assignmentMaxAttempts: "b2000000-0000-4000-8000-000000000067",
+  /** max_attempts=1 — concurrent RPC race fixture (no seed submissions). */
+  assignmentConcurrentLimit: "b2000000-0000-4000-8000-000000000068",
   submissionA: "b2000000-0000-4000-8000-000000000071",
+  submissionFileA: "b2000000-0000-4000-8000-000000000081",
+  assignmentAttachmentA: "b2000000-0000-4000-8000-000000000091",
+  /** Exams V1 CBT — Offering A (Student A / Instructor A) */
+  examOpenA: "b2000000-0000-4000-8000-0000000000e1",
+  examDraftA: "b2000000-0000-4000-8000-0000000000e2",
+  examOpenB: "b2000000-0000-4000-8000-0000000000e3",
+  examQuestionMcq: "b2000000-0000-4000-8000-0000000000e4",
+  examQuestionTf: "b2000000-0000-4000-8000-0000000000e5",
+  examQuestionShort: "b2000000-0000-4000-8000-0000000000e6",
+  examQuestionEssay: "b2000000-0000-4000-8000-0000000000e7",
+  examOptionMcqCorrect: "b2000000-0000-4000-8000-0000000000e8",
+  examOptionMcqWrong: "b2000000-0000-4000-8000-0000000000e9",
+  examOptionTfTrue: "b2000000-0000-4000-8000-0000000000ea",
+  examOptionTfFalse: "b2000000-0000-4000-8000-0000000000eb",
+  examResultPublishedA: "b2000000-0000-4000-8000-0000000000ec",
 } as const
 
 export const FIXTURE_EMAILS: Record<FixtureActor, string> = {
@@ -90,6 +113,15 @@ export const FIXTURE_TABLES = [
   "course_enrollments",
   "assignments",
   "submissions",
+  "assignment_attachments",
+  "submission_files",
+  "exams",
+  "exam_questions",
+  "exam_options",
+  "exam_answer_keys",
+  "exam_attempts",
+  "exam_answers",
+  "exam_results",
 ] as const
 
 export type FixtureTable = (typeof FIXTURE_TABLES)[number]
@@ -99,6 +131,15 @@ export type FixtureTable = (typeof FIXTURE_TABLES)[number]
  * Auth users are deleted after public rows.
  */
 export const FIXTURE_CLEANUP_ORDER: readonly FixtureTable[] = [
+  "exam_answers",
+  "exam_answer_keys",
+  "exam_options",
+  "exam_attempts",
+  "exam_questions",
+  "exam_results",
+  "exams",
+  "submission_files",
+  "assignment_attachments",
   "submissions",
   "assignments",
   "course_enrollments",
@@ -124,6 +165,29 @@ export const MATRIX_CASES_REQUIRING_FIXTURES = [
   "I3-STUDENT-UPDATE-PROFILE-STATUS",
   "A1-ADMIN-SELECT-ENROLLMENTS",
   "S1-STUDENT-A-OWN-SUBMISSION",
+  "ASG-V1-STUDENT-PUBLISHED-SELECT",
+  "ASG-V1-STUDENT-DRAFT-DENY",
+  "ASG-V1-STUDENT-OTHER-OFFERING-DENY",
+  "ASG-V1-SUBMIT-DRAFT-DENY",
+  "ASG-V1-SUBMIT-BEFORE-AVAILABLE-DENY",
+  "ASG-V1-SUBMIT-LATE-DISABLED-DENY",
+  "ASG-V1-SUBMIT-LATE-ALLOWED",
+  "ASG-V1-SUBMIT-RPC-OK",
+  "ASG-V1-DIRECT-INSERT-DENY",
+  "ASG-V1-SPOOF-STUDENT-INSERT-DENY",
+  "ASG-V1-MAX-ATTEMPTS",
+  "ASG-V1-ATTEMPT-SEQUENCE",
+  "ASG-V1-CONCURRENT-MAX-ATTEMPTS",
+  "ASG-V1-CROSS-STUDENT-SUBMISSION-DENY",
+  "ASG-V1-STUDENT-GRADE-FIELD-DENY",
+  "ASG-V1-STUDENT-STATUS-TIMESTAMP-DENY",
+  "ASG-V1-GRADED-BY-SPOOF-DENY",
+  "ASG-V1-INSTRUCTOR-B-GRADE-DENY",
+  "ASG-V1-GRADE-OLD-ATTEMPT-DENY",
+  "ASG-V1-SCORE-MAX",
+  "ASG-V1-SUBMISSION-FILE-CROSS-DENY",
+  "ASG-V1-INSTRUCTOR-SELECT-OFFERING",
+  "ASG-V1-STUDENT-OWN-READ",
 ] as const
 
 /** Finance tables — fixtures must never insert or grant here. */
@@ -243,8 +307,45 @@ function collectAllIds(): { path: string; id: string }[] {
 export function fixtureRowIdsByTable(): Record<FixtureTable, string[]> {
   const u = FIXTURE_IDS.users
   return {
+    exam_answers: [], // attempts/answers created by runtime RPCs; cleaned by attempt FK delete order via attempts table ids when present
+    exam_answer_keys: [
+      FIXTURE_IDS.examQuestionMcq,
+      FIXTURE_IDS.examQuestionTf,
+      FIXTURE_IDS.examQuestionShort,
+      FIXTURE_IDS.examQuestionEssay,
+    ],
+    exam_options: [
+      FIXTURE_IDS.examOptionMcqCorrect,
+      FIXTURE_IDS.examOptionMcqWrong,
+      FIXTURE_IDS.examOptionTfTrue,
+      FIXTURE_IDS.examOptionTfFalse,
+    ],
+    exam_attempts: [], // runtime-created; cleanupLocalAuthFixtures also deletes by exam_id
+    exam_questions: [
+      FIXTURE_IDS.examQuestionMcq,
+      FIXTURE_IDS.examQuestionTf,
+      FIXTURE_IDS.examQuestionShort,
+      FIXTURE_IDS.examQuestionEssay,
+    ],
+    exam_results: [FIXTURE_IDS.examResultPublishedA],
+    exams: [
+      FIXTURE_IDS.examOpenA,
+      FIXTURE_IDS.examDraftA,
+      FIXTURE_IDS.examOpenB,
+    ],
+    submission_files: [FIXTURE_IDS.submissionFileA],
+    assignment_attachments: [FIXTURE_IDS.assignmentAttachmentA],
     submissions: [FIXTURE_IDS.submissionA],
-    assignments: [FIXTURE_IDS.assignmentA],
+    assignments: [
+      FIXTURE_IDS.assignmentA,
+      FIXTURE_IDS.assignmentDraft,
+      FIXTURE_IDS.assignmentB,
+      FIXTURE_IDS.assignmentLateClosed,
+      FIXTURE_IDS.assignmentLateOpen,
+      FIXTURE_IDS.assignmentFuture,
+      FIXTURE_IDS.assignmentMaxAttempts,
+      FIXTURE_IDS.assignmentConcurrentLimit,
+    ],
     course_enrollments: [FIXTURE_IDS.courseEnrollmentA, FIXTURE_IDS.courseEnrollmentB],
     enrollments: [FIXTURE_IDS.enrollmentA, FIXTURE_IDS.enrollmentB],
     course_offerings: [FIXTURE_IDS.offeringA, FIXTURE_IDS.offeringB],

@@ -9,6 +9,7 @@ import { Notice } from '@/components/shared/notice'
 import { createEnrollment, updateEnrollment } from '@/lib/admin/enrollment-actions'
 import type { EnrollmentMutationResult } from '@/lib/admin/enrollment-mutations'
 import type { EnrollmentFormOptions } from '@/lib/admin/enrollments'
+import { eatTodayIsoDate } from '@/lib/timezone/somalia'
 import type { Enrollment } from '@/types'
 
 export type EnrollmentFormSaveResult = Extract<EnrollmentMutationResult, { ok: true }>
@@ -241,7 +242,7 @@ export function EnrollmentFormModal({
               required
               disabled={pending}
               defaultValue={
-                enrollment?.enrollmentDateIso || new Date().toISOString().slice(0, 10)
+                enrollment?.enrollmentDateIso || eatTodayIsoDate()
               }
             />
           </label>

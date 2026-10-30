@@ -8,6 +8,7 @@
  */
 
 import { createClient } from "@/lib/supabase/server"
+import { formatCalendarDate } from "@/lib/timezone/somalia"
 import type { Enrollment, EnrollmentStatus, ProgramCategory } from "@/types"
 
 export type AdminEnrollmentsLoadResult =
@@ -111,16 +112,7 @@ function mapProgramCategory(db: string): ProgramCategory {
 }
 
 function formatEnrollmentDate(value: string | null | undefined): string {
-  if (!value) return "—"
-  const iso = value.slice(0, 10)
-  const d = new Date(`${iso}T00:00:00Z`)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  })
+  return formatCalendarDate(value)
 }
 
 type NestedProgram = {

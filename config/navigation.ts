@@ -43,7 +43,9 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
     main: [
       { label: 'Overview', icon: LayoutDashboard, href: '/student' },
       { label: 'My programs', icon: BookOpen, href: '/student/programs' },
-      { label: 'My courses', icon: ClipboardCheck, href: '/student/courses' },
+      { label: 'My courses', icon: BookOpen, href: '/student/courses' },
+      { label: 'Assignments', icon: ClipboardCheck, href: '/student/assignments' },
+      { label: 'Exams', icon: ClipboardCheck, href: '/student/exams' },
       { label: 'Calendar', icon: CalendarDays, href: '/student/calendar' },
       { label: 'Results', icon: Check, href: '/student/results' },
       { label: 'Finance', icon: Wallet, href: '/student/finance' },
@@ -61,6 +63,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'Overview', icon: LayoutDashboard, href: '/instructor' },
       { label: 'My courses', icon: BookOpen, href: '/instructor/courses' },
       { label: 'Assignments', icon: ClipboardCheck, href: '/instructor/assignments' },
+      { label: 'Exams', icon: ClipboardCheck, href: '/instructor/exams' },
       { label: 'Live classes', icon: Video, href: '/instructor/live-classes' },
       { label: 'Students', icon: Users, href: '/instructor/students' },
       { label: 'Profile', icon: UserRound, href: '/instructor/profile' },

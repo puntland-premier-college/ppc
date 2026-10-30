@@ -12,7 +12,7 @@
 --   - No policy / schema / function / trigger changes
 
 -- ---------------------------------------------------------------------------
--- SELECT: all 23 non-finance application tables
+-- SELECT: non-finance application tables (includes Exams V1 CBT tables)
 -- ---------------------------------------------------------------------------
 grant select on table public.profiles to authenticated;
 grant select on table public.student_profiles to authenticated;
@@ -30,8 +30,18 @@ grant select on table public.lessons to authenticated;
 grant select on table public.lesson_materials to authenticated;
 grant select on table public.assignments to authenticated;
 grant select on table public.submissions to authenticated;
+grant select on table public.assignment_attachments to authenticated;
+grant select on table public.submission_files to authenticated;
 grant select on table public.exams to authenticated;
 grant select on table public.exam_results to authenticated;
+-- Exams V1 CBT tables (SELECT only — attempts/answers mutate via DEFINER RPCs)
+grant select on table public.exam_questions to authenticated;
+grant select on table public.exam_options to authenticated;
+grant select on table public.exam_attempts to authenticated;
+grant select on table public.exam_answers to authenticated;
+-- exam_answer_keys: SELECT granted so instructor/admin RLS policies work;
+-- students have no SELECT policy (confidentiality via RLS, not privilege revoke)
+grant select on table public.exam_answer_keys to authenticated;
 grant select on table public.live_classes to authenticated;
 grant select on table public.attendance_records to authenticated;
 grant select on table public.lesson_progress to authenticated;
@@ -60,10 +70,27 @@ grant insert, update on table public.lessons to authenticated;
 grant insert, update on table public.lesson_materials to authenticated;
 
 grant insert, update on table public.assignments to authenticated;
-grant insert, update on table public.submissions to authenticated;
+
+-- submissions content UPDATE only (INSERT/score UPDATEs revoked by production
+-- Assignment V1 corrective migration — this harness is GRANT-only).
+grant update (
+  text_content,
+  file_url
+) on table public.submissions to authenticated;
+
+-- attachment/file DELETE privileges come from production migrations; harness is GRANT-only without DELETE.
+grant insert, update on table public.assignment_attachments to authenticated;
+grant insert on table public.submission_files to authenticated;
 
 grant insert, update on table public.exams to authenticated;
 grant insert, update on table public.exam_results to authenticated;
+
+-- Exams V1 question bank writes (DELETE privileges come from production migration 100020)
+grant insert, update on table public.exam_questions to authenticated;
+grant insert, update on table public.exam_options to authenticated;
+grant insert, update on table public.exam_answer_keys to authenticated;
+-- exam_attempts / exam_answers: no authenticated INSERT/UPDATE
+-- (start/save/submit/grade/finalize via SECURITY DEFINER RPCs only)
 
 grant insert, update on table public.live_classes to authenticated;
 grant insert, update on table public.attendance_records to authenticated;

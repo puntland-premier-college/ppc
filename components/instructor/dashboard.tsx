@@ -11,33 +11,17 @@ import { resolveCourseName } from '@/data/resolve'
 import { instructorUpcomingClasses } from '@/data/schedule'
 import { getPortalSession } from '@/lib/auth/access'
 import { listInstructorCourses } from '@/lib/instructor/courses'
+import {
+  eatGreetingPeriod,
+  formatEatGreetingDate,
+} from '@/lib/timezone/somalia'
 import type { TeachingCourse } from '@/types'
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
-const WEEKDAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
-
 function greetingLabel(now: Date) {
-  const hour = now.getHours()
-  if (hour < 12) return 'Good morning'
-  if (hour < 17) return 'Good afternoon'
+  const period = eatGreetingPeriod(now)
+  if (period === 'morning') return 'Good morning'
+  if (period === 'afternoon') return 'Good afternoon'
   return 'Good evening'
-}
-
-function formatGreetingDate(now: Date) {
-  return `${WEEKDAYS[now.getDay()]}, ${now.getDate()} ${MONTHS[now.getMonth()]} ${now.getFullYear()}`
 }
 
 async function InstructorGreetingName() {
@@ -224,7 +208,7 @@ export function InstructorDashboard() {
             </Suspense>
           </p>
         </div>
-        <div className="instructor-date">{formatGreetingDate(now)}</div>
+        <div className="instructor-date">{formatEatGreetingDate(now)}</div>
       </div>
 
       <Suspense fallback={null}>

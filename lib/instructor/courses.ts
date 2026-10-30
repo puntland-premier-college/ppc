@@ -9,6 +9,7 @@ import { cache } from "react"
 import { createClient } from "@/lib/supabase/server"
 import { loadCourseLearningContent } from "@/lib/learning/content"
 import { summarizeLearningContent } from "@/lib/learning/content-shared"
+import { formatInstantDateInEat } from "@/lib/timezone/somalia"
 import type { Accent, TeachingCourse } from "@/types"
 
 export type InstructorCoursesLoadResult =
@@ -75,11 +76,7 @@ function mapTeachingCourse(
 
   const updatedAt = String(row.updated_at ?? course.updated_at ?? "")
   const updated = updatedAt
-    ? new Date(updatedAt).toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      })
+    ? formatInstantDateInEat(updatedAt)
     : "—"
 
   return {

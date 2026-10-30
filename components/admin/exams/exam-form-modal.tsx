@@ -153,6 +153,11 @@ export function ExamFormModal({
         ) : null}
 
         <div className="form-section-label">Exam Details</div>
+        <p className="modal-muted">
+          Exam schedules use Somalia local time (Africa/Mogadishu, UTC+3). Enter
+          the date and start time as they apply at the college — values are stored
+          as entered and are not converted in the browser.
+        </p>
         <div className="course-form-grid">
           <label>
             Exam Date
@@ -164,7 +169,7 @@ export function ExamFormModal({
             />
           </label>
           <label>
-            Start Time
+            Start Time (Africa/Mogadishu, UTC+3)
             <input
               name="startTime"
               type="time"

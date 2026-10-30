@@ -47,7 +47,7 @@ describe("auth fixture spec (static, no database)", () => {
   })
 
   it("lists cleanup order covering every fixture table without truncation semantics", () => {
-    expect(FIXTURE_CLEANUP_ORDER[0]).toBe("submissions")
+    expect(FIXTURE_CLEANUP_ORDER[0]).toBe("exam_answers")
     expect(FIXTURE_CLEANUP_ORDER.at(-1)).toBe("profiles")
     for (const table of FIXTURE_TABLES) {
       expect(FIXTURE_CLEANUP_ORDER).toContain(table)

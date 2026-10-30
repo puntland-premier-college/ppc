@@ -94,6 +94,56 @@ async function deleteUserRolesForFixtureUsers(admin: SupabaseClient): Promise<vo
   }
 }
 
+const FIXTURE_EXAM_IDS = [
+  FIXTURE_IDS.examOpenA,
+  FIXTURE_IDS.examDraftA,
+  FIXTURE_IDS.examOpenB,
+] as const
+
+/**
+ * Deletes answers then attempts for fixture exams (runtime RPC rows lack fixed IDs).
+ * No-ops when CBT tables are not migrated yet.
+ */
+async function cleanupExamAttemptsForFixtureExams(
+  admin: SupabaseClient,
+): Promise<void> {
+  const { data: attempts, error: listErr } = await admin
+    .from("exam_attempts")
+    .select("id")
+    .in("exam_id", [...FIXTURE_EXAM_IDS])
+
+  if (listErr) {
+    const msg = (listErr.message ?? "").toLowerCase()
+    if (
+      msg.includes("does not exist") ||
+      msg.includes("schema cache") ||
+      msg.includes("could not find")
+    ) {
+      return
+    }
+    throw mapPostgrestServiceRoleError("Cleanup list exam_attempts failed", listErr)
+  }
+
+  const attemptIds = (attempts ?? []).map((row) => row.id as string)
+  if (attemptIds.length === 0) return
+
+  const { error: ansErr } = await admin
+    .from("exam_answers")
+    .delete()
+    .in("attempt_id", attemptIds)
+  if (ansErr) {
+    throw mapPostgrestServiceRoleError("Cleanup delete exam_answers failed", ansErr)
+  }
+
+  const { error: attErr } = await admin
+    .from("exam_attempts")
+    .delete()
+    .in("id", attemptIds)
+  if (attErr) {
+    throw mapPostgrestServiceRoleError("Cleanup delete exam_attempts failed", attErr)
+  }
+}
+
 async function deleteAuthUserIgnoringMissing(
   admin: SupabaseClient,
   userId: string,
@@ -159,6 +209,9 @@ export async function cleanupLocalAuthFixtures(): Promise<void> {
 
   const client = createServiceRoleClient()
   const byTable = fixtureRowIdsByTable()
+
+  // Runtime RPCs create attempt/answer rows under fixture exams — clear by exam_id first.
+  await cleanupExamAttemptsForFixtureExams(client)
 
   for (const table of FIXTURE_CLEANUP_ORDER) {
     if (table === "user_roles") {
@@ -389,15 +442,91 @@ async function insertEnrollmentsAndSubmission(admin: SupabaseClient): Promise<vo
     throw new Error(`insert course_enrollments failed: ${ceErr.message}`)
   }
 
-  const { error: assignmentErr } = await admin.from("assignments").insert({
-    id: FIXTURE_IDS.assignmentA,
-    course_offering_id: FIXTURE_IDS.offeringA,
-    title: "RLS Assignment A",
-    max_score: 100,
-    submission_type: "text",
-    status: "published",
-    created_by: u.instructor_a,
-  })
+  const now = Date.now()
+  const day = 24 * 60 * 60 * 1000
+  const { error: assignmentErr } = await admin.from("assignments").insert([
+    {
+      id: FIXTURE_IDS.assignmentA,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Assignment A",
+      max_score: 100,
+      submission_type: "text",
+      status: "published",
+      allow_late_submissions: false,
+      created_by: u.instructor_a,
+    },
+    {
+      id: FIXTURE_IDS.assignmentDraft,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Assignment Draft",
+      max_score: 100,
+      submission_type: "text",
+      status: "draft",
+      created_by: u.instructor_a,
+    },
+    {
+      id: FIXTURE_IDS.assignmentB,
+      course_offering_id: FIXTURE_IDS.offeringB,
+      title: "RLS Assignment B",
+      max_score: 100,
+      submission_type: "text",
+      status: "published",
+      created_by: u.instructor_b,
+    },
+    {
+      id: FIXTURE_IDS.assignmentLateClosed,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Late Closed",
+      max_score: 100,
+      submission_type: "text",
+      status: "published",
+      due_date: new Date(now - day).toISOString(),
+      allow_late_submissions: false,
+      created_by: u.instructor_a,
+    },
+    {
+      id: FIXTURE_IDS.assignmentLateOpen,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Late Open",
+      max_score: 100,
+      submission_type: "text",
+      status: "published",
+      due_date: new Date(now - day).toISOString(),
+      allow_late_submissions: true,
+      created_by: u.instructor_a,
+    },
+    {
+      id: FIXTURE_IDS.assignmentFuture,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Future Available",
+      max_score: 100,
+      submission_type: "text",
+      status: "published",
+      available_from: new Date(now + day).toISOString(),
+      due_date: new Date(now + 7 * day).toISOString(),
+      created_by: u.instructor_a,
+    },
+    {
+      id: FIXTURE_IDS.assignmentMaxAttempts,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Max Attempts",
+      max_score: 50,
+      submission_type: "text",
+      status: "published",
+      max_attempts: 2,
+      created_by: u.instructor_a,
+    },
+    {
+      id: FIXTURE_IDS.assignmentConcurrentLimit,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Concurrent Max Attempts",
+      max_score: 50,
+      submission_type: "text",
+      status: "published",
+      max_attempts: 1,
+      created_by: u.instructor_a,
+    },
+  ])
   if (assignmentErr) {
     throw new Error(`insert assignments failed: ${assignmentErr.message}`)
   }
@@ -407,12 +536,201 @@ async function insertEnrollmentsAndSubmission(admin: SupabaseClient): Promise<vo
     id: FIXTURE_IDS.submissionA,
     assignment_id: FIXTURE_IDS.assignmentA,
     student_id: u.student_a,
+    attempt_number: 1,
     text_content: "RLS fixture submission A",
     status: "submitted",
     submitted_at: new Date().toISOString(),
   })
   if (submissionErr) {
     throw new Error(`insert submissions failed: ${submissionErr.message}`)
+  }
+
+  const { error: attachmentErr } = await admin.from("assignment_attachments").insert({
+    id: FIXTURE_IDS.assignmentAttachmentA,
+    assignment_id: FIXTURE_IDS.assignmentA,
+    file_name: "brief.pdf",
+    storage_path: `fixtures/${FIXTURE_IDS.assignmentA}/brief.pdf`,
+    file_type: "application/pdf",
+    file_size: 1024,
+    uploaded_by: u.instructor_a,
+  })
+  if (attachmentErr) {
+    throw new Error(`insert assignment_attachments failed: ${attachmentErr.message}`)
+  }
+
+  const { error: fileErr } = await admin.from("submission_files").insert({
+    id: FIXTURE_IDS.submissionFileA,
+    submission_id: FIXTURE_IDS.submissionA,
+    file_name: "answer.pdf",
+    storage_path: `fixtures/${FIXTURE_IDS.submissionA}/answer.pdf`,
+    file_type: "application/pdf",
+    file_size: 2048,
+  })
+  if (fileErr) {
+    throw new Error(`insert submission_files failed: ${fileErr.message}`)
+  }
+
+  await insertExamCbtGraph(admin)
+}
+
+/**
+ * Exams V1 CBT seed: open exam on Offering A (Student A), draft on A,
+ * open exam on Offering B (Student B). Questions/options/keys on Open A only.
+ * Published exam_result on Open A for Student A (scorebook compatibility).
+ */
+async function insertExamCbtGraph(admin: SupabaseClient): Promise<void> {
+  const u = FIXTURE_IDS.users
+  // Availability window opened 10 minutes ago (UTC); duration 180 keeps start/submit valid for the suite.
+  const opened = new Date(Date.now() - 10 * 60 * 1000)
+  const examDate = opened.toISOString().slice(0, 10)
+  const startTime = opened.toISOString().slice(11, 19)
+  const durationMinutes = 180
+
+  const { error: examsErr } = await admin.from("exams").insert([
+    {
+      id: FIXTURE_IDS.examOpenA,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Exam Open A",
+      exam_type: "quiz",
+      exam_date: examDate,
+      start_time: startTime,
+      duration_minutes: durationMinutes,
+      max_score: 40,
+      status: "open",
+      instructions: "CBT fixture exam A",
+    },
+    {
+      id: FIXTURE_IDS.examDraftA,
+      course_offering_id: FIXTURE_IDS.offeringA,
+      title: "RLS Exam Draft A",
+      exam_type: "quiz",
+      exam_date: null,
+      start_time: null,
+      duration_minutes: 30,
+      max_score: 20,
+      status: "draft",
+    },
+    {
+      id: FIXTURE_IDS.examOpenB,
+      course_offering_id: FIXTURE_IDS.offeringB,
+      title: "RLS Exam Open B",
+      exam_type: "quiz",
+      exam_date: examDate,
+      start_time: startTime,
+      duration_minutes: durationMinutes,
+      max_score: 20,
+      status: "open",
+    },
+  ])
+  if (examsErr) {
+    throw new Error(`insert exams failed: ${examsErr.message}`)
+  }
+
+  const { error: questionsErr } = await admin.from("exam_questions").insert([
+    {
+      id: FIXTURE_IDS.examQuestionMcq,
+      exam_id: FIXTURE_IDS.examOpenA,
+      question_type: "multiple_choice",
+      prompt: "MCQ: 2+2?",
+      points: 10,
+      sort_order: 1,
+    },
+    {
+      id: FIXTURE_IDS.examQuestionTf,
+      exam_id: FIXTURE_IDS.examOpenA,
+      question_type: "true_false",
+      prompt: "TF: The sky is blue.",
+      points: 10,
+      sort_order: 2,
+    },
+    {
+      id: FIXTURE_IDS.examQuestionShort,
+      exam_id: FIXTURE_IDS.examOpenA,
+      question_type: "short_answer",
+      prompt: "Short: Name the capital of Puntland.",
+      points: 10,
+      sort_order: 3,
+    },
+    {
+      id: FIXTURE_IDS.examQuestionEssay,
+      exam_id: FIXTURE_IDS.examOpenA,
+      question_type: "essay",
+      prompt: "Essay: Discuss e-learning.",
+      points: 10,
+      sort_order: 4,
+    },
+  ])
+  if (questionsErr) {
+    throw new Error(`insert exam_questions failed: ${questionsErr.message}`)
+  }
+
+  const { error: optionsErr } = await admin.from("exam_options").insert([
+    {
+      id: FIXTURE_IDS.examOptionMcqCorrect,
+      question_id: FIXTURE_IDS.examQuestionMcq,
+      label: "4",
+      sort_order: 1,
+    },
+    {
+      id: FIXTURE_IDS.examOptionMcqWrong,
+      question_id: FIXTURE_IDS.examQuestionMcq,
+      label: "5",
+      sort_order: 2,
+    },
+    {
+      id: FIXTURE_IDS.examOptionTfTrue,
+      question_id: FIXTURE_IDS.examQuestionTf,
+      label: "True",
+      sort_order: 1,
+    },
+    {
+      id: FIXTURE_IDS.examOptionTfFalse,
+      question_id: FIXTURE_IDS.examQuestionTf,
+      label: "False",
+      sort_order: 2,
+    },
+  ])
+  if (optionsErr) {
+    throw new Error(`insert exam_options failed: ${optionsErr.message}`)
+  }
+
+  const { error: keysErr } = await admin.from("exam_answer_keys").insert([
+    {
+      question_id: FIXTURE_IDS.examQuestionMcq,
+      correct_option_id: FIXTURE_IDS.examOptionMcqCorrect,
+      expected_answer: null,
+    },
+    {
+      question_id: FIXTURE_IDS.examQuestionTf,
+      correct_option_id: FIXTURE_IDS.examOptionTfTrue,
+      expected_answer: null,
+    },
+    {
+      question_id: FIXTURE_IDS.examQuestionShort,
+      correct_option_id: null,
+      expected_answer: "Garowe",
+    },
+    {
+      question_id: FIXTURE_IDS.examQuestionEssay,
+      correct_option_id: null,
+      expected_answer: null,
+    },
+  ])
+  if (keysErr) {
+    throw new Error(`insert exam_answer_keys failed: ${keysErr.message}`)
+  }
+
+  // Scorebook compatibility: published result without CBT attempt.
+  const { error: resultErr } = await admin.from("exam_results").insert({
+    id: FIXTURE_IDS.examResultPublishedA,
+    exam_id: FIXTURE_IDS.examOpenA,
+    student_id: u.student_a,
+    score: 0,
+    status: "published",
+    published_at: new Date().toISOString(),
+  })
+  if (resultErr) {
+    throw new Error(`insert exam_results failed: ${resultErr.message}`)
   }
 }
 

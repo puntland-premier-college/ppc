@@ -87,10 +87,13 @@ export interface ExamResult {
   studentEmail?: string
   scoreValue?: number
   maxScore?: number
+  /** Percentage of maxScore when both values are finite (0–100). */
+  percentage?: number | null
   examTitle?: string
   courseCode?: string
   courseName?: string
   programName?: string
+  semesterName?: string
   examDate?: string
 }
 

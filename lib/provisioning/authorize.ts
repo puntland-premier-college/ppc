@@ -101,6 +101,48 @@ export type AuthorizeStudentResult =
   | { ok: true; actor: StudentActor }
   | { ok: false; code: "forbidden"; message: string }
 
+export type InstructorActor = {
+  userId: string
+  email: string | null
+}
+
+export type AuthorizeInstructorResult =
+  | { ok: true; actor: InstructorActor }
+  | { ok: false; code: "forbidden"; message: string }
+
+/**
+ * Server-side gate for instructor assignment management.
+ * RLS still enforces offering-scoped manage/view checks.
+ */
+export async function authorizeInstructorCaller(
+  loadSession: SessionLoader = getPortalSession,
+): Promise<AuthorizeInstructorResult> {
+  const session = await loadSession()
+  if (!session) {
+    return {
+      ok: false,
+      code: "forbidden",
+      message: "Authentication required.",
+    }
+  }
+
+  if (!session.roles.includes("instructor") && !session.roles.includes("admin")) {
+    return {
+      ok: false,
+      code: "forbidden",
+      message: "Instructor access required.",
+    }
+  }
+
+  return {
+    ok: true,
+    actor: {
+      userId: session.userId,
+      email: session.email,
+    },
+  }
+}
+
 /**
  * Server-side gate for student lesson-progress writes.
  * RLS still enforces own-row + enrolled published-lesson scope.

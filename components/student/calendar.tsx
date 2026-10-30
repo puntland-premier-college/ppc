@@ -1,62 +1,52 @@
 'use client'
 
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import Link from 'next/link'
 import { useMemo, useState } from 'react'
 
 import { FilterTabs } from '@/components/shared/filter-tabs'
+import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
-import { calendarEvents } from '@/data/schedule'
 import { formatMonthYear } from '@/lib/format'
-import type { CalendarEvent } from '@/types'
+import {
+  eatTodayLocalDate,
+  parseCalendarDateLocal,
+} from '@/lib/timezone/somalia'
+import type { StudentScheduleEvent } from '@/types/live-class-live'
 
-const MONTHS = [
-  'January',
-  'February',
-  'March',
-  'April',
-  'May',
-  'June',
-  'July',
-  'August',
-  'September',
-  'October',
-  'November',
-  'December',
-]
-
-function parseEventDate(value: string) {
-  const [dayText, monthName, yearText] = value.trim().split(/\s+/)
-  const day = Number(dayText)
-  const monthIndex = MONTHS.findIndex((name) => name === monthName)
-  const year = Number(yearText)
-  if (!day || monthIndex < 0 || !year) return null
-  return new Date(year, monthIndex, day)
+function parseIsoDate(value: string) {
+  return parseCalendarDateLocal(value)
 }
 
-function startOfDay(date: Date) {
-  return new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-function matchesFilter(event: CalendarEvent, filter: string) {
+function matchesFilter(event: StudentScheduleEvent, filter: string) {
   if (filter === 'All') return true
   if (filter === 'Live Classes') return event.type === 'Live Class'
-  if (filter === 'Assignments') return event.type === 'Assignment' || event.type === 'Quiz'
-  if (filter === 'Exams') return event.type === 'Exam'
+  if (filter === 'Assignments') return event.type === 'Assignment'
+  if (filter === 'Exams') return false
   return true
 }
 
-export function StudentCalendar() {
-  const today = useMemo(() => startOfDay(new Date()), [])
+export function StudentCalendarShell({ children }: { children: React.ReactNode }) {
+  return <section className="dashboard-content calendar-page">{children}</section>
+}
+
+export function StudentCalendarBody({
+  events,
+  loadError,
+}: {
+  events: StudentScheduleEvent[]
+  loadError?: string | null
+}) {
+  const today = useMemo(() => eatTodayLocalDate(), [])
   const [month, setMonth] = useState(() => {
-    const now = startOfDay(new Date())
+    const now = eatTodayLocalDate()
     return new Date(now.getFullYear(), now.getMonth(), 1)
   })
   const [filter, setFilter] = useState('All')
   const [timing, setTiming] = useState<'Upcoming' | 'Past' | 'All'>(() => {
-    const now = startOfDay(new Date())
-    const hasUpcoming = calendarEvents.some((event) => {
-      const date = parseEventDate(event.date)
-      return date != null && date >= now
+    const hasUpcoming = events.some((event) => {
+      const date = parseIsoDate(event.date)
+      return date != null && date >= today
     })
     return hasUpcoming ? 'Upcoming' : 'Past'
   })
@@ -69,12 +59,14 @@ export function StudentCalendar() {
 
   const enriched = useMemo(
     () =>
-      calendarEvents
-        .map((event) => ({ event, date: parseEventDate(event.date) }))
-        .filter((item): item is { event: CalendarEvent; date: Date } => item.date != null)
+      events
+        .map((event) => ({ event, date: parseIsoDate(event.date) }))
+        .filter(
+          (item): item is { event: StudentScheduleEvent; date: Date } => item.date != null,
+        )
         .filter(({ event }) => matchesFilter(event, filter))
         .sort((a, b) => a.date.getTime() - b.date.getTime()),
-    [filter],
+    [events, filter],
   )
 
   const filteredEvents = useMemo(() => {
@@ -86,7 +78,11 @@ export function StudentCalendar() {
   const monthLabel = formatMonthYear(month)
   const eventDays = new Set(
     enriched
-      .filter(({ date }) => date.getFullYear() === month.getFullYear() && date.getMonth() === month.getMonth())
+      .filter(
+        ({ date }) =>
+          date.getFullYear() === month.getFullYear() &&
+          date.getMonth() === month.getMonth(),
+      )
       .map(({ date }) => date.getDate()),
   )
 
@@ -94,12 +90,12 @@ export function StudentCalendar() {
     setMonth((current) => new Date(current.getFullYear(), current.getMonth() + offset, 1))
 
   return (
-    <section className="dashboard-content calendar-page">
+    <>
       <PageHeader
         className="page-title-row calendar-title"
         eyebrow="Plan your progress"
         title="Calendar"
-        description="Review sample classes, assignments, and exams. Live scheduling is not connected yet."
+        description="Live classes and assignment due dates for your enrolled courses."
       >
         <button
           type="button"
@@ -110,18 +106,26 @@ export function StudentCalendar() {
         </button>
       </PageHeader>
 
-      <p className="panel-muted student-sample-note">
-        Events on this page are local sample schedule data, not records from the database.
-      </p>
+      {loadError ? <Notice tone="error">{loadError}</Notice> : null}
 
       <div className="calendar-layout">
         <section className="calendar-panel">
           <div className="calendar-toolbar">
-            <button type="button" className="calendar-nav" onClick={() => goMonth(-1)} aria-label="Previous month">
+            <button
+              type="button"
+              className="calendar-nav"
+              onClick={() => goMonth(-1)}
+              aria-label="Previous month"
+            >
               <ChevronLeft />
             </button>
             <h2>{monthLabel}</h2>
-            <button type="button" className="calendar-nav" onClick={() => goMonth(1)} aria-label="Next month">
+            <button
+              type="button"
+              className="calendar-nav"
+              onClick={() => goMonth(1)}
+              aria-label="Next month"
+            >
               <ChevronRight />
             </button>
           </div>
@@ -142,12 +146,14 @@ export function StudentCalendar() {
                   className={`calendar-day ${isToday ? 'today' : ''}`}
                   key={`${monthLabel}-${index}`}
                 >
-                  {day && (
+                  {day ? (
                     <>
                       <span>{day}</span>
-                      {eventDays.has(day) && <i role="img" aria-label={`${day} has events`} />}
+                      {eventDays.has(day) ? (
+                        <i role="img" aria-label={`${day} has events`} />
+                      ) : null}
                     </>
-                  )}
+                  ) : null}
                 </div>
               )
             })}
@@ -157,10 +163,7 @@ export function StudentCalendar() {
               <i className="legend-blue" /> Live class
             </span>
             <span>
-              <i className="legend-orange" /> Assessment
-            </span>
-            <span>
-              <i className="legend-red" /> Exam
+              <i className="legend-orange" /> Assignment
             </span>
           </div>
         </section>
@@ -169,7 +172,13 @@ export function StudentCalendar() {
           <div className="section-heading">
             <div>
               <div className="eyebrow">Stay on track</div>
-              <h2>{timing === 'Past' ? 'Past events' : timing === 'All' ? 'All events' : 'Upcoming events'}</h2>
+              <h2>
+                {timing === 'Past'
+                  ? 'Past events'
+                  : timing === 'All'
+                    ? 'All events'
+                    : 'Upcoming events'}
+              </h2>
             </div>
             <span className="results-count">{filteredEvents.length} events</span>
           </div>
@@ -191,36 +200,46 @@ export function StudentCalendar() {
 
           <div className="event-list">
             {filteredEvents.length === 0 ? (
-              <p className="panel-muted">No sample events match these filters.</p>
+              <p className="panel-muted">No events match these filters.</p>
             ) : (
               filteredEvents.map(({ event, date }) => {
                 const isPast = date < today
                 return (
                   <article
                     className={`event-item ${isPast ? 'event-item-past' : ''}`}
-                    key={`${event.title}-${event.date}`}
+                    key={event.id}
                   >
                     <span className={`event-dot ${event.accent}`} />
                     <div className="event-date">
                       <strong>{date.getDate()}</strong>
-                      <span>{MONTHS[date.getMonth()].slice(0, 3)}</span>
+                      <span>{formatMonthYear(date).slice(0, 3)}</span>
                     </div>
                     <div className="event-details">
                       <strong>{event.title}</strong>
-                      <span>{event.time}</span>
+                      <span>{event.timeLabel}</span>
                       <small>
                         {event.label}
-                        {isPast ? ' · Past' : ' · Upcoming'}
+                        {isPast ? ' · Past' : ` · ${event.statusLabel}`}
                       </small>
                     </div>
-                    <button
-                      type="button"
-                      className="outline-button event-action"
-                      disabled
-                      title={`${event.action} is not available yet — sample schedule only.`}
-                    >
-                      {event.action}
-                    </button>
+                    {event.type === 'Live Class' && event.meetUrl && !isPast ? (
+                      <a
+                        className="outline-button event-action"
+                        href={event.meetUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        {event.action}
+                      </a>
+                    ) : event.href ? (
+                      <Link className="outline-button event-action" href={event.href}>
+                        {event.action}
+                      </Link>
+                    ) : (
+                      <span className="outline-button event-action" aria-disabled>
+                        {event.action}
+                      </span>
+                    )}
                   </article>
                 )
               })
@@ -228,6 +247,6 @@ export function StudentCalendar() {
           </div>
         </section>
       </div>
-    </section>
+    </>
   )
 }

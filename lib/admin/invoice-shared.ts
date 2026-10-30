@@ -3,6 +3,7 @@
  */
 
 import type { CurrencyCode, InvoiceStatus } from "@/types"
+import { formatCalendarDate } from "@/lib/timezone/somalia"
 
 export type InvoiceFormEnrollmentOption = {
   id: string
@@ -169,14 +170,5 @@ export function toDbCurrency(ui: string): CurrencyCode | null {
 }
 
 export function formatInvoiceDate(value: string | null | undefined): string {
-  if (!value) return "—"
-  const iso = value.slice(0, 10)
-  const d = new Date(`${iso}T00:00:00Z`)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  })
+  return formatCalendarDate(value)
 }

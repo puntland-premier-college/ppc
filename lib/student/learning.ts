@@ -405,12 +405,19 @@ export async function getStudentLessonDetail(
     return { ok: false, notFound: true }
   }
 
-  const progressMap = await loadProgressForLessons([lessonId])
+  const progressMap = await loadProgressForLessons(
+    outline.lessonNav.map((item) => item.id),
+  )
   const previous = navIndex > 0 ? outline.lessonNav[navIndex - 1] : null
   const next =
     navIndex < outline.lessonNav.length - 1
       ? outline.lessonNav[navIndex + 1]
       : null
+
+  const progressByLesson: Record<string, StudentLessonProgress> = {}
+  for (const [id, row] of progressMap) {
+    progressByLesson[id] = row
+  }
 
   return {
     ok: true,
@@ -422,6 +429,9 @@ export async function getStudentLessonDetail(
       progress: progressMap.get(lessonId) ?? null,
       previous,
       next,
+      modules: outline.modules,
+      lessonNav: outline.lessonNav,
+      progressByLesson,
     },
   }
 }

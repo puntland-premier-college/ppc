@@ -16,6 +16,7 @@ import {
   type SessionLoader,
 } from "@/lib/provisioning/authorize"
 import { createClient } from "@/lib/supabase/server"
+import { eatTodayIsoDate } from "@/lib/timezone/somalia"
 
 export type { CourseEnrollmentSyncResult }
 
@@ -253,8 +254,7 @@ async function resolvePlacement(
     }
   }
 
-  const dateValue =
-    enrollmentDate ?? new Date().toISOString().slice(0, 10)
+  const dateValue = enrollmentDate ?? eatTodayIsoDate()
 
   return {
     ok: true,

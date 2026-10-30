@@ -18,12 +18,27 @@ export function StudentResults({
   loadError?: string | null
 }) {
   const [filter, setFilter] = useState('All Results')
+  const [course, setCourse] = useState('All courses')
+
+  const courses = useMemo(
+    () =>
+      [...new Set(results.map((row) => row.courseName || row.courseCode).filter(Boolean))]
+        .map(String)
+        .sort(),
+    [results],
+  )
 
   const filtered = useMemo(() => {
-    if (filter === 'All Results') return results
-    if (filter === 'Published') return results.filter((row) => row.status === 'Published')
-    return results
-  }, [filter, results])
+    return results.filter((row) => {
+      const matchesFilter =
+        filter === 'All Results' ||
+        (filter === 'Published' && row.status === 'Published') ||
+        (filter === 'With feedback' && Boolean(row.remarks?.trim()))
+      const courseLabel = row.courseName || row.courseCode || ''
+      const matchesCourse = course === 'All courses' || courseLabel === course
+      return matchesFilter && matchesCourse
+    })
+  }, [filter, course, results])
 
   const average = useMemo(() => {
     const scores = results
@@ -47,7 +62,7 @@ export function StudentResults({
         className="page-title-row results-title"
         eyebrow="Your academic record"
         title="Results"
-        description="Published exam results for courses you are enrolled in. Draft and withheld scores stay hidden."
+        description="Published exam results for courses you are enrolled in, including online CBT exams. Draft and withheld scores stay hidden."
       />
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
       <StatGrid
@@ -83,13 +98,28 @@ export function StudentResults({
           </div>
           <span className="results-count">{filtered.length} results</span>
         </div>
-        <FilterTabs
-          className="results-filters"
-          label="Filter results"
-          options={['All Results', 'Published']}
-          value={filter}
-          onChange={setFilter}
-        />
+        <div className="results-toolbar">
+          <FilterTabs
+            className="results-filters"
+            label="Filter results"
+            options={['All Results', 'Published', 'With feedback']}
+            value={filter}
+            onChange={setFilter}
+          />
+          {courses.length > 0 ? (
+            <select
+              value={course}
+              onChange={(event) => setCourse(event.target.value)}
+              aria-label="Filter by course"
+              className="results-course-filter"
+            >
+              <option>All courses</option>
+              {courses.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          ) : null}
+        </div>
         {!loadError && filtered.length ? (
           <>
             <div className="results-table-wrap">
@@ -101,8 +131,10 @@ export function StudentResults({
                     <th>Course</th>
                     <th>Program</th>
                     <th>Date</th>
+                    <th>Marks</th>
+                    <th>%</th>
                     <th>Grade</th>
-                    <th>Score</th>
+                    <th>Feedback</th>
                     <th>Status</th>
                   </tr>
                 </thead>
@@ -114,12 +146,29 @@ export function StudentResults({
                       </td>
                       <td>
                         <strong>{row.courseName || row.courseCode || '—'}</strong>
-                        <span>{row.courseCode}</span>
+                        <span>
+                          {row.courseCode}
+                          {row.semesterName ? ` · ${row.semesterName}` : ''}
+                        </span>
                       </td>
                       <td>{row.programName || '—'}</td>
                       <td>{row.examDate || '—'}</td>
+                      <td>
+                        {row.scoreValue != null && row.maxScore != null
+                          ? `${row.scoreValue} / ${row.maxScore}`
+                          : row.score || '—'}
+                      </td>
+                      <td>
+                        {row.percentage != null ? `${row.percentage}%` : '—'}
+                      </td>
                       <td className="grade-cell">{row.grade || '—'}</td>
-                      <td>{row.score || '—'}</td>
+                      <td>
+                        {row.remarks?.trim() ? (
+                          <span className="results-feedback">{row.remarks}</span>
+                        ) : (
+                          '—'
+                        )}
+                      </td>
                       <td>
                         <StatusBadge variant="result-status" status={row.status} />
                       </td>
@@ -130,7 +179,10 @@ export function StudentResults({
             </div>
             <div className="student-results-cards" aria-label="Published exam results">
               {filtered.map((row) => (
-                <article className="student-result-card" key={`card-${row.id || `${row.examId}-${row.studentId}`}`}>
+                <article
+                  className="student-result-card"
+                  key={`card-${row.id || `${row.examId}-${row.studentId}`}`}
+                >
                   <div className="student-result-card-top">
                     <h3>{row.examTitle || row.examId}</h3>
                     <StatusBadge variant="result-status" status={row.status} />
@@ -138,6 +190,7 @@ export function StudentResults({
                   <p>
                     {row.courseName || row.courseCode || '—'}
                     {row.courseCode ? ` · ${row.courseCode}` : ''}
+                    {row.semesterName ? ` · ${row.semesterName}` : ''}
                   </p>
                   <div className="student-result-card-grid">
                     <div>
@@ -149,12 +202,26 @@ export function StudentResults({
                       <strong>{row.examDate || '—'}</strong>
                     </div>
                     <div>
+                      <span>Marks</span>
+                      <strong>
+                        {row.scoreValue != null && row.maxScore != null
+                          ? `${row.scoreValue} / ${row.maxScore}`
+                          : row.score || '—'}
+                      </strong>
+                    </div>
+                    <div>
+                      <span>Percentage</span>
+                      <strong>
+                        {row.percentage != null ? `${row.percentage}%` : '—'}
+                      </strong>
+                    </div>
+                    <div>
                       <span>Grade</span>
                       <strong>{row.grade || '—'}</strong>
                     </div>
                     <div>
-                      <span>Score</span>
-                      <strong>{row.score || '—'}</strong>
+                      <span>Feedback</span>
+                      <strong>{row.remarks?.trim() || '—'}</strong>
                     </div>
                   </div>
                 </article>
@@ -166,8 +233,10 @@ export function StudentResults({
             <FileText aria-hidden />
             <h3>No published results yet</h3>
             <p>
-              When an administrator publishes an exam result for a course you are enrolled in, it will appear
-              here. Draft and withheld scores stay hidden until they are published.
+              When an instructor or administrator publishes an exam result for a
+              course you are enrolled in — including online CBT exams — it will
+              appear here. Draft and withheld scores stay hidden until they are
+              published.
             </p>
           </div>
         ) : null}

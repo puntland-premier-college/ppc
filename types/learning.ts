@@ -62,4 +62,13 @@ export interface StudentLessonDetail {
   progress: StudentLessonProgress | null
   previous: StudentLessonNavItem | null
   next: StudentLessonNavItem | null
+  /** Published modules for the learning sidebar outline. */
+  modules: LearningModule[]
+  /** Flat published lesson nav (same order as previous/next). */
+  lessonNav: StudentLessonNavItem[]
+  /**
+   * Progress keyed by lesson id. Record (not Map) so the payload is
+   * serializable from Server Components into the client lesson player.
+   */
+  progressByLesson: Record<string, StudentLessonProgress>
 }

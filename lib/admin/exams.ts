@@ -705,16 +705,22 @@ export async function listStudentPublishedExamResults(): Promise<
       const program = firstObj(year?.programs)
       const maxScore = Number(exam.max_score ?? 100)
       const score = Number((row as { score?: number }).score)
+      const scoreValue = Number.isFinite(score) ? score : 0
+      const percentage =
+        Number.isFinite(maxScore) && maxScore > 0
+          ? Math.round((scoreValue / maxScore) * 1000) / 10
+          : null
       results.push({
         id: String((row as { id?: string }).id ?? ""),
         examId: String((row as { exam_id?: string }).exam_id ?? ""),
         studentId: String((row as { student_id?: string }).student_id ?? ""),
-        scoreValue: Number.isFinite(score) ? score : 0,
+        scoreValue,
         score: formatExamScore(score, maxScore),
         grade: String((row as { grade?: string | null }).grade ?? "—") || "—",
         remarks: String((row as { remarks?: string | null }).remarks ?? ""),
         status: "Published",
         maxScore,
+        percentage,
         examTitle: String(exam.title ?? ""),
         examDate: formatExamDate(
           exam.exam_date ? String(exam.exam_date) : undefined,
@@ -722,6 +728,7 @@ export async function listStudentPublishedExamResults(): Promise<
         courseCode: String(course?.code ?? ""),
         courseName: String(course?.title ?? ""),
         programName: String(program?.name ?? ""),
+        semesterName: String(semester?.name ?? ""),
       })
     }
 

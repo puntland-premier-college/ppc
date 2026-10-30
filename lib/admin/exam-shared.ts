@@ -4,6 +4,7 @@
  */
 
 import type { ExamResultStatus, ExamStatus, ExamType } from "@/types"
+import { formatCalendarDate, formatWallClockTime } from "@/lib/timezone/somalia"
 
 export type ExamResultAggregate = {
   averageScore: number | null
@@ -137,16 +138,7 @@ export function toDbResultStatus(
 }
 
 export function formatExamDate(value: string | null | undefined): string {
-  if (!value) return "—"
-  const iso = value.slice(0, 10)
-  const d = new Date(`${iso}T00:00:00Z`)
-  if (Number.isNaN(d.getTime())) return iso
-  return d.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  })
+  return formatCalendarDate(value)
 }
 
 export function formatDuration(minutes: number | null | undefined): string {
@@ -159,13 +151,7 @@ export function formatDuration(minutes: number | null | undefined): string {
 }
 
 export function formatStartTime(value: string | null | undefined): string {
-  if (!value) return "—"
-  const raw = value.length >= 5 ? value.slice(0, 5) : value
-  const [h, m] = raw.split(":").map((part) => Number(part))
-  if (!Number.isFinite(h) || !Number.isFinite(m)) return raw
-  const suffix = h >= 12 ? "PM" : "AM"
-  const hour12 = h % 12 === 0 ? 12 : h % 12
-  return `${hour12}:${String(m).padStart(2, "0")} ${suffix}`
+  return formatWallClockTime(value)
 }
 
 export function formatExamScore(score: number, maxScore: number): string {

@@ -10,6 +10,12 @@
 
 import { createClient } from "@/lib/supabase/server"
 import { mapProgramStatus, mapProgramType } from "@/lib/admin/programs"
+import {
+  eatGreetingPeriod,
+  formatCalendarDate,
+  formatEatGreetingDate,
+  formatInstantDateInEat,
+} from "@/lib/timezone/somalia"
 import type { ProgramStatus, ProgramType, StudentStatus } from "@/types"
 
 export type OverviewStat = {
@@ -56,6 +62,7 @@ export type AdminOverviewResult =
       ok: true
       generatedAt: string
       greetingDate: string
+      greetingLabel: string
       stats: OverviewStat[]
       enrollment: {
         newThisMonth: number
@@ -91,14 +98,8 @@ function formatCount(n: number): string {
 
 function formatDisplayDate(iso: string | null | undefined): string {
   if (!iso) return "—"
-  const d = new Date(iso.includes("T") ? iso : `${iso.slice(0, 10)}T00:00:00Z`)
-  if (Number.isNaN(d.getTime())) return iso.slice(0, 10)
-  return d.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-    timeZone: "UTC",
-  })
+  if (iso.includes("T")) return formatInstantDateInEat(iso)
+  return formatCalendarDate(iso)
 }
 
 /** Last `count` calendar months ending at `now` (UTC), oldest → newest. */
@@ -528,15 +529,19 @@ export async function loadAdminOverview(
       },
     ]
 
+    const period = eatGreetingPeriod(now)
+    const greetingLabel =
+      period === "morning"
+        ? "Good morning"
+        : period === "afternoon"
+          ? "Good afternoon"
+          : "Good evening"
+
     return {
       ok: true,
       generatedAt: now.toISOString(),
-      greetingDate: now.toLocaleDateString("en-GB", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-        timeZone: "UTC",
-      }),
+      greetingDate: formatEatGreetingDate(now),
+      greetingLabel,
       stats,
       enrollment: {
         newThisMonth,

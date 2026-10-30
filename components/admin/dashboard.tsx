@@ -77,7 +77,7 @@ export function AdminDashboard({
         <div className="admin-welcome">
           <div>
             <div className="eyebrow orange-text">Administrative control center</div>
-            <h1>Good morning, {greetingName}</h1>
+            <h1>Welcome, {greetingName}</h1>
             <p>Here&apos;s an overview of your PPC learning platform.</p>
           </div>
         </div>
@@ -95,7 +95,9 @@ export function AdminDashboard({
       <div className="admin-welcome">
         <div>
           <div className="eyebrow orange-text">Administrative control center</div>
-          <h1>Good morning, {greetingName}</h1>
+          <h1>
+            {data.greetingLabel}, {greetingName}
+          </h1>
           <p>Here&apos;s an overview of your PPC learning platform.</p>
         </div>
         <span className="admin-date">{data.greetingDate}</span>

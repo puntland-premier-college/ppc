@@ -4,7 +4,7 @@ import { notFound } from 'next/navigation'
 
 import { StudentLessonPlayer } from '@/components/student/courses/lesson-player'
 import { Notice } from '@/components/shared/notice'
-import { PortalContentSkeleton } from '@/components/shared/skeletons'
+import { StudentLearnSkeleton } from '@/components/shared/skeletons'
 import { getStudentLessonDetail } from '@/lib/student/learning'
 import Link from 'next/link'
 
@@ -32,8 +32,11 @@ async function StudentLessonLoader({
     const message =
       'message' in result ? result.message : 'This lesson could not be loaded.'
     return (
-      <section className="dashboard-content">
-        <Link className="back-course-link" href={`/student/courses/${courseCode}`}>
+      <section className="dashboard-content student-learn">
+        <Link
+          className="student-learn-back"
+          href={`/student/courses/${encodeURIComponent(courseCode)}`}
+        >
           ← Back to course
         </Link>
         <Notice tone="error">{message}</Notice>
@@ -49,10 +52,7 @@ export default async function Page({ params }: Props) {
   return (
     <Suspense
       fallback={
-        <PortalContentSkeleton
-          title="Lesson"
-          description="Loading lesson…"
-        />
+        <StudentLearnSkeleton title="Lesson" description="Loading lesson…" />
       }
     >
       <StudentLessonLoader courseCode={courseCode} lessonId={lessonId} />
