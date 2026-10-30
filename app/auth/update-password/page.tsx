@@ -18,7 +18,9 @@ export default async function UpdatePasswordPage() {
 
   return (
     <div className="auth-page">
-      <SiteHeader />
+      <div className="ppc-landing" data-theme="light">
+        <SiteHeader />
+      </div>
       <main className="auth-main">
         <section className="auth-card">
           <div className="eyebrow orange-text">Puntland Premier College</div>

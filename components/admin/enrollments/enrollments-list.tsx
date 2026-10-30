@@ -222,7 +222,7 @@ export function AdminEnrollments({
           className="admin-page-header"
           eyebrow="Academic administration"
           title="Enrollment"
-          description="Manage student applications, admissions, and program enrollment."
+          description="Manage student program enrollments."
         >
           <button
             className="button"

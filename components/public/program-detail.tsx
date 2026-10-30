@@ -7,7 +7,9 @@ import type { PublicProgram } from '@/types'
 export function ProgramDetail({ program }: { program: PublicProgram }) {
   return (
     <div>
-      <SiteHeader />
+      <div className="ppc-landing" data-theme="light">
+        <SiteHeader />
+      </div>
       <main className="detail-page">
         <Link className="back-link" href="/#programs">
           ← Back to programs
@@ -19,8 +21,8 @@ export function ProgramDetail({ program }: { program: PublicProgram }) {
             </div>
             <h1>{program.title}</h1>
             <p>{program.description}</p>
-            <Link className="button" href="/student">
-              Start your application <ArrowRight />
+            <Link className="button" href="/#contact">
+              Contact admissions <ArrowRight />
             </Link>
           </div>
           <div className="detail-mark">

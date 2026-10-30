@@ -1,5 +1,5 @@
-import { SiteHeader } from "@/components/public/site-header"
 import { LoginForm } from "@/components/auth/login-form"
+import { SiteHeader } from "@/components/public/site-header"
 import { loginNotice } from "@/lib/auth/errors"
 import { readPublicSupabaseEnv } from "@/lib/auth/env"
 import { getPortalSession } from "@/lib/auth/access"
@@ -24,7 +24,9 @@ export default async function LoginPage({
 
   return (
     <div className="auth-page">
-      <SiteHeader />
+      <div className="ppc-landing" data-theme="light">
+        <SiteHeader />
+      </div>
       <main className="auth-main">
         <section className="auth-card">
           <div className="eyebrow orange-text">Puntland Premier College</div>

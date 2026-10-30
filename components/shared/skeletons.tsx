@@ -489,7 +489,7 @@ export function AdminManagedListSkeleton({
           className="admin-page-header"
           eyebrow="Academic administration"
           title="Enrollment"
-          description="Manage student applications, admissions, and program enrollment."
+          description="Manage student program enrollments."
         >
           <button type="button" className="button" disabled aria-disabled="true">
             + New Enrollment

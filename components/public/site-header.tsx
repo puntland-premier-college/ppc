@@ -1,60 +1,77 @@
 'use client'
 
-import { ArrowRight, Menu, X } from 'lucide-react'
+import Image from 'next/image'
 import Link from 'next/link'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 
-import { Logo } from '@/components/brand/logo'
+import '@/app/landing.css'
 
-const sectionLinks = [
+const NAV = [
+  { href: '/', label: 'Home' },
+  { href: '/#about', label: 'About' },
   { href: '/#programs', label: 'Programs' },
-  { href: '/#how-it-works', label: 'How it works' },
-  { href: '/#about', label: 'About PPC' },
-]
-
-const portalLinks = [
-  { href: '/instructor', label: 'Instructor portal' },
-  { href: '/admin', label: 'Admin portal' },
-  { href: '/login', label: 'Student login' },
-]
+  { href: '/#admissions', label: 'Admissions' },
+  { href: '/#life', label: 'Student Life' },
+] as const
 
 export function SiteHeader() {
-  const [open, setOpen] = useState(false)
+  const [menuOpen, setMenuOpen] = useState(false)
+  const closeMenu = () => setMenuOpen(false)
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') closeMenu()
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [])
+
   return (
-    <header className="site-header">
-      <div className="header-inner">
-        <Link href="/" aria-label="PPC home">
-          <Logo />
+    <header>
+      <div className="wrap bar">
+        <Link className="brand" href="/">
+          <Image src="/images/landing/logo.png" alt="" width={48} height={48} />
+          <span>
+            Puntland Premier
+            <br />
+            College
+          </span>
         </Link>
-        <nav id="primary-navigation" className={open ? 'main-nav open' : 'main-nav'} aria-label="Primary navigation">
-          {sectionLinks.map((link) => (
-            <a key={link.href} href={link.href} onClick={() => setOpen(false)}>
-              {link.label}
-            </a>
-          ))}
-          <button className="mobile-close" onClick={() => setOpen(false)} aria-label="Close menu">
-            <X />
-          </button>
-        </nav>
-        <div className="header-actions">
-          {portalLinks.map((link) => (
-            <Link key={link.href} className="link-button" href={link.href}>
-              {link.label}
-            </Link>
-          ))}
-          <a className="button button-small" href="/#programs">
-            Explore programs <ArrowRight />
-          </a>
-        </div>
+
         <button
-          className="menu-button"
-          onClick={() => setOpen(true)}
-          aria-label="Open menu"
-          aria-expanded={open}
-          aria-controls="primary-navigation"
+          type="button"
+          className="menu"
+          aria-expanded={menuOpen}
+          aria-controls="ppc-public-nav"
+          onClick={() => setMenuOpen((open) => !open)}
         >
-          <Menu />
+          Menu
         </button>
+
+        <nav
+          id="ppc-public-nav"
+          className={menuOpen ? 'open' : undefined}
+          aria-label="Main"
+        >
+          <ul>
+            {NAV.map((item) => (
+              <li key={item.href}>
+                <Link href={item.href} onClick={closeMenu}>
+                  {item.label}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+
+        <div className="actions">
+          <Link className="sp link" href="/login">
+            Student Portal
+          </Link>
+            <Link className="btn btn-p" href="/#contact">
+              Contact PPC
+            </Link>
+        </div>
       </div>
     </header>
   )

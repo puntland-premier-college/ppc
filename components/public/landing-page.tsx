@@ -1,30 +1,90 @@
 'use client'
 
+import Image from 'next/image'
 import Link from 'next/link'
-import { useEffect, useState } from 'react'
+import type { ReactNode } from 'react'
+
+import { SiteHeader } from '@/components/public/site-header'
 
 import '@/app/landing.css'
+
+const HIGHLIGHTS = [
+  { title: 'Diploma Programs', text: 'Focused, career-ready study' },
+  { title: "Bachelor's Degrees", text: 'Full undergraduate pathways' },
+  { title: 'Short Courses', text: 'Professional skills training' },
+  { title: 'Student Learning Portal', text: 'Courses and lessons online' },
+] as const
+
+const PILLARS = [
+  {
+    title: 'Quality education',
+    text: 'Structured teaching that supports students at every level of study.',
+  },
+  {
+    title: 'Practical learning',
+    text: 'Study that connects what is taught to what is done at work.',
+  },
+  {
+    title: 'Skills development',
+    text: 'Courses designed to build skills students can apply straight away.',
+  },
+  {
+    title: "Preparing for what's next",
+    text: 'A foundation for further study and professional opportunities.',
+  },
+] as const
 
 const PROGRAMS = [
   {
     title: "Bachelor's Degree Programs",
     text: 'Undergraduate study that builds deep subject knowledge and prepares students for professional careers.',
     href: '/programs/bachelor-of-business-administration',
-    fill: '#08254A',
+    image: '/images/landing/program-bachelor.jpg',
+    alt: "Bachelor's Degree Programs banner",
   },
   {
     title: 'Diploma Programs',
     text: 'Focused programs that combine academic learning with practical, job-ready skills.',
     href: '/programs/diploma-in-information-technology',
-    fill: '#164A83',
+    image: '/images/landing/program-diploma.jpg',
+    alt: 'Diploma Programs banner',
   },
   {
     title: 'Short Courses & Professional Training',
     text: 'Flexible training for people who want to add or sharpen skills.',
     href: '/programs/professional-project-management',
-    fill: '#0d3568',
+    image: '/images/landing/program-short-courses.jpg',
+    alt: 'Short Courses and Professional Training banner',
   },
 ] as const
+
+const WHY = [
+  {
+    title: 'Structured academic learning',
+    text: 'Courses are organized into clear programs so students always know where they are.',
+  },
+  {
+    title: 'Practical, skills-oriented study',
+    text: 'Learning is aimed at skills that matter beyond the classroom.',
+  },
+  {
+    title: 'Digital access to materials',
+    text: 'Enrolled students open their courses and lessons online, from any device.',
+  },
+  {
+    title: 'Support for continuous learning',
+    text: 'From short courses to degrees, there is a next step for every learner.',
+  },
+] as const
+
+const PORTAL_POINTS = [
+  'Access your enrolled courses',
+  'Read published lessons and learning materials',
+  'Track your progress through each lesson',
+  'See your academic dashboard',
+] as const
+
+const PORTAL_PROGRESS = [70, 40, 15] as const
 
 const LIFE = [
   { cap: 'Learning and collaboration', tall: true, fill: '#08254A', cx: 300, cy: 70 },
@@ -32,129 +92,44 @@ const LIFE = [
   { cap: 'Growing together', tall: false, fill: '#0d3568', cx: 160, cy: 130 },
 ] as const
 
-function ArtPlaceholder({
-  fill,
-  cx,
-  cy,
-  tall,
-  cap,
+const FOOTER = {
+  Explore: [
+    { href: '#about', label: 'About' },
+    { href: '#why', label: 'Why PPC' },
+    { href: '#life', label: 'Student Life' },
+    { href: '#contact', label: 'Contact' },
+  ],
+  Programs: [
+    { href: '#programs', label: "Bachelor's Degrees" },
+    { href: '#programs', label: 'Diplomas' },
+    { href: '#programs', label: 'Short Courses' },
+  ],
+  Students: [
+    { href: '/login', label: 'Student Portal' },
+    { href: '/#admissions', label: 'Admissions' },
+  ],
+} as const
+
+function NavLink({
+  href,
+  children,
+  className,
 }: {
-  fill: string
-  cx: number
-  cy: number
-  tall?: boolean
-  cap?: string
+  href: string
+  children: ReactNode
+  className?: string
 }) {
   return (
-    <div
-      className={`art${tall ? ' tall' : ''}`}
-      role="img"
-      aria-label={cap ?? 'Academic program'}
-    >
-      <svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-        <rect width="400" height="250" fill={fill} />
-        <circle
-          cx={cx}
-          cy={cy}
-          r="120"
-          fill="none"
-          stroke="#F58220"
-          strokeWidth="3"
-          opacity=".8"
-        />
-        <path
-          d="M0 220 Q100 150 200 190 T400 160 V250 H0Z"
-          fill="#fff"
-          opacity=".08"
-        />
-      </svg>
-      {cap ? <div className="cap">{cap}</div> : null}
-    </div>
+    <Link href={href} className={className}>
+      {children}
+    </Link>
   )
 }
 
 export function LandingPage() {
-  const [menuOpen, setMenuOpen] = useState(false)
-  const year = new Date().getFullYear()
-
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setMenuOpen(false)
-    }
-    document.addEventListener('keydown', onKey)
-    return () => document.removeEventListener('keydown', onKey)
-  }, [])
-
   return (
-    <div className="ppc-landing" id="top">
-      <header>
-        <div className="wrap bar">
-          <a className="brand" href="#top">
-            <img
-              src="/images/landing/logo.png"
-              alt=""
-              width={48}
-              height={48}
-            />
-            <span>
-              Puntland Premier
-              <br />
-              College
-            </span>
-          </a>
-          <button
-            type="button"
-            className="menu"
-            aria-expanded={menuOpen}
-            aria-controls="nav"
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            Menu
-          </button>
-          <nav id="nav" className={menuOpen ? 'open' : undefined} aria-label="Main">
-            <ul>
-              <li>
-                <a href="#top" onClick={() => setMenuOpen(false)}>
-                  Home
-                </a>
-              </li>
-              <li>
-                <a href="#about" onClick={() => setMenuOpen(false)}>
-                  About
-                </a>
-              </li>
-              <li>
-                <a href="#programs" onClick={() => setMenuOpen(false)}>
-                  Programs
-                </a>
-              </li>
-              <li>
-                <a href="#admissions" onClick={() => setMenuOpen(false)}>
-                  Admissions
-                </a>
-              </li>
-              <li>
-                <a href="#life" onClick={() => setMenuOpen(false)}>
-                  Student Life
-                </a>
-              </li>
-              <li>
-                <a href="#contact" onClick={() => setMenuOpen(false)}>
-                  Contact
-                </a>
-              </li>
-            </ul>
-          </nav>
-          <div className="actions">
-            <Link className="sp link" href="/login">
-              Student Portal
-            </Link>
-            <a className="btn btn-p" href="#admissions">
-              Apply Now
-            </a>
-          </div>
-        </div>
-      </header>
+    <div className="ppc-landing" data-theme="light" id="top">
+      <SiteHeader />
 
       <main>
         <section className="hero" aria-labelledby="h1">
@@ -167,20 +142,21 @@ export function LandingPage() {
                 bachelor&apos;s degree or a short professional course.
               </p>
               <div className="btns">
-                <a className="btn btn-p" href="#programs">
+                <NavLink className="btn btn-p" href="#programs">
                   Explore Programs
-                </a>
-                <a className="btn btn-s" href="#admissions">
-                  Apply to PPC
-                </a>
+                </NavLink>
+                <NavLink className="btn btn-s" href="#contact">
+                  Contact PPC
+                </NavLink>
               </div>
             </div>
             <div className="seal">
-              <img
+              <Image
                 src="/images/landing/seal.png"
-                alt="Puntland Premier College seal: an open book, pen nib and graduate figure under five stars"
+                alt="Puntland Premier College seal"
                 width={420}
                 height={420}
+                priority
               />
             </div>
           </div>
@@ -189,22 +165,12 @@ export function LandingPage() {
         <section className="hl" aria-label="Academic offerings">
           <div className="wrap">
             <ul>
-              <li>
-                <b>Diploma Programs</b>
-                <span>Focused, career-ready study</span>
-              </li>
-              <li>
-                <b>Bachelor&apos;s Degrees</b>
-                <span>Full undergraduate pathways</span>
-              </li>
-              <li>
-                <b>Short Courses</b>
-                <span>Professional skills training</span>
-              </li>
-              <li>
-                <b>Student Learning Portal</b>
-                <span>Courses and lessons online</span>
-              </li>
+              {HIGHLIGHTS.map((item) => (
+                <li key={item.title}>
+                  <b>{item.title}</b>
+                  <span>{item.text}</span>
+                </li>
+              ))}
             </ul>
           </div>
         </section>
@@ -215,30 +181,19 @@ export function LandingPage() {
               <h2 id="about-h">Education that leads somewhere.</h2>
               <p className="lead">
                 PPC helps students build knowledge and practical skills for further
-                study and professional life. This introduction is a placeholder for
-                the college&apos;s official wording.
+                study and professional life.
               </p>
-              <a className="btn btn-s" href="#why">
+              <NavLink className="btn btn-s" href="#why">
                 Learn more about PPC
-              </a>
+              </NavLink>
             </div>
             <div className="pillars">
-              <div>
-                <h3>Quality education</h3>
-                <p>Structured teaching that supports students at every level of study.</p>
-              </div>
-              <div>
-                <h3>Practical learning</h3>
-                <p>Study that connects what is taught to what is done at work.</p>
-              </div>
-              <div>
-                <h3>Skills development</h3>
-                <p>Courses designed to build skills students can apply straight away.</p>
-              </div>
-              <div>
-                <h3>Preparing for what&apos;s next</h3>
-                <p>A foundation for further study and professional opportunities.</p>
-              </div>
+              {PILLARS.map((item) => (
+                <div key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -247,24 +202,25 @@ export function LandingPage() {
           <div className="wrap">
             <div className="head">
               <h2 id="prog-h">Find the right level of study.</h2>
-              <p className="lead">
-                Program listings connect here once the official catalog is ready.
-              </p>
+              <p className="lead">Choose the pathway that matches your goals.</p>
             </div>
             <div className="grid3">
-              {PROGRAMS.map((program, index) => (
+              {PROGRAMS.map((program) => (
                 <article className="prog" key={program.title}>
-                  <ArtPlaceholder
-                    fill={program.fill}
-                    cx={300 - index * 70}
-                    cy={70 + index * 30}
-                  />
+                  <div className="art">
+                    <Image
+                      src={program.image}
+                      alt={program.alt}
+                      fill
+                      sizes="(max-width: 900px) 100vw, 33vw"
+                    />
+                  </div>
                   <div className="body">
                     <h3>{program.title}</h3>
                     <p>{program.text}</p>
-                    <Link className="link" href={program.href}>
+                    <NavLink className="link" href={program.href}>
                       Learn more
-                    </Link>
+                    </NavLink>
                   </div>
                 </article>
               ))}
@@ -276,31 +232,12 @@ export function LandingPage() {
           <div className="wrap">
             <h2 id="why-h">Why choose PPC.</h2>
             <div className="why">
-              <div>
-                <h3>Structured academic learning</h3>
-                <p>
-                  Courses are organized into clear programs so students always know
-                  where they are.
-                </p>
-              </div>
-              <div>
-                <h3>Practical, skills-oriented study</h3>
-                <p>Learning is aimed at skills that matter beyond the classroom.</p>
-              </div>
-              <div>
-                <h3>Digital access to materials</h3>
-                <p>
-                  Enrolled students open their courses and lessons online, from any
-                  device.
-                </p>
-              </div>
-              <div>
-                <h3>Support for continuous learning</h3>
-                <p>
-                  From short courses to degrees, there is a next step for every
-                  learner.
-                </p>
-              </div>
+              {WHY.map((item) => (
+                <div key={item.title}>
+                  <h3>{item.title}</h3>
+                  <p>{item.text}</p>
+                </div>
+              ))}
             </div>
           </div>
         </section>
@@ -314,44 +251,33 @@ export function LandingPage() {
                 their studies.
               </p>
               <ul>
-                <li>Access your enrolled courses</li>
-                <li>Read published lessons and learning materials</li>
-                <li>Track your progress through each lesson</li>
-                <li>See your academic dashboard</li>
+                {PORTAL_POINTS.map((point) => (
+                  <li key={point}>{point}</li>
+                ))}
               </ul>
-              <Link className="btn btn-p" href="/login">
+              <NavLink className="btn btn-p" href="/login">
                 Access Student Portal
-              </Link>
+              </NavLink>
             </div>
             <div>
               <div
                 className="mock"
                 role="img"
-                aria-label="Illustration of the student portal showing courses and lesson progress"
+                aria-label="Student portal progress illustration"
               >
                 <div className="top">
                   <span>My courses</span>
                   <span>Dashboard</span>
                 </div>
-                <div className="row">
-                  <b>Course title</b>
-                  <div className="track">
-                    <i style={{ width: '70%' }} />
+                {PORTAL_PROGRESS.map((width) => (
+                  <div className="row" key={width}>
+                    <b>Course title</b>
+                    <div className="track">
+                      <i style={{ width: `${width}%` }} />
+                    </div>
                   </div>
-                </div>
-                <div className="row">
-                  <b>Course title</b>
-                  <div className="track">
-                    <i style={{ width: '40%' }} />
-                  </div>
-                </div>
-                <div className="row">
-                  <b>Course title</b>
-                  <div className="track">
-                    <i style={{ width: '15%' }} />
-                  </div>
-                </div>
-                <p className="note">Illustration only. Swap in a real portal screenshot.</p>
+                ))}
+                <p className="note">Illustration only.</p>
               </div>
             </div>
           </div>
@@ -367,12 +293,9 @@ export function LandingPage() {
               </p>
             </div>
             <div className="btns">
-              <a className="btn btn-p" href="#contact">
-                Start Your Application
-              </a>
-              <a className="btn btn-s" href="#contact">
+              <NavLink className="btn btn-p" href="#contact">
                 Contact PPC
-              </a>
+              </NavLink>
             </div>
           </div>
         </section>
@@ -382,14 +305,35 @@ export function LandingPage() {
             <h2 id="life-h">Learning, together.</h2>
             <div className="life">
               {LIFE.map((item) => (
-                <ArtPlaceholder
+                <div
                   key={item.cap}
-                  fill={item.fill}
-                  cx={item.cx}
-                  cy={item.cy}
-                  tall={item.tall}
-                  cap={item.cap}
-                />
+                  className={`art${item.tall ? ' tall' : ''}`}
+                  role="img"
+                  aria-label={item.cap}
+                >
+                  <svg
+                    viewBox="0 0 400 250"
+                    preserveAspectRatio="xMidYMid slice"
+                    aria-hidden="true"
+                  >
+                    <rect width="400" height="250" fill={item.fill} />
+                    <circle
+                      cx={item.cx}
+                      cy={item.cy}
+                      r="120"
+                      fill="none"
+                      stroke="#F58220"
+                      strokeWidth="3"
+                      opacity=".8"
+                    />
+                    <path
+                      d="M0 220 Q100 150 200 190 T400 160 V250 H0Z"
+                      fill="#fff"
+                      opacity=".08"
+                    />
+                  </svg>
+                  <div className="cap">{item.cap}</div>
+                </div>
               ))}
             </div>
           </div>
@@ -403,9 +347,9 @@ export function LandingPage() {
                 Questions about programs or admissions? Reach out and the college will
                 respond.
               </p>
-              <a className="btn btn-p" href="#contact">
+              <NavLink className="btn btn-p" href="#contact">
                 Contact PPC
-              </a>
+              </NavLink>
             </div>
             <dl>
               <dt>College</dt>
@@ -421,62 +365,33 @@ export function LandingPage() {
         <div className="wrap">
           <div className="cols">
             <div>
-              <a className="brand" href="#top">
-                <img
+              <NavLink className="brand" href="#top">
+                <Image
                   src="/images/landing/logo-mark.png"
                   alt=""
                   width={48}
                   height={48}
                 />
                 <span>Puntland Premier College</span>
-              </a>
+              </NavLink>
               <p>Build your future. Start here.</p>
             </div>
-            <div>
-              <h3>Explore</h3>
-              <ul>
-                <li>
-                  <a href="#about">About</a>
-                </li>
-                <li>
-                  <a href="#why">Why PPC</a>
-                </li>
-                <li>
-                  <a href="#life">Student Life</a>
-                </li>
-                <li>
-                  <a href="#contact">Contact</a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3>Programs</h3>
-              <ul>
-                <li>
-                  <a href="#programs">Bachelor&apos;s Degrees</a>
-                </li>
-                <li>
-                  <a href="#programs">Diplomas</a>
-                </li>
-                <li>
-                  <a href="#programs">Short Courses</a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <h3>Students</h3>
-              <ul>
-                <li>
-                  <Link href="/login">Student Portal</Link>
-                </li>
-                <li>
-                  <a href="#admissions">Admissions</a>
-                </li>
-              </ul>
-            </div>
+            {Object.entries(FOOTER).map(([heading, links]) => (
+              <div key={heading}>
+                <h3>{heading}</h3>
+                <ul>
+                  {links.map((link) => (
+                    <li key={`${heading}-${link.label}`}>
+                      <NavLink href={link.href}>{link.label}</NavLink>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
           </div>
           <p className="copy">
-            &copy; {year} Puntland Premier College. All rights reserved.
+            &copy; {new Date().getFullYear()} Puntland Premier College. All rights
+            reserved.
           </p>
         </div>
       </footer>
