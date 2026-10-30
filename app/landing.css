@@ -724,8 +724,7 @@
   }
 
   .ppc-landing .seal {
-    width: min(70%, 300px);
-    justify-self: start;
+    display: none;
   }
 
   .ppc-landing .hl ul {
