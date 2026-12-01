@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation'
 import { useMemo, useState, useTransition } from 'react'
 
 import { SemesterFormModal } from '@/components/admin/academic/semester-form-modal'
+import { AcademicsSubNav } from '@/components/admin/academics/academics-subnav'
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
@@ -97,6 +98,7 @@ export function AdminSemesters({
           + Create Semester
         </button>
       </PageHeader>
+      <AcademicsSubNav />
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       <StatGrid className="student-admin-stats" items={stats} />
@@ -155,7 +157,7 @@ export function AdminSemesters({
                     <StatusBadge status={item.status} />
                   </td>
                   <td>
-                    <Link className="text-link" href={`/admin/academic/semesters/${item.id}`}>
+                    <Link className="text-link" href={`/admin/academics/semesters/${item.id}`}>
                       View
                     </Link>
                     <button

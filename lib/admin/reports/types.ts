@@ -85,11 +85,12 @@ export type ProgramRef = {
   programType: ProgramTypeCode
 }
 
+/** Academic years are global (not program-scoped). */
 export type AcademicYearRef = {
   id: string
-  programId: string
   name: string
-  yearNumber: number
+  /** YYYY-MM-DD or null when the year has no start date yet. */
+  startDate: string | null
 }
 
 export type SemesterRef = {

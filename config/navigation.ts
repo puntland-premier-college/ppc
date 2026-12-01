@@ -90,7 +90,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
           { label: 'Departments', icon: BookOpen, href: '/admin/academics/departments' },
           { label: 'Programs', icon: GraduationCap, href: '/admin/academics/programs' },
           { label: 'Academic Years', icon: CalendarDays, href: '/admin/academics/academic-years' },
-          { label: 'Semesters', icon: BookOpen, href: '/admin/academic/semesters' },
+          { label: 'Semesters', icon: BookOpen, href: '/admin/academics/semesters' },
         ],
       },
       { label: 'Courses', icon: BookOpen, href: '/admin/courses' },
@@ -117,13 +117,6 @@ export function isNavItemActive(pathname: string, href: string, root: string) {
       pathname.startsWith(`${href}/`) ||
       pathname === '/admin/programs' ||
       pathname.startsWith('/admin/programs/')
-    )
-  }
-  if (href === '/admin/academics/academic-years') {
-    return (
-      pathname === href ||
-      pathname.startsWith(`${href}/`) ||
-      pathname.startsWith('/admin/academic/years')
     )
   }
   return pathname === href || pathname.startsWith(`${href}/`)

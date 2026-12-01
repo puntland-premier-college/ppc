@@ -23,7 +23,7 @@ export function AdminSemesterDetails({
 
   return (
     <section className="dashboard-content program-details-page">
-      <Link className="back-course-link" href="/admin/academic/semesters">
+      <Link className="back-course-link" href="/admin/academics/semesters">
         ← Back to Semesters
       </Link>
       <header className="program-detail-hero">
@@ -41,7 +41,7 @@ export function AdminSemesterDetails({
           <button className="outline-button" type="button" onClick={() => setEdit(true)}>
             Edit Semester
           </button>
-          <Link className="button" href={`/admin/academic/years/${semester.academicYearId}`}>
+          <Link className="button" href={`/admin/academics/academic-years/${semester.academicYearId}`}>
             View Academic Year
           </Link>
         </div>

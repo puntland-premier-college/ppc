@@ -8,7 +8,7 @@ const items = [
   { href: '/admin/academics/departments', label: 'Departments' },
   { href: '/admin/academics/programs', label: 'Programs' },
   { href: '/admin/academics/academic-years', label: 'Academic Years' },
-  { href: '/admin/academic/semesters', label: 'Semesters' },
+  { href: '/admin/academics/semesters', label: 'Semesters' },
 ]
 
 export function AcademicsSubNav() {

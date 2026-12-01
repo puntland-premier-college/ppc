@@ -153,7 +153,7 @@ export function AdminAcademicYears({
                     <StatusBadge status={item.status} />
                   </td>
                   <td>
-                    <Link className="text-link" href={`/admin/academic/years/${item.id}`}>
+                    <Link className="text-link" href={`/admin/academics/academic-years/${item.id}`}>
                       View
                     </Link>
                     <button

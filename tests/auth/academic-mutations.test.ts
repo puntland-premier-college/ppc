@@ -252,7 +252,7 @@ describe("academic mutations", () => {
       "/admin/academics/departments",
       "/admin/academics/programs",
       "/admin/academics/academic-years",
-      "/admin/academic/semesters",
+      "/admin/academics/semesters",
     ])
     expect(
       isNavGroupActive("/admin/academics/academic-years", academic!, "/admin"),

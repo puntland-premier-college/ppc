@@ -112,7 +112,7 @@ describe("granular skeleton loading", () => {
       "utf8",
     )
     const semesters = readFileSync(
-      join(ROOT, "app/admin/academic/semesters/page.tsx"),
+      join(ROOT, "app/admin/academics/semesters/page.tsx"),
       "utf8",
     )
     const composed = readFileSync(
