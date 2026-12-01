@@ -327,9 +327,7 @@ async function insertAcademicGraph(admin: SupabaseClient): Promise<void> {
 
   const { error: yearErr } = await admin.from("academic_years").insert({
     id: FIXTURE_IDS.academicYear,
-    program_id: FIXTURE_IDS.program,
     name: "RLS Year 1",
-    year_number: 1,
     status: "active",
   })
   if (yearErr) {
@@ -371,6 +369,7 @@ async function insertAcademicGraph(admin: SupabaseClient): Promise<void> {
       id: FIXTURE_IDS.offeringA,
       course_id: FIXTURE_IDS.courseA,
       semester_id: FIXTURE_IDS.semester,
+      program_id: FIXTURE_IDS.program,
       instructor_id: u.instructor_a,
       status: "active",
     },
@@ -378,6 +377,7 @@ async function insertAcademicGraph(admin: SupabaseClient): Promise<void> {
       id: FIXTURE_IDS.offeringB,
       course_id: FIXTURE_IDS.courseB,
       semester_id: FIXTURE_IDS.semester,
+      program_id: FIXTURE_IDS.program,
       instructor_id: u.instructor_b,
       status: "active",
     },

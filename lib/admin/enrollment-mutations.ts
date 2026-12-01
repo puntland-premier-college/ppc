@@ -358,7 +358,7 @@ export async function runUpdateEnrollment(
     const supabase = await resolveClient(deps)
     const { data: existing, error: lookupError } = await supabase
       .from("enrollments")
-      .select("id, student_id, status")
+      .select("id, student_id, program_id, academic_year_id, semester_id, status")
       .eq("id", id)
       .maybeSingle()
 
@@ -367,7 +367,8 @@ export async function runUpdateEnrollment(
       return { ok: false, code: "not_found", message: "Enrollment not found." }
     }
 
-    // Keep student immutable; program/year/semester/status may change.
+    // Keep student immutable; program/year/semester/status may change unless a
+    // registered admission links this enrollment (DB trigger also enforces).
     if (!formData.get("studentUserId")) {
       formData.set("studentUserId", String(existing.student_id))
     }
@@ -375,6 +376,43 @@ export async function runUpdateEnrollment(
     const resolved = await resolvePlacement(supabase, formData, false)
     if (!resolved.ok) return resolved.result
     const { fields } = resolved
+
+    const { canChangeEnrollmentPlacement } = await import(
+      "@/lib/admin/student-registration/integrity"
+    )
+    const { data: linkedRegistered } = await supabase
+      .from("admission_records")
+      .select("id")
+      .eq("enrollment_id", id)
+      .eq("status", "registered")
+      .limit(1)
+      .maybeSingle()
+
+    const placementGuard = canChangeEnrollmentPlacement({
+      hasRegisteredAdmission: Boolean(linkedRegistered?.id),
+      change: {
+        studentIdChanged: false,
+        programIdChanged:
+          String((existing as { program_id?: string }).program_id ?? "") !==
+          fields.programId,
+        academicYearIdChanged:
+          String(
+            (existing as { academic_year_id?: string | null }).academic_year_id ??
+              "",
+          ) !== String(fields.academicYearId ?? ""),
+        semesterIdChanged:
+          String(
+            (existing as { semester_id?: string | null }).semester_id ?? "",
+          ) !== String(fields.semesterId ?? ""),
+      },
+    })
+    if (!placementGuard.ok) {
+      return {
+        ok: false,
+        code: "validation",
+        message: placementGuard.message,
+      }
+    }
 
     const prevStatus = String(existing.status)
     const completedAt =

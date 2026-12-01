@@ -61,15 +61,9 @@ export function AdminStudents({
           title="Students"
           description="Manage students, view enrollment information, and monitor student status."
         >
-          <button
-            className="button"
-            onClick={() => {
-              setModal({})
-              setNotice(null)
-            }}
-          >
-            + Add Student
-          </button>
+          <Link className="button" href="/admin/students/new">
+            Register New Student
+          </Link>
         </PageHeader>
         {loadError ? <Notice tone="error">{loadError}</Notice> : null}
         {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}

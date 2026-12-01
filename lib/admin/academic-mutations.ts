@@ -8,6 +8,10 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { toDbAcademicStatus } from "@/lib/admin/academic"
 import {
+  runCreateGlobalAcademicYear,
+  runUpdateGlobalAcademicYear,
+} from "@/lib/admin/global-academic-year-mutations"
+import {
   authorizeAdminCaller,
   type SessionLoader,
 } from "@/lib/provisioning/authorize"
@@ -96,77 +100,70 @@ function parsePositiveInt(raw: string, label: string): number | null | undefined
   return n
 }
 
+function normalizeSemesterName(value: string): string {
+  return value.trim().toLowerCase().replace(/\s+/g, " ")
+}
+
+async function findDuplicateSemesterName(
+  client: SupabaseClient,
+  academicYearId: string,
+  name: string,
+  excludeId: string | null,
+): Promise<AcademicMutationResult | null> {
+  const { data, error } = await client
+    .from("semesters")
+    .select("id, name")
+    .eq("academic_year_id", academicYearId)
+  if (error) return mapWriteError(error, "semester")
+  const normalized = normalizeSemesterName(name)
+  const clash = (data ?? []).find((row) => {
+    const rowId = String((row as { id?: string }).id ?? "")
+    if (excludeId && rowId === excludeId) return false
+    return normalizeSemesterName(String((row as { name?: string }).name ?? "")) === normalized
+  })
+  if (!clash) return null
+  return {
+    ok: false,
+    code: "duplicate",
+    message: "This academic year already has a semester with that name.",
+  }
+}
+
+/**
+ * Compatibility wrapper: academic years are global.
+ * Prefer /admin/academics/academic-years and runCreateGlobalAcademicYear.
+ */
 export async function runCreateAcademicYear(
   formData: FormData,
   deps: AcademicMutationDeps = {},
 ): Promise<AcademicMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
-  if (!authz.ok) {
-    return { ok: false, code: "forbidden", message: authz.message }
-  }
+  const bridged = new FormData()
+  const label =
+    str(formData, "label").trim() || str(formData, "name").trim()
+  bridged.set("label", label)
+  bridged.set("startDate", str(formData, "startDate"))
+  bridged.set("endDate", str(formData, "endDate"))
+  const statusRaw = str(formData, "status").trim().toLowerCase()
+  const status =
+    statusRaw === "draft" || statusRaw === "inactive"
+      ? "upcoming"
+      : statusRaw === "archived"
+        ? "completed"
+        : statusRaw || "upcoming"
+  bridged.set("status", status)
 
-  const programId = str(formData, "programId").trim()
-  const name = str(formData, "name").trim()
-  const yearNumber = parsePositiveInt(str(formData, "yearNumber"), "year")
-  const status = toDbAcademicStatus(str(formData, "status"))
-
-  if (!programId) {
-    return { ok: false, code: "validation", message: "Program is required." }
-  }
-  if (name.length < 2) {
+  const result = await runCreateGlobalAcademicYear(bridged, deps)
+  if (!result.ok) {
     return {
       ok: false,
-      code: "validation",
-      message: "Academic year name is required.",
+      code: result.code === "unavailable" ? "db_error" : result.code,
+      message: result.message,
     }
   }
-  if (yearNumber === null || yearNumber === undefined) {
-    return {
-      ok: false,
-      code: "validation",
-      message: "Year number must be a positive integer (e.g. 1 for Year 1).",
-    }
-  }
-  if (!status) {
-    return {
-      ok: false,
-      code: "validation",
-      message: "Status must be Draft, Active, or Archived.",
-    }
-  }
-
-  try {
-    const supabase = await resolveClient(deps)
-    const { data, error } = await supabase
-      .from("academic_years")
-      .insert({
-        program_id: programId,
-        name,
-        year_number: yearNumber,
-        status,
-      })
-      .select("id")
-      .maybeSingle()
-
-    if (error) return mapWriteError(error, "year")
-    if (!data?.id) {
-      return {
-        ok: false,
-        code: "db_error",
-        message: "The academic year could not be saved.",
-      }
-    }
-    return {
-      ok: true,
-      id: data.id as string,
-      message: `Academic year “${name}” created successfully.`,
-    }
-  } catch {
-    return {
-      ok: false,
-      code: "db_error",
-      message: "The academic year could not be saved.",
-    }
+  return {
+    ok: true,
+    id: result.id,
+    message: `Academic year “${label}” created successfully.`,
   }
 }
 
@@ -174,85 +171,34 @@ export async function runUpdateAcademicYear(
   formData: FormData,
   deps: AcademicMutationDeps = {},
 ): Promise<AcademicMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
-  if (!authz.ok) {
-    return { ok: false, code: "forbidden", message: authz.message }
-  }
+  const bridged = new FormData()
+  bridged.set("id", str(formData, "id"))
+  const label =
+    str(formData, "label").trim() || str(formData, "name").trim()
+  bridged.set("label", label)
+  bridged.set("startDate", str(formData, "startDate"))
+  bridged.set("endDate", str(formData, "endDate"))
+  const statusRaw = str(formData, "status").trim().toLowerCase()
+  const status =
+    statusRaw === "draft" || statusRaw === "inactive"
+      ? "upcoming"
+      : statusRaw === "archived"
+        ? "completed"
+        : statusRaw || "upcoming"
+  bridged.set("status", status)
 
-  const id = str(formData, "id").trim()
-  const programId = str(formData, "programId").trim()
-  const name = str(formData, "name").trim()
-  const yearNumber = parsePositiveInt(str(formData, "yearNumber"), "year")
-  const status = toDbAcademicStatus(str(formData, "status"))
-
-  if (!id) {
-    return { ok: false, code: "validation", message: "Academic year id is required." }
-  }
-  if (!programId) {
-    return { ok: false, code: "validation", message: "Program is required." }
-  }
-  if (name.length < 2) {
+  const result = await runUpdateGlobalAcademicYear(bridged, deps)
+  if (!result.ok) {
     return {
       ok: false,
-      code: "validation",
-      message: "Academic year name is required.",
+      code: result.code === "unavailable" ? "db_error" : result.code,
+      message: result.message,
     }
   }
-  if (yearNumber === null || yearNumber === undefined) {
-    return {
-      ok: false,
-      code: "validation",
-      message: "Year number must be a positive integer.",
-    }
-  }
-  if (!status) {
-    return {
-      ok: false,
-      code: "validation",
-      message: "Status must be Draft, Active, or Archived.",
-    }
-  }
-
-  try {
-    const supabase = await resolveClient(deps)
-    const { data: existing, error: lookupError } = await supabase
-      .from("academic_years")
-      .select("id")
-      .eq("id", id)
-      .maybeSingle()
-    if (lookupError) return mapWriteError(lookupError, "year")
-    if (!existing) {
-      return { ok: false, code: "not_found", message: "Academic year not found." }
-    }
-
-    const { error, count } = await supabase
-      .from("academic_years")
-      .update(
-        {
-          program_id: programId,
-          name,
-          year_number: yearNumber,
-          status,
-        },
-        { count: "exact" },
-      )
-      .eq("id", id)
-
-    if (error) return mapWriteError(error, "year")
-    if (count === 0) {
-      return { ok: false, code: "not_found", message: "Academic year not found." }
-    }
-    return {
-      ok: true,
-      id,
-      message: `Academic year “${name}” updated successfully.`,
-    }
-  } catch {
-    return {
-      ok: false,
-      code: "db_error",
-      message: "The academic year could not be saved.",
-    }
+  return {
+    ok: true,
+    id: result.id,
+    message: `Academic year “${label}” updated successfully.`,
   }
 }
 
@@ -302,8 +248,26 @@ export async function runCreateSemester(
     }
   }
 
+  const startDate = str(formData, "startDate").trim()
+  const endDate = str(formData, "endDate").trim()
+  if (startDate && endDate && startDate >= endDate) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "End date must be after the start date.",
+    }
+  }
+
   try {
     const supabase = await resolveClient(deps)
+    const duplicateName = await findDuplicateSemesterName(
+      supabase,
+      academicYearId,
+      name,
+      null,
+    )
+    if (duplicateName) return duplicateName
+
     const { data, error } = await supabase
       .from("semesters")
       .insert({
@@ -387,6 +351,16 @@ export async function runUpdateSemester(
     }
   }
 
+  const startDate = str(formData, "startDate").trim()
+  const endDate = str(formData, "endDate").trim()
+  if (startDate && endDate && startDate >= endDate) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "End date must be after the start date.",
+    }
+  }
+
   try {
     const supabase = await resolveClient(deps)
     const { data: existing, error: lookupError } = await supabase
@@ -398,6 +372,14 @@ export async function runUpdateSemester(
     if (!existing) {
       return { ok: false, code: "not_found", message: "Semester not found." }
     }
+
+    const duplicateName = await findDuplicateSemesterName(
+      supabase,
+      academicYearId,
+      name,
+      id,
+    )
+    if (duplicateName) return duplicateName
 
     const { error, count } = await supabase
       .from("semesters")

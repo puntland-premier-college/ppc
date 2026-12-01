@@ -45,8 +45,6 @@ type NestedProgram = {
 
 type NestedYear = {
   id?: string
-  program_id?: string
-  programs?: NestedProgram | NestedProgram[] | null
 }
 
 type NestedSemester = {
@@ -59,6 +57,8 @@ type OfferingRow = {
   id?: string
   status?: string
   semester_id?: string
+  program_id?: string
+  programs?: NestedProgram | NestedProgram[] | null
   semesters?: NestedSemester | NestedSemester[] | null
 }
 
@@ -122,8 +122,8 @@ function emptyAttempt(
   }
 }
 
-function programTypeFromYear(year: NestedYear | null): string {
-  const program = firstObj(year?.programs)
+function programTypeFromOffering(offering: OfferingRow): string {
+  const program = firstObj(offering.programs)
   return String(program?.program_type ?? "").trim()
 }
 
@@ -218,16 +218,16 @@ const OFFERING_PROGRAM_SELECT = `
   id,
   status,
   semester_id,
+  program_id,
+  programs!inner (
+    id,
+    program_type
+  ),
   semesters!inner (
     id,
     academic_year_id,
     academic_years!inner (
-      id,
-      program_id,
-      programs!inner (
-        id,
-        program_type
-      )
+      id
     )
   )
 `
@@ -293,10 +293,8 @@ export async function enrollStudentInSemesterOfferings(
     if (String(row.status ?? "") !== "active") continue
     if (String(row.semester_id ?? "") !== semesterId) continue
 
-    const semester = firstObj(row.semesters)
-    const year = firstObj(semester?.academic_years)
-    if (String(year?.program_id ?? "") !== programId) continue
-    if (isShortCourseProgramType(programTypeFromYear(year))) continue
+    if (String(row.program_id ?? "") !== programId) continue
+    if (isShortCourseProgramType(programTypeFromOffering(row))) continue
 
     eligibleIds.push(offeringId)
   }
@@ -338,7 +336,7 @@ export async function enrollStudentInSemesterOfferings(
  * enrollments already exist for that semester/program, backfill
  * course_enrollments. Idempotent via UNIQUE (enrollment_id, course_offering_id).
  *
- * Resolves program through offering → semester → academic_year → program.
+ * Resolves program through course_offerings.program_id → programs.
  * Skips short-course programs and non-active offerings.
  */
 export async function enrollActiveStudentsInOffering(
@@ -379,10 +377,8 @@ export async function enrollActiveStudentsInOffering(
   }
 
   const semesterId = String(offering.semester_id ?? "").trim()
-  const semester = firstObj(offering.semesters)
-  const year = firstObj(semester?.academic_years)
-  const programId = String(year?.program_id ?? "").trim()
-  const programType = programTypeFromYear(year)
+  const programId = String(offering.program_id ?? "").trim()
+  const programType = programTypeFromOffering(offering)
   if (!semesterId || !programId) {
     return emptySkipped("missing_semester")
   }

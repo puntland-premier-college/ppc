@@ -22,6 +22,7 @@ function session(
     roles,
     displayName: "Admin",
     initials: "A",
+    mustChangePassword: false,
   }
 }
 
@@ -126,6 +127,35 @@ function createMockSessionClient(state: MockState) {
           },
         }
       }
+      if (table === "program_courses") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  eq() {
+                    return {
+                      maybeSingle: async () => ({ data: null, error: null }),
+                    }
+                  },
+                }
+              },
+            }
+          },
+          insert(payload: Record<string, unknown>) {
+            state.inserts.push({ __table: "program_courses", ...payload })
+            return Promise.resolve({ data: { id: "pc-1" }, error: null })
+          },
+          update(payload: Record<string, unknown>) {
+            return {
+              eq: async () => {
+                state.updates.push({ table: "program_courses", payload })
+                return { data: null, error: null }
+              },
+            }
+          },
+        }
+      }
       throw new Error(`Unexpected table ${table}`)
     },
   }
@@ -193,7 +223,7 @@ describe("course mutations", () => {
       offeringInserts: [],
       updates: [],
     }
-    const result = await runCreateCourse(courseForm({ status: "Draft" }), {
+    const result = await runCreateCourse(courseForm({ status: "Inactive" }), {
       loadSession: async () => session(["admin"]),
       createSessionClient: async () => createMockSessionClient(state) as never,
     })
@@ -203,7 +233,50 @@ describe("course mutations", () => {
       title: "Programming Fundamentals",
       status: "inactive",
       credits: 3,
+      short_description: null,
+      level: null,
+      course_type: null,
     })
+  })
+
+  it("creates a course with catalog fields and curriculum link", async () => {
+    const state: MockState = {
+      existing: null,
+      inserts: [],
+      offeringInserts: [],
+      updates: [],
+    }
+    const result = await runCreateCourse(
+      courseForm({
+        shortDescription: "Intro blurb",
+        level: "year_1",
+        courseType: "core",
+        language: "English",
+        durationWeeks: "16",
+        programId: "program-uuid-1",
+        curriculumRequired: "required",
+      }),
+      {
+        loadSession: async () => session(["admin"]),
+        createSessionClient: async () => createMockSessionClient(state) as never,
+      },
+    )
+    expect(result.ok).toBe(true)
+    expect(state.inserts[0]).toMatchObject({
+      short_description: "Intro blurb",
+      level: "year_1",
+      course_type: "core",
+      language: "English",
+      duration_weeks: 16,
+    })
+    expect(
+      state.inserts.some(
+        (row) =>
+          row.__table === "program_courses" &&
+          row.program_id === "program-uuid-1" &&
+          row.is_required === true,
+      ),
+    ).toBe(true)
   })
 
   it("creates an offering when semester and instructor are provided", async () => {
@@ -218,6 +291,7 @@ describe("course mutations", () => {
       courseForm({
         semesterId: "sem-1",
         instructorUserId: "instr-user-1",
+        programId: "program-uuid-1",
       }),
       {
         loadSession: async () => session(["admin"]),
@@ -242,6 +316,7 @@ describe("course mutations", () => {
     expect(state.offeringInserts).toEqual([
       {
         course_id: "course-uuid-1",
+        program_id: "program-uuid-1",
         semester_id: "sem-1",
         instructor_id: "instr-user-1",
         status: "active",

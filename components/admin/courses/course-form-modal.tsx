@@ -5,6 +5,13 @@ import { useMemo, useState, useTransition, type FormEvent } from 'react'
 
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
+import {
+  COURSE_LANGUAGE_OPTIONS,
+  COURSE_LEVEL_OPTIONS,
+  COURSE_TYPE_OPTIONS,
+  mapCourseLevelLabel,
+  mapCourseTypeLabel,
+} from '@/lib/admin/course-catalog-fields'
 import { createCourse, updateCourse } from '@/lib/admin/course-actions'
 import type { CourseMutationResult } from '@/lib/admin/course-mutations'
 import type { CourseFormOptions } from '@/lib/admin/courses'
@@ -27,18 +34,42 @@ export function CourseFormModal({
   const router = useRouter()
   const [error, setError] = useState('')
   const [pending, startTransition] = useTransition()
-  const [programCode, setProgramCode] = useState(course?.programId || '')
+
+  const initialProgram = options.programs.find(
+    (item) =>
+      item.id === course?.curriculumProgramId ||
+      item.code === course?.programId,
+  )
+  const initialDepartment = options.departments.find(
+    (item) => item.id === initialProgram?.departmentId,
+  )
+  const initialFacultyId = initialDepartment?.facultyId || ''
+
+  const [facultyId, setFacultyId] = useState(initialFacultyId)
+  const [departmentId, setDepartmentId] = useState(initialDepartment?.id || '')
+  const [programId, setProgramId] = useState(initialProgram?.id || '')
   const [academicYearId, setAcademicYearId] = useState(course?.academicYearId || '')
   const [semesterId, setSemesterId] = useState(course?.semesterId || '')
-
-  const programYears = useMemo(
-    () =>
-      options.academicYears.filter((item) =>
-        programCode ? item.programCode === programCode : false,
-      ),
-    [options.academicYears, programCode],
+  const [status, setStatus] = useState<'Active' | 'Inactive' | 'Archived'>(
+    course?.status === 'Draft' || course?.status === 'Inactive'
+      ? 'Inactive'
+      : course?.status === 'Archived'
+        ? 'Archived'
+        : 'Active',
   )
+  const [thumbnailPreview, setThumbnailPreview] = useState(course?.thumbnailUrl || '')
 
+  const departments = useMemo(
+    () => options.departments.filter((item) => item.facultyId === facultyId),
+    [options.departments, facultyId],
+  )
+  const programs = useMemo(
+    () =>
+      options.programs.filter((item) =>
+        departmentId ? item.departmentId === departmentId : false,
+      ),
+    [options.programs, departmentId],
+  )
   const yearSemesters = useMemo(
     () =>
       options.semesters.filter((item) =>
@@ -78,13 +109,17 @@ export function CourseFormModal({
     >
       <div className="eyebrow orange-text">Course management</div>
       <h2>{isEdit ? 'Edit Course' : 'Create Course'}</h2>
+      <p className="modal-muted">
+        Courses are global catalog records. Assign them to a program curriculum separately from
+        optional semester offerings.
+      </p>
       {error ? (
         <Notice tone="error" className="provision-form-notice">
           {error}
         </Notice>
       ) : null}
-      <form onSubmit={handleSubmit}>
-        <div className="form-section-label">Basic Information</div>
+      <form onSubmit={handleSubmit} encType="multipart/form-data">
+        <div className="form-section-label">Course information</div>
         <div className="course-form-grid">
           <label>
             Course Name
@@ -112,75 +147,237 @@ export function CourseFormModal({
             ) : null}
           </label>
           <label className="full-field">
-            Course Description
+            Short Description
+            <textarea
+              name="shortDescription"
+              disabled={pending}
+              rows={2}
+              defaultValue={course?.shortDescription || ''}
+              placeholder="Brief summary for lists and cards"
+            />
+          </label>
+          <label className="full-field">
+            Full Description
             <textarea
               name="description"
               disabled={pending}
+              rows={4}
               defaultValue={course?.description || ''}
-              placeholder="Build practical foundations through guided lessons, assessments, and applied projects."
+              placeholder="Full course description, outcomes, and approach."
             />
           </label>
           <label>
-            Credits
-            <select
+            Credit Hours
+            <input
               name="credits"
+              type="number"
+              min={1}
+              step={1}
               disabled={pending}
               defaultValue={course?.credits != null ? String(course.credits) : '3'}
-            >
-              <option value="">—</option>
-              <option value="2">2</option>
-              <option value="3">3</option>
-              <option value="4">4</option>
+              placeholder="3"
+            />
+          </label>
+          <label>
+            Duration (weeks)
+            <input
+              name="durationWeeks"
+              type="number"
+              min={1}
+              step={1}
+              disabled={pending}
+              defaultValue={
+                course?.durationWeeks != null ? String(course.durationWeeks) : ''
+              }
+              placeholder="e.g. 16"
+            />
+          </label>
+          <label>
+            Course Level
+            <select name="level" disabled={pending} defaultValue={course?.level || ''}>
+              <option value="">Select level</option>
+              {COURSE_LEVEL_OPTIONS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Course Type
+            <select name="courseType" disabled={pending} defaultValue={course?.courseType || ''}>
+              <option value="">Select type</option>
+              {COURSE_TYPE_OPTIONS.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Language of Instruction
+            <select name="language" disabled={pending} defaultValue={course?.language || 'English'}>
+              <option value="">Select language</option>
+              {COURSE_LANGUAGE_OPTIONS.map((item) => (
+                <option key={item} value={item}>
+                  {item}
+                </option>
+              ))}
             </select>
           </label>
           <label>
             Status
-            <select name="status" disabled={pending} defaultValue={course?.status || 'Draft'}>
-              <option>Draft</option>
+            <select
+              name="status"
+              disabled={pending}
+              value={status}
+              onChange={(event) =>
+                setStatus(event.target.value as 'Active' | 'Inactive' | 'Archived')
+              }
+            >
               <option>Active</option>
+              <option>Inactive</option>
               <option>Archived</option>
+            </select>
+          </label>
+          <label className="full-field">
+            Course Thumbnail / Cover Image
+            <input
+              name="thumbnail"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif"
+              disabled={pending}
+              onChange={(event) => {
+                const file = event.target.files?.[0]
+                if (!file) {
+                  setThumbnailPreview(course?.thumbnailUrl || '')
+                  return
+                }
+                setThumbnailPreview(URL.createObjectURL(file))
+              }}
+            />
+            {thumbnailPreview ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={thumbnailPreview}
+                alt=""
+                className="course-thumbnail-preview"
+              />
+            ) : null}
+            <span className="provision-password-hint">
+              JPEG, PNG, WebP, or GIF up to 2 MB. Stored in private ppc-storage after the catalog
+              migration is applied.
+            </span>
+          </label>
+        </div>
+
+        <div className="form-section-label">Academic relationships</div>
+        <p className="modal-muted">
+          Faculty → Department → Program assigns the course through program curriculum
+          (Required / Optional). This does not put program ownership on the global course row.
+        </p>
+        <div className="course-form-grid">
+          <label>
+            Faculty
+            <select
+              disabled={pending || options.faculties.length === 0}
+              value={facultyId}
+              onChange={(event) => {
+                setFacultyId(event.target.value)
+                setDepartmentId('')
+                setProgramId('')
+                setAcademicYearId('')
+                setSemesterId('')
+              }}
+              aria-label="Faculty"
+            >
+              <option value="">Select faculty</option>
+              {options.faculties.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.code})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Department
+            <select
+              disabled={pending || !facultyId || departments.length === 0}
+              value={departmentId}
+              onChange={(event) => {
+                setDepartmentId(event.target.value)
+                setProgramId('')
+                setAcademicYearId('')
+                setSemesterId('')
+              }}
+              aria-label="Department"
+            >
+              <option value="">
+                {!facultyId ? 'Select a faculty first' : 'Select department'}
+              </option>
+              {departments.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.code})
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="full-field">
+            Program
+            <select
+              disabled={pending || !departmentId || programs.length === 0}
+              value={programId}
+              onChange={(event) => {
+                setProgramId(event.target.value)
+                setAcademicYearId('')
+                setSemesterId('')
+              }}
+              aria-label="Program for curriculum"
+            >
+              <option value="">
+                {!departmentId ? 'Select a department first' : 'Select program (optional)'}
+              </option>
+              {programs.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name} ({item.code})
+                </option>
+              ))}
+            </select>
+            <input type="hidden" name="programId" value={programId} />
+          </label>
+          <label>
+            Curriculum classification
+            <select
+              name="curriculumRequired"
+              disabled={pending || !programId}
+              defaultValue={
+                course?.curriculumRequired === false ? 'optional' : 'required'
+              }
+            >
+              <option value="required">Required</option>
+              <option value="optional">Optional</option>
             </select>
           </label>
         </div>
 
         {!isEdit ? (
           <>
-            <div className="form-section-label">Academic Placement (optional)</div>
+            <div className="form-section-label">Course offering (optional)</div>
             <p className="modal-muted">
-              Placement creates a course offering (semester + instructor). Leave placement empty to assign later.
-              Both semester and instructor are required together.
+              Placement creates a course offering (semester + instructor). Leave empty to assign later.
+              Both semester and instructor are required together. Program must be selected above.
             </p>
             {!hasAnyYears || !hasAnySemesters ? (
               <Notice tone="error" className="provision-form-notice">
-                No academic years or semesters are configured yet. An administrator must add academic years and
-                semesters for a program before a course can be placed.
+                No academic years or semesters are configured yet. Add academic years and semesters
+                before placing a course offering.
               </Notice>
             ) : null}
             <div className="course-form-grid">
-              <label className="full-field">
-                Program
-                <select
-                  disabled={pending || options.programs.length === 0}
-                  value={programCode}
-                  onChange={(event) => {
-                    setProgramCode(event.target.value)
-                    setAcademicYearId('')
-                    setSemesterId('')
-                  }}
-                  aria-label="Program for placement"
-                >
-                  <option value="">Select program</option>
-                  {options.programs.map((item) => (
-                    <option key={item.code} value={item.code}>
-                      {item.name} ({item.code})
-                    </option>
-                  ))}
-                </select>
-              </label>
               <label>
                 Academic Year
                 <select
-                  disabled={pending || !programCode || programYears.length === 0}
+                  disabled={pending || !programId || options.academicYears.length === 0}
                   value={academicYearId}
                   onChange={(event) => {
                     setAcademicYearId(event.target.value)
@@ -189,13 +386,9 @@ export function CourseFormModal({
                   aria-label="Academic year for placement"
                 >
                   <option value="">
-                    {!programCode
-                      ? 'Select a program first'
-                      : programYears.length === 0
-                        ? 'No academic years for this program'
-                        : 'Select academic year'}
+                    {!programId ? 'Select a program first' : 'Select academic year'}
                   </option>
-                  {programYears.map((item) => (
+                  {options.academicYears.map((item) => (
                     <option key={item.id} value={item.id}>
                       {item.name}
                     </option>
@@ -244,7 +437,7 @@ export function CourseFormModal({
           </>
         ) : (
           <>
-            <div className="form-section-label">Instructor Assignment</div>
+            <div className="form-section-label">Instructor assignment</div>
             <div className="assignment-summary">
               <strong>{course?.instructorName || 'No instructor assigned'}</strong>
               <span>
@@ -253,12 +446,14 @@ export function CourseFormModal({
                   : 'Use Assign Instructor on the course page to create or update an offering.'}
               </span>
             </div>
+            {course?.level || course?.courseType ? (
+              <p className="modal-muted">
+                Catalog: {mapCourseLevelLabel(course?.level)} · {mapCourseTypeLabel(course?.courseType)}
+              </p>
+            ) : null}
           </>
         )}
 
-        <p className="modal-muted">
-          Department is not stored on courses in the current database schema and is omitted from this form.
-        </p>
         <div className="modal-actions">
           <button type="button" className="outline-button" disabled={pending} onClick={onClose}>
             Cancel

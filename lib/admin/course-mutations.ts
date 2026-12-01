@@ -6,10 +6,15 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import {
+  toDbCourseLevel,
+  toDbCourseType,
+} from "@/lib/admin/course-catalog-fields"
+import {
   appendOfferingSyncMessage,
   enrollActiveStudentsInOffering,
   type CourseEnrollmentSyncResult,
 } from "@/lib/admin/course-enrollment-sync"
+import { uploadCourseThumbnail } from "@/lib/admin/course-storage"
 import { toDbCourseStatus } from "@/lib/admin/courses"
 import {
   authorizeAdminCaller,
@@ -114,8 +119,23 @@ function mapWriteError(
 type ValidatedCourseFields = {
   title: string
   description: string | null
+  shortDescription: string | null
   credits: number | null
   status: "active" | "inactive" | "archived"
+  level: "year_1" | "year_2" | "year_3" | "year_4" | null
+  courseType: "core" | "elective" | null
+  language: string | null
+  durationWeeks: number | null
+}
+
+function isMissingCatalogColumn(error: { message?: string; code?: string } | null): boolean {
+  if (!error) return false
+  const msg = (error.message ?? "").toLowerCase()
+  return (
+    (msg.includes("column") && msg.includes("does not exist")) ||
+    msg.includes("schema cache") ||
+    msg.includes("could not find the")
+  )
 }
 
 function validateCourseFields(
@@ -125,8 +145,13 @@ function validateCourseFields(
   | { ok: false; result: CourseMutationResult } {
   const title = str(formData, "name").trim()
   const description = trimOrNull(str(formData, "description"))
+  const shortDescription = trimOrNull(str(formData, "shortDescription"))
   const creditsRaw = str(formData, "credits").trim()
+  const durationRaw = str(formData, "durationWeeks").trim()
+  const language = trimOrNull(str(formData, "language"))
   const status = toDbCourseStatus(str(formData, "status"))
+  const level = toDbCourseLevel(str(formData, "level"))
+  const courseType = toDbCourseType(str(formData, "courseType"))
 
   if (title.length < 2) {
     return {
@@ -144,7 +169,37 @@ function validateCourseFields(
       result: {
         ok: false,
         code: "validation",
-        message: "Status must be Draft, Active, or Archived.",
+        message: "Status must be Active, Inactive, or Archived.",
+      },
+    }
+  }
+  if (level === undefined) {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        code: "validation",
+        message: "Course level must be Year 1–Year 4.",
+      },
+    }
+  }
+  if (courseType === undefined) {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        code: "validation",
+        message: "Course type must be Core or Elective.",
+      },
+    }
+  }
+  if (shortDescription && shortDescription.length > 500) {
+    return {
+      ok: false,
+      result: {
+        ok: false,
+        code: "validation",
+        message: "Short description must be 500 characters or fewer.",
       },
     }
   }
@@ -158,14 +213,97 @@ function validateCourseFields(
         result: {
           ok: false,
           code: "validation",
-          message: "Credits must be a positive number.",
+          message: "Credit hours must be a positive number.",
         },
       }
     }
     credits = n
   }
 
-  return { ok: true, fields: { title, description, credits, status } }
+  let durationWeeks: number | null = null
+  if (durationRaw) {
+    const n = Number(durationRaw)
+    if (!Number.isInteger(n) || n <= 0) {
+      return {
+        ok: false,
+        result: {
+          ok: false,
+          code: "validation",
+          message: "Duration must be a positive whole number of weeks.",
+        },
+      }
+    }
+    durationWeeks = n
+  }
+
+  return {
+    ok: true,
+    fields: {
+      title,
+      description,
+      shortDescription,
+      credits,
+      status,
+      level: level ?? null,
+      courseType: courseType ?? null,
+      language,
+      durationWeeks,
+    },
+  }
+}
+
+function catalogWritePayload(fields: ValidatedCourseFields) {
+  return {
+    title: fields.title,
+    description: fields.description,
+    short_description: fields.shortDescription,
+    credits: fields.credits,
+    status: fields.status,
+    level: fields.level,
+    course_type: fields.courseType,
+    language: fields.language,
+    duration_weeks: fields.durationWeeks,
+  }
+}
+
+function legacyWritePayload(fields: ValidatedCourseFields) {
+  return {
+    title: fields.title,
+    description: fields.description,
+    credits: fields.credits,
+    status: fields.status,
+  }
+}
+
+async function upsertCurriculumLink(
+  supabase: SupabaseClient,
+  courseId: string,
+  programId: string,
+  isRequired: boolean,
+): Promise<CourseMutationResult | null> {
+  const existing = await supabase
+    .from("program_courses")
+    .select("id")
+    .eq("course_id", courseId)
+    .eq("program_id", programId)
+    .maybeSingle()
+  if (existing.error) return mapWriteError(existing.error)
+  if (existing.data?.id) {
+    const { error } = await supabase
+      .from("program_courses")
+      .update({ is_required: isRequired })
+      .eq("id", existing.data.id)
+    if (error) return mapWriteError(error)
+    return null
+  }
+  const { error } = await supabase.from("program_courses").insert({
+    program_id: programId,
+    course_id: courseId,
+    is_required: isRequired,
+    sort_order: 0,
+  })
+  if (error) return mapWriteError(error)
+  return null
 }
 
 export async function runCreateCourse(
@@ -189,16 +327,26 @@ export async function runCreateCourse(
 
   const validated = validateCourseFields(formData)
   if (!validated.ok) return validated.result
-  const { title, description, credits, status } = validated.fields
+  const fields = validated.fields
 
   const semesterId = str(formData, "semesterId").trim()
   const instructorUserId = str(formData, "instructorUserId").trim()
+  const programId = str(formData, "programId").trim()
+  const curriculumRequired =
+    str(formData, "curriculumRequired").trim().toLowerCase() !== "optional"
   if ((semesterId && !instructorUserId) || (!semesterId && instructorUserId)) {
     return {
       ok: false,
       code: "validation",
       message:
         "To place a course in a semester, select both a semester and an instructor (or leave both empty).",
+    }
+  }
+  if (semesterId && instructorUserId && !programId) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "Select a program when creating a course offering.",
     }
   }
 
@@ -219,17 +367,24 @@ export async function runCreateCourse(
       }
     }
 
-    const { data: inserted, error } = await supabase
+    let inserted: { id: string } | null = null
+    let error: { code?: string; message?: string } | null = null
+    const fullInsert = await supabase
       .from("courses")
-      .insert({
-        code,
-        title,
-        description,
-        credits,
-        status,
-      })
+      .insert({ code, ...catalogWritePayload(fields) })
       .select("id")
       .maybeSingle()
+    inserted = fullInsert.data
+    error = fullInsert.error
+    if (error && isMissingCatalogColumn(error)) {
+      const legacyInsert = await supabase
+        .from("courses")
+        .insert({ code, ...legacyWritePayload(fields) })
+        .select("id")
+        .maybeSingle()
+      inserted = legacyInsert.data
+      error = legacyInsert.error
+    }
 
     if (error) return mapWriteError(error)
     if (!inserted?.id) {
@@ -241,11 +396,44 @@ export async function runCreateCourse(
     }
 
     let message = `Course ${code} created successfully.`
-    if (semesterId && instructorUserId) {
+
+    const thumbnail = formData.get("thumbnail")
+    if (thumbnail instanceof File && thumbnail.size > 0) {
+      const uploaded = await uploadCourseThumbnail(
+        String(inserted.id),
+        thumbnail,
+        { createSessionClient: deps.createSessionClient },
+      )
+      if (uploaded.ok) {
+        const thumbUpdate = await supabase
+          .from("courses")
+          .update({ thumbnail_path: uploaded.data.storagePath })
+          .eq("id", inserted.id)
+        if (thumbUpdate.error && !isMissingCatalogColumn(thumbUpdate.error)) {
+          message += " Thumbnail upload could not be saved on the course record."
+        }
+      } else {
+        message += ` ${uploaded.message}`
+      }
+    }
+
+    if (programId) {
+      const curriculumError = await upsertCurriculumLink(
+        supabase,
+        String(inserted.id),
+        programId,
+        curriculumRequired,
+      )
+      if (curriculumError) return curriculumError
+      message += " Added to program curriculum."
+    }
+
+    if (semesterId && instructorUserId && programId) {
       const { data: offering, error: offeringError } = await supabase
         .from("course_offerings")
         .insert({
           course_id: inserted.id,
+          program_id: programId,
           semester_id: semesterId,
           instructor_id: instructorUserId,
           status: "active",
@@ -297,7 +485,10 @@ export async function runUpdateCourse(
 
   const validated = validateCourseFields(formData)
   if (!validated.ok) return validated.result
-  const { title, description, credits, status } = validated.fields
+  const fields = validated.fields
+  const programId = str(formData, "programId").trim()
+  const curriculumRequired =
+    str(formData, "curriculumRequired").trim().toLowerCase() !== "optional"
 
   try {
     const supabase = await resolveClient(deps)
@@ -312,28 +503,64 @@ export async function runUpdateCourse(
       return { ok: false, code: "not_found", message: "Course not found." }
     }
 
-    const { error, count } = await supabase
+    let error: { code?: string; message?: string } | null = null
+    let count: number | null = null
+    const fullUpdate = await supabase
       .from("courses")
-      .update(
-        {
-          title,
-          description,
-          credits,
-          status,
-        },
-        { count: "exact" },
-      )
+      .update(catalogWritePayload(fields), { count: "exact" })
       .eq("code", code)
+    error = fullUpdate.error
+    count = fullUpdate.count
+    if (error && isMissingCatalogColumn(error)) {
+      const legacyUpdate = await supabase
+        .from("courses")
+        .update(legacyWritePayload(fields), { count: "exact" })
+        .eq("code", code)
+      error = legacyUpdate.error
+      count = legacyUpdate.count
+    }
 
     if (error) return mapWriteError(error)
     if (count === 0) {
       return { ok: false, code: "not_found", message: "Course not found." }
     }
 
+    let message = `Course ${code} updated successfully.`
+
+    const thumbnail = formData.get("thumbnail")
+    if (thumbnail instanceof File && thumbnail.size > 0) {
+      const uploaded = await uploadCourseThumbnail(
+        String(existing.id),
+        thumbnail,
+        { createSessionClient: deps.createSessionClient },
+      )
+      if (uploaded.ok) {
+        const thumbUpdate = await supabase
+          .from("courses")
+          .update({ thumbnail_path: uploaded.data.storagePath })
+          .eq("id", existing.id)
+        if (thumbUpdate.error && !isMissingCatalogColumn(thumbUpdate.error)) {
+          message += " Thumbnail upload could not be saved on the course record."
+        }
+      } else {
+        message += ` ${uploaded.message}`
+      }
+    }
+
+    if (programId) {
+      const curriculumError = await upsertCurriculumLink(
+        supabase,
+        String(existing.id),
+        programId,
+        curriculumRequired,
+      )
+      if (curriculumError) return curriculumError
+    }
+
     return {
       ok: true,
       code,
-      message: `Course ${code} updated successfully.`,
+      message,
     }
   } catch {
     return {
@@ -361,6 +588,7 @@ export async function runAssignCourseInstructor(
   const code = str(formData, "code").trim().toUpperCase()
   const instructorUserId = str(formData, "instructorUserId").trim()
   const semesterId = str(formData, "semesterId").trim()
+  const programId = str(formData, "programId").trim()
 
   if (!code || !COURSE_CODE_RE.test(code)) {
     return {
@@ -425,11 +653,19 @@ export async function runAssignCourseInstructor(
         message: "Select a semester to create the first course offering.",
       }
     }
+    if (!programId) {
+      return {
+        ok: false,
+        code: "validation",
+        message: "Select a program to create the first course offering.",
+      }
+    }
 
     const { data: offering, error: insertError } = await supabase
       .from("course_offerings")
       .insert({
         course_id: course.id,
+        program_id: programId,
         semester_id: semesterId,
         instructor_id: instructorUserId,
         status: "active",

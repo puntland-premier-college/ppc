@@ -21,7 +21,13 @@ async function Loader({ semesterId }: { semesterId: string }) {
     if ("notFound" in result && result.notFound) notFound()
     notFound()
   }
-  return <AdminSemesterDetails semester={result.semester} years={result.years} />
+  return (
+    <AdminSemesterDetails
+      semester={result.semester}
+      years={result.years}
+      semesters={result.semesters}
+    />
+  )
 }
 
 export default async function Page({ params }: Props) {

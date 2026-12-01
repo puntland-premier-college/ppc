@@ -8,11 +8,22 @@ export type ProgramCategory = 'Bachelor' | 'Diploma' | 'Short Course'
 export type ProgramStatus = 'Active' | 'Draft' | 'Archived'
 
 export interface Program {
+  /** Database UUID when loaded from Supabase; absent on mock/public catalog rows. */
+  id?: string
   code: string
   name: string
   type: ProgramType
-  /** Not stored on public.programs; UI shows "—" until a department model exists. */
+  /**
+   * Display label for department.
+   * "Unassigned" when programs.department_id is null.
+   */
   department: string
+  /** programs.department_id (UUID) when assigned. */
+  departmentId?: string | null
+  departmentCode?: string | null
+  facultyId?: string | null
+  facultyCode?: string | null
+  facultyName?: string | null
   duration: string
   students: number
   /** Courses for degree programs, modules for short courses. */

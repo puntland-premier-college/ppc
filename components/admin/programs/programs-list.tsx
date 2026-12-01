@@ -4,36 +4,64 @@ import { GraduationCap } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState } from 'react'
 
+import { AcademicsSubNav } from '@/components/admin/academics/academics-subnav'
 import { ProgramFormModal } from '@/components/admin/programs/program-form-modal'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
+import type { ProgramDepartmentOption } from '@/lib/admin/programs'
 import type { Program } from '@/types'
 
 export function AdminPrograms({
   programs,
+  departments = [],
   loadError,
+  showAcademicsNav = false,
 }: {
   programs: Program[]
+  departments?: ProgramDepartmentOption[]
   loadError?: string | null
+  showAcademicsNav?: boolean
 }) {
   const [query, setQuery] = useState('')
   const [type, setType] = useState('All')
   const [status, setStatus] = useState('All')
+  const [faculty, setFaculty] = useState('All')
+  const [department, setDepartment] = useState('All')
   const [modal, setModal] = useState<{ program?: Program } | null>(null)
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
 
+  const facultyOptions = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const item of departments) {
+      if (item.facultyId) map.set(item.facultyId, `${item.facultyCode} — ${item.facultyName}`)
+    }
+    for (const item of programs) {
+      if (item.facultyId && item.facultyCode) {
+        map.set(item.facultyId, `${item.facultyCode} — ${item.facultyName || ''}`)
+      }
+    }
+    return Array.from(map.entries()).sort((a, b) => a[1].localeCompare(b[1]))
+  }, [departments, programs])
+
   const filtered = useMemo(
     () =>
-      programs.filter(
-        (item) =>
-          (type === 'All' || item.type === type) &&
-          (status === 'All' || item.status === status) &&
-          `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase()),
-      ),
-    [programs, query, type, status],
+      programs.filter((item) => {
+        if (type !== 'All' && item.type !== type) return false
+        if (status !== 'All' && item.status !== status) return false
+        if (faculty !== 'All' && item.facultyId !== faculty) return false
+        if (department === 'Unassigned') {
+          if (item.departmentId) return false
+        } else if (department !== 'All' && item.departmentId !== department) {
+          return false
+        }
+        return `${item.name} ${item.code} ${item.department} ${item.facultyName || ''}`
+          .toLowerCase()
+          .includes(query.toLowerCase())
+      }),
+    [programs, query, type, status, faculty, department],
   )
 
   const stats = useMemo(() => {
@@ -52,6 +80,8 @@ export function AdminPrograms({
     setQuery('')
     setType('All')
     setStatus('All')
+    setFaculty('All')
+    setDepartment('All')
   }
 
   return (
@@ -73,6 +103,7 @@ export function AdminPrograms({
             + Create Program
           </button>
         </PageHeader>
+        {showAcademicsNav ? <AcademicsSubNav /> : null}
         {loadError ? <Notice tone="error">{loadError}</Notice> : null}
         {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
         <StatGrid className="student-admin-stats program-stats" items={stats} />
@@ -88,6 +119,31 @@ export function AdminPrograms({
             <option>Bachelor Degree</option>
             <option>Diploma</option>
             <option>Short Course</option>
+          </select>
+          <select
+            value={faculty}
+            onChange={(event) => setFaculty(event.target.value)}
+            aria-label="Filter by faculty"
+          >
+            <option value="All">All Faculties</option>
+            {facultyOptions.map(([id, label]) => (
+              <option key={id} value={id}>
+                {label}
+              </option>
+            ))}
+          </select>
+          <select
+            value={department}
+            onChange={(event) => setDepartment(event.target.value)}
+            aria-label="Filter by department"
+          >
+            <option value="All">All Departments</option>
+            <option value="Unassigned">Unassigned</option>
+            {departments.map((item) => (
+              <option key={item.id} value={item.id}>
+                {item.code} — {item.name}
+              </option>
+            ))}
           </select>
           <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
             <option>All</option>
@@ -133,7 +189,10 @@ export function AdminPrograms({
                         <StatusBadge status={item.status} />
                       </td>
                       <td>
-                        <Link className="text-link" href={`/admin/programs/${encodeURIComponent(item.code)}`}>
+                        <Link
+                          className="text-link"
+                          href={`/admin/academics/programs/${encodeURIComponent(item.code)}`}
+                        >
                           View
                         </Link>
                         <button
@@ -170,7 +229,10 @@ export function AdminPrograms({
                     {item.students} students · {item.units} courses/modules
                   </small>
                   <div>
-                    <Link className="text-link" href={`/admin/programs/${encodeURIComponent(item.code)}`}>
+                    <Link
+                      className="text-link"
+                      href={`/admin/academics/programs/${encodeURIComponent(item.code)}`}
+                    >
                       View
                     </Link>
                     <button
@@ -210,6 +272,7 @@ export function AdminPrograms({
         {modal ? (
           <ProgramFormModal
             program={modal.program}
+            departments={departments}
             onClose={() => setModal(null)}
             onSaved={(result) => {
               setModal(null)

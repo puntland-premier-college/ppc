@@ -90,6 +90,8 @@ type ValidatedProgramFields = {
   description: string | null
   duration: string | null
   status: "active" | "inactive" | "archived"
+  /** Empty string means Unassigned (null). */
+  departmentId: string | null
 }
 
 function validateSharedFields(
@@ -102,6 +104,8 @@ function validateSharedFields(
   const description = trimOrNull(str(formData, "description"))
   const duration = trimOrNull(str(formData, "duration"))
   const status = toDbProgramStatus(str(formData, "status"))
+  const departmentRaw = str(formData, "departmentId").trim()
+  const departmentId = departmentRaw.length === 0 ? null : departmentRaw
 
   if (name.length < 2) {
     return {
@@ -136,8 +140,52 @@ function validateSharedFields(
 
   return {
     ok: true,
-    fields: { name, programType, description, duration, status },
+    fields: { name, programType, description, duration, status, departmentId },
   }
+}
+
+async function assertActiveDepartment(
+  supabase: SupabaseClient,
+  departmentId: string | null,
+): Promise<ProgramMutationResult | null> {
+  if (!departmentId) return null
+  const { data, error } = await supabase
+    .from("departments")
+    .select("id, status")
+    .eq("id", departmentId)
+    .maybeSingle()
+  if (error) {
+    const msg = (error.message ?? "").toLowerCase()
+    if (
+      msg.includes("could not find the table") ||
+      msg.includes("schema cache") ||
+      error.code === "42P01" ||
+      error.code === "PGRST205"
+    ) {
+      return {
+        ok: false,
+        code: "validation",
+        message:
+          "Departments are not available yet. Leave department Unassigned until Phase 2 migrations are applied.",
+      }
+    }
+    return mapWriteError(error)
+  }
+  if (!data) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "Selected department was not found.",
+    }
+  }
+  if (String(data.status) !== "active") {
+    return {
+      ok: false,
+      code: "validation",
+      message: "Assign programs only to an active department.",
+    }
+  }
+  return null
 }
 
 /**
@@ -165,10 +213,22 @@ export async function runCreateProgram(
   const validated = validateSharedFields(formData)
   if (!validated.ok) return validated.result
 
-  const { name, programType, description, duration, status } = validated.fields
+  const { name, programType, description, duration, status, departmentId } =
+    validated.fields
+
+  if (!departmentId) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "Select an active department for this program.",
+    }
+  }
 
   try {
     const supabase = await resolveClient(deps)
+    const departmentError = await assertActiveDepartment(supabase, departmentId)
+    if (departmentError) return departmentError
+
     const { data: existing, error: lookupError } = await supabase
       .from("programs")
       .select("code")
@@ -193,9 +253,12 @@ export async function runCreateProgram(
       description,
       duration,
       status,
+      department_id: departmentId,
     })
 
-    if (error) return mapWriteError(error)
+    if (error) {
+      return mapWriteError(error)
+    }
 
     return {
       ok: true,
@@ -235,10 +298,14 @@ export async function runUpdateProgram(
   const validated = validateSharedFields(formData)
   if (!validated.ok) return validated.result
 
-  const { name, programType, description, duration, status } = validated.fields
+  const { name, programType, description, duration, status, departmentId } =
+    validated.fields
 
   try {
     const supabase = await resolveClient(deps)
+    const departmentError = await assertActiveDepartment(supabase, departmentId)
+    if (departmentError) return departmentError
+
     const { data: existing, error: lookupError } = await supabase
       .from("programs")
       .select("code")
@@ -256,21 +323,50 @@ export async function runUpdateProgram(
       }
     }
 
+    const payload: Record<string, unknown> = {
+      name,
+      program_type: programType,
+      description,
+      duration,
+      status,
+    }
+    if (formData.has("departmentId")) {
+      payload.department_id = departmentId
+    }
+
     const { error, count } = await supabase
       .from("programs")
-      .update(
-        {
-          name,
-          program_type: programType,
-          description,
-          duration,
-          status,
-        },
-        { count: "exact" },
-      )
+      .update(payload, { count: "exact" })
       .eq("code", code)
 
-    if (error) return mapWriteError(error)
+    if (error) {
+      const msg = (error.message ?? "").toLowerCase()
+      if (msg.includes("department_id")) {
+        const { error: retryError, count: retryCount } = await supabase
+          .from("programs")
+          .update(
+            {
+              name,
+              program_type: programType,
+              description,
+              duration,
+              status,
+            },
+            { count: "exact" },
+          )
+          .eq("code", code)
+        if (retryError) return mapWriteError(retryError)
+        if (retryCount === 0) {
+          return { ok: false, code: "not_found", message: "Program not found." }
+        }
+        return {
+          ok: true,
+          code,
+          message: `Program ${code} updated successfully.`,
+        }
+      }
+      return mapWriteError(error)
+    }
     if (count === 0) {
       return {
         ok: false,

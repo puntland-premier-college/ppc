@@ -37,7 +37,7 @@ describe("student program mappers", () => {
         program_type: "bachelor",
         status: "active",
       },
-      academic_years: { id: "y1", name: "2026-2027", year_number: 1 },
+      academic_years: { id: "y1", name: "2026-2027" },
       semesters: { id: "s1", name: "Semester 1", semester_number: 1 },
       course_enrollments: [{ id: "ce-1", status: "enrolled" }, { id: "ce-2", status: "enrolled" }],
     })
@@ -88,7 +88,7 @@ describe("student program mappers", () => {
         program_type: "diploma",
         status: "active",
       },
-      academic_years: { id: "y1", name: "2026-2027", year_number: 1 },
+      academic_years: { id: "y1", name: "2026-2027" },
       semesters: { id: "s1", name: "Semester One", semester_number: 1 },
       course_enrollments: [],
     })

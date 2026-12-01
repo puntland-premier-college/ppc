@@ -12,9 +12,15 @@ export const metadata = {
 
 export const dynamic = "force-dynamic"
 
-export default async function UpdatePasswordPage() {
+export default async function UpdatePasswordPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ reason?: string }>
+}) {
   const env = readPublicSupabaseEnv()
   const email = env.ok ? await getSignedInEmail() : null
+  const params = await searchParams
+  const firstLogin = params.reason === "first-login"
 
   return (
     <div className="auth-page">
@@ -24,14 +30,18 @@ export default async function UpdatePasswordPage() {
       <main className="auth-main">
         <section className="auth-card">
           <div className="eyebrow orange-text">Puntland Premier College</div>
-          <h1>Update password</h1>
+          <h1>{firstLogin ? "Set a new password" : "Update password"}</h1>
           {!env.ok ? (
             <p className="auth-error" role="alert">
               {env.message}
             </p>
           ) : email ? (
             <>
-              <p>Choose a new password for {email}.</p>
+              <p>
+                {firstLogin
+                  ? `For security, choose a new password before continuing as ${email}.`
+                  : `Choose a new password for ${email}.`}
+              </p>
               <UpdatePasswordForm />
             </>
           ) : (

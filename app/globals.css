@@ -1100,6 +1100,60 @@ a.back-course-link, a.back-link { display: inline-block; }
   }
 }
 
+.not-found-card {
+  text-align: left;
+}
+
+.not-found-code {
+  margin: 4px 0 0;
+  color: var(--orange);
+  font-size: 48px;
+  font-weight: 800;
+  letter-spacing: -0.06em;
+  line-height: 1;
+}
+
+.not-found-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.not-found-actions .button,
+.not-found-actions .outline-button {
+  width: auto;
+  min-width: 140px;
+  text-decoration: none;
+}
+
+.not-found-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+  margin: 18px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.not-found-links a {
+  color: var(--navy);
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.not-found-links a:hover {
+  color: var(--orange);
+}
+
+@media (max-width: 800px) {
+  .not-found-actions .button,
+  .not-found-actions .outline-button {
+    width: 100%;
+  }
+}
+
 .save-notice-error {
   border-color: #e3b6b0;
   background: #fbf1ef;
@@ -2611,4 +2665,191 @@ a.back-course-link, a.back-link { display: inline-block; }
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 10px 14px;
+}
+
+/* Course catalog form/detail thumbnails */
+.course-thumbnail-preview,
+.course-detail-thumbnail {
+  display: block;
+  width: 96px;
+  height: 96px;
+  object-fit: cover;
+  border: 1px solid var(--line);
+  margin-top: 8px;
+  background: #fff;
+}
+.course-detail-thumbnail {
+  width: 72px;
+  height: 72px;
+  flex: none;
+}
+.course-list-blurb {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+  margin-top: 4px;
+  font-weight: 400;
+}
+
+/* Admin student admission registration wizard */
+.admission-registration-page { max-width: 1680px; }
+.admission-progress {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0 0 16px;
+  padding: 0;
+  list-style: none;
+}
+.admission-progress-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 1px solid var(--line);
+  background: #fff;
+  padding: 10px 12px;
+  min-height: 52px;
+}
+.admission-progress-item.is-current {
+  border-color: var(--navy);
+}
+.admission-progress-item.is-done {
+  border-color: #9fb8a8;
+  background: #f4faf6;
+}
+.admission-progress-index {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  flex: none;
+  border-radius: 50%;
+  background: var(--navy);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+}
+.admission-progress-item.is-upcoming .admission-progress-index {
+  background: #9aa8b5;
+}
+.admission-progress-label {
+  color: var(--navy);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.admission-step-card {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 18px 20px 20px;
+}
+.admission-step-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.admission-step-heading h2 {
+  color: var(--navy);
+  font-size: 20px;
+  margin: 0;
+}
+.admission-step-heading p {
+  color: var(--muted);
+  font-size: 12px;
+  margin: 0;
+}
+.admission-form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 14px;
+}
+.admission-span-2 { grid-column: 1 / -1; }
+.admission-checkbox {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+  color: var(--navy);
+}
+.admission-checkbox input { width: auto; }
+.admission-nav-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  justify-content: flex-end;
+  margin-top: 18px;
+}
+.admission-documents {
+  display: grid;
+  gap: 10px;
+}
+.admission-document-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+}
+.admission-document-actions {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+.admission-file-button { cursor: pointer; }
+.admission-review {
+  display: grid;
+  gap: 12px;
+}
+.admission-review-section {
+  border: 1px solid var(--line);
+  padding: 12px 14px;
+}
+.admission-review-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.admission-review-heading h3 {
+  margin: 0;
+  color: var(--navy);
+  font-size: 15px;
+}
+.admission-review-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px 14px;
+  margin: 0;
+}
+.admission-review-grid dt {
+  color: var(--muted);
+  font-size: 11px;
+  margin: 0 0 2px;
+}
+.admission-review-grid dd {
+  margin: 0;
+  color: var(--navy);
+  font-size: 13px;
+  font-weight: 600;
+}
+.admission-review-docs {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--navy);
+  font-size: 13px;
+}
+.admission-success-panel {
+  background: #fff;
+  border: 1px solid var(--line);
+  padding: 18px 20px;
+}
+@media (max-width: 900px) {
+  .admission-progress { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .admission-form-grid,
+  .admission-review-grid { grid-template-columns: 1fr; }
+  .admission-document-row { flex-direction: column; align-items: flex-start; }
 }

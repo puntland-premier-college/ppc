@@ -183,16 +183,20 @@ export async function listMissingCourseEnrollmentGaps(): Promise<CourseEnrollmen
           id,
           status,
           semester_id,
+          program_id,
           courses!inner (
             id,
             code,
             title
           ),
+          programs!inner (
+            id,
+            code
+          ),
           semesters!inner (
             id,
             academic_years!inner (
-              id,
-              program_id
+              id
             )
           )
         `,
@@ -276,26 +280,19 @@ export async function listMissingCourseEnrollmentGaps(): Promise<CourseEnrollmen
       )
       const semester = firstObj(
         record.semesters as
-          | {
-              id?: string
-              academic_years?:
-                | { id?: string; program_id?: string }
-                | { id?: string; program_id?: string }[]
-                | null
-            }
-          | {
-              id?: string
-              academic_years?:
-                | { id?: string; program_id?: string }
-                | { id?: string; program_id?: string }[]
-                | null
-            }[]
+          | { id?: string }
+          | { id?: string }[]
           | null,
       )
-      const year = firstObj(semester?.academic_years ?? null)
+      const program = firstObj(
+        record.programs as
+          | { id?: string; code?: string }
+          | { id?: string; code?: string }[]
+          | null,
+      )
       const offeringId = String(record.id ?? "")
       const semesterId = String(record.semester_id ?? semester?.id ?? "")
-      const programId = String(year?.program_id ?? "")
+      const programId = String(record.program_id ?? program?.id ?? "")
       const courseId = String(course?.id ?? "")
       if (!offeringId || !semesterId || !programId || !courseId) continue
 

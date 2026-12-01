@@ -189,6 +189,7 @@ export function adminPortalSession(): PortalSession {
     roles: ["admin"],
     displayName: "E2E Admin",
     initials: "EA",
+    mustChangePassword: false,
   }
 }
 
@@ -201,6 +202,7 @@ export function nonAdminPortalSession(
     roles: [role],
     displayName: `E2E ${role}`,
     initials: "E2",
+    mustChangePassword: false,
   }
 }
 

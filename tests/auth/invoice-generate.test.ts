@@ -20,6 +20,7 @@ function session(
     roles,
     displayName: "Admin",
     initials: "A",
+    mustChangePassword: false,
   }
 }
 

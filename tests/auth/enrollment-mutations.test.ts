@@ -25,6 +25,7 @@ function session(
     roles,
     displayName: "Admin",
     initials: "A",
+    mustChangePassword: false,
   }
 }
 
@@ -60,6 +61,26 @@ type MockState = {
 function createMockSessionClient(state: MockState) {
   return {
     from(table: string) {
+      if (table === "admission_records") {
+        // Default: no registered admission linked to the enrollment.
+        const terminal = {
+          maybeSingle: async () => ({ data: null, error: null }),
+        }
+        const chain = {
+          eq() {
+            return chain
+          },
+          limit() {
+            return terminal
+          },
+          maybeSingle: terminal.maybeSingle,
+        }
+        return {
+          select() {
+            return chain
+          },
+        }
+      }
       if (table === "programs") {
         return {
           select() {
@@ -146,16 +167,15 @@ function createMockSessionClient(state: MockState) {
                 id: row.id,
                 status: row.status,
                 semester_id: row.semester_id,
+                program_id: row.program_id,
+                programs: {
+                  id: row.program_id,
+                  program_type: state.program?.program_type ?? "diploma",
+                },
                 semesters: {
                   id: row.semester_id,
                   academic_years: {
                     id: "year-1",
-                    program_id: row.program_id,
-                    programs: {
-                      id: row.program_id,
-                      program_type:
-                        state.program?.program_type ?? "diploma",
-                    },
                   },
                 },
               }))

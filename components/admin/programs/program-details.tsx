@@ -1,66 +1,47 @@
 'use client'
 
-import { Award, CalendarDays, ChevronDown } from 'lucide-react'
+import { Award } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
-import { AddProgramCourseModal } from '@/components/admin/programs/add-program-course-modal'
+import { ProgramCurriculumPanel } from '@/components/admin/programs/program-curriculum-panel'
 import { ProgramFormModal } from '@/components/admin/programs/program-form-modal'
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { updateProgram } from '@/lib/admin/program-actions'
-import type { ProgramEnrollmentBreakdown } from '@/lib/admin/programs'
-import { getProgramStructure, getShortCourseStructure, getStructureCourseName } from '@/data/programs'
-import { resolveInstructorDisplayName } from '@/data/resolve'
-import type { AcademicYear, Program } from '@/types'
+import type { AdminProgramCourse } from '@/lib/admin/program-courses'
+import type {
+  ProgramDepartmentOption,
+  ProgramEnrollmentBreakdown,
+} from '@/lib/admin/programs'
+import { getShortCourseStructure } from '@/data/programs'
+import type { Program } from '@/types'
 
 export function AdminProgramDetails({
   program,
   enrollment,
+  departments = [],
+  curriculum = [],
+  curriculumCatalog = [],
+  curriculumUnavailable = null,
 }: {
   program: Program
   enrollment: ProgramEnrollmentBreakdown
+  departments?: ProgramDepartmentOption[]
+  curriculum?: AdminProgramCourse[]
+  curriculumCatalog?: Array<{ id: string; code: string; title: string }>
+  curriculumUnavailable?: string | null
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const shortModules = getShortCourseStructure(program.code)
-  const [years, setYears] = useState<AcademicYear[]>(
-    program.type === 'Short Course' ? [] : getProgramStructure(program.code),
-  )
-  const [expanded, setExpanded] = useState<string[]>(
-    program.type === 'Short Course' ? [] : getProgramStructure(program.code).slice(0, 2).map((year) => year.id),
-  )
   const [moduleOpen, setModuleOpen] = useState(false)
-  const [courseOpen, setCourseOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
   const [archive, setArchive] = useState(false)
-
-  const toggle = (key: string) =>
-    setExpanded((current) =>
-      current.includes(key) ? current.filter((item) => item !== key) : [...current, key],
-    )
-
-  const addYear = () => {
-    setYears((current) => {
-      const nextNumber = current.length + 1
-      return [
-        ...current,
-        {
-          id: `${program.code}-Y${nextNumber}`,
-          name: `Year ${nextNumber}`,
-          semesters: [
-            { id: `${program.code}-Y${nextNumber}-S1`, name: 'Semester 1', courses: [] },
-            { id: `${program.code}-Y${nextNumber}-S2`, name: 'Semester 2', courses: [] },
-          ],
-        },
-      ]
-    })
-    setNotice({ tone: 'success', text: 'Academic year added locally (structure not persisted yet).' })
-  }
 
   function handleArchive() {
     const formData = new FormData()
@@ -70,6 +51,7 @@ export function AdminProgramDetails({
     formData.set('description', program.description || '')
     formData.set('duration', program.duration === '—' ? '' : program.duration)
     formData.set('status', 'Archived')
+    formData.set('departmentId', program.departmentId || '')
 
     startTransition(async () => {
       const result = await updateProgram(formData)
@@ -88,10 +70,18 @@ export function AdminProgramDetails({
     program.description?.trim() ||
     `This ${program.type.toLowerCase()} (${program.code}) is managed in the PPC academic catalog.`
 
+  const orgLine = [
+    program.facultyName ? `Faculty: ${program.facultyName}` : null,
+    program.department !== 'Unassigned' ? `Department: ${program.department}` : 'Department: Unassigned',
+    program.duration,
+  ]
+    .filter(Boolean)
+    .join(' · ')
+
   return (
     <>
       <section className="dashboard-content program-details-page">
-        <Link className="back-course-link" href="/admin/programs">
+        <Link className="back-course-link" href="/admin/academics/programs">
           ← Back to Programs
         </Link>
         <header className="program-detail-hero">
@@ -100,9 +90,7 @@ export function AdminProgramDetails({
               {program.type} · {program.code}
             </div>
             <h1>{program.name}</h1>
-            <p>
-              {program.department} · {program.duration}
-            </p>
+            <p>{orgLine}</p>
             <StatusBadge status={program.status} />
           </div>
           <div className="program-detail-actions">
@@ -131,7 +119,7 @@ export function AdminProgramDetails({
             { label: 'Total Students', value: String(enrollment.total) },
             { label: 'Active Students', value: String(enrollment.active) },
             { label: 'Completed Students', value: String(enrollment.completed) },
-            { label: 'Pending Enrollment', value: String(enrollment.pending) },
+            { label: 'Curriculum Courses', value: String(curriculum.length) },
           ]}
         />
         <div className="program-overview-panel admin-panel">
@@ -139,6 +127,14 @@ export function AdminProgramDetails({
           <h2>Program Overview</h2>
           <p>{overview}</p>
         </div>
+        {program.id ? (
+          <ProgramCurriculumPanel
+            programId={program.id}
+            items={curriculum}
+            catalog={curriculumCatalog}
+            unavailableMessage={curriculumUnavailable}
+          />
+        ) : null}
         {program.type === 'Short Course' ? (
           <section className="structure-panel short-structure-panel">
             <div className="structure-heading">
@@ -170,9 +166,6 @@ export function AdminProgramDetails({
                     {module.lessons} lessons · {module.status}
                   </span>
                 </div>
-                <button className="text-link" type="button">
-                  View Lessons
-                </button>
               </div>
             ))}
             <div className="certificate-row">
@@ -188,8 +181,8 @@ export function AdminProgramDetails({
                 <div className="eyebrow orange-text">Learning structure</div>
                 <h2>Add Module</h2>
                 <p className="modal-muted">
-                  Module structure is not persisted to the database yet. Program catalog fields (name, type, status) are
-                  managed via Edit Program.
+                  Module structure is not persisted to the database yet. Program catalog fields are managed via Edit
+                  Program. Curriculum courses above are persisted.
                 </p>
                 <div className="modal-actions">
                   <button className="button" type="button" onClick={() => setModuleOpen(false)}>
@@ -199,108 +192,11 @@ export function AdminProgramDetails({
               </Modal>
             ) : null}
           </section>
-        ) : (
-          <section className="structure-panel academic-structure-panel">
-            <div className="structure-heading">
-              <div>
-                <div className="eyebrow">Academic structure</div>
-                <h2>Program → Academic Year → Semester → Courses → Lessons</h2>
-              </div>
-            </div>
-            {years.length ? (
-              years.map((year) => (
-                <div className="academic-year-block" key={year.id}>
-                  <button
-                    className="academic-year-heading"
-                    type="button"
-                    onClick={() => toggle(year.id)}
-                    aria-expanded={expanded.includes(year.id)}
-                  >
-                    <span>
-                      <ChevronDown className={expanded.includes(year.id) ? 'rotate-chevron' : ''} />
-                      <strong>{year.name}</strong>
-                    </span>
-                    <small>
-                      {year.semesters.length} semesters ·{' '}
-                      {year.semesters.reduce((sum, semester) => sum + semester.courses.length, 0)} courses
-                    </small>
-                  </button>
-                  {expanded.includes(year.id) && (
-                    <div className="semester-list">
-                      {year.semesters.map((semester) => (
-                        <div className="semester-block" key={semester.id}>
-                          <div className="semester-heading">
-                            <div>
-                              <strong>{semester.name}</strong>
-                              <span>{semester.courses.length} courses · Active</span>
-                            </div>
-                            <div>
-                              <button className="text-link" type="button">
-                                View
-                              </button>
-                              <button className="text-link" type="button">
-                                Edit
-                              </button>
-                              <button className="text-link" type="button" onClick={() => setCourseOpen(true)}>
-                                + Add Course
-                              </button>
-                            </div>
-                          </div>
-                          {semester.courses.length ? (
-                            semester.courses.map((course) => (
-                              <div className="structure-course-row" key={course.courseCode}>
-                                <span className="course-code-badge">{course.courseCode}</span>
-                                <div>
-                                  <strong>{getStructureCourseName(course.courseCode)}</strong>
-                                  <span>
-                                    {resolveInstructorDisplayName(course.instructorId)} · {course.credits} credits ·
-                                    Lessons
-                                  </span>
-                                </div>
-                                <span className="student-status active">Active</span>
-                              </div>
-                            ))
-                          ) : (
-                            <div className="structure-empty">
-                              <p>No courses assigned</p>
-                              <button className="text-link" type="button" onClick={() => setCourseOpen(true)}>
-                                + Add Course
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              ))
-            ) : (
-              <div className="managed-student-empty compact">
-                <CalendarDays />
-                <h2>No academic years yet</h2>
-                <p>Add an academic year to begin structuring this program.</p>
-                <button className="button" type="button" onClick={addYear}>
-                  + Add Academic Year
-                </button>
-              </div>
-            )}
-            <button className="outline-button add-year-button" type="button" onClick={addYear}>
-              + Add Academic Year
-            </button>
-            {courseOpen ? (
-              <AddProgramCourseModal
-                onClose={() => setCourseOpen(false)}
-                onSaved={() => {
-                  setCourseOpen(false)
-                  setNotice({ tone: 'success', text: 'Course assigned locally (structure not persisted yet).' })
-                }}
-              />
-            ) : null}
-          </section>
-        )}
+        ) : null}
         {editOpen ? (
           <ProgramFormModal
             program={program}
+            departments={departments}
             onClose={() => setEditOpen(false)}
             onSaved={(result) => {
               setEditOpen(false)

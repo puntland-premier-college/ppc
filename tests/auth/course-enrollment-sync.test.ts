@@ -31,15 +31,15 @@ function nestOffering(row: Offering) {
     id: row.id,
     status: row.status,
     semester_id: row.semester_id,
+    program_id: row.program_id,
+    programs: {
+      id: row.program_id,
+      program_type: row.program_type ?? "diploma",
+    },
     semesters: {
       id: row.semester_id,
       academic_years: {
         id: "year-1",
-        program_id: row.program_id,
-        programs: {
-          id: row.program_id,
-          program_type: row.program_type ?? "diploma",
-        },
       },
     },
   }

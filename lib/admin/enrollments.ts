@@ -36,15 +36,14 @@ export type EnrollmentFormOptions = {
   academicYears: Array<{
     id: string
     name: string
+    /** Global years are offered under every program (same id, per-program row). */
     programId: string
     programCode: string
-    yearNumber: number
   }>
   semesters: Array<{
     id: string
     name: string
     academicYearId: string
-    programCode: string
     semesterNumber: number
   }>
 }
@@ -468,32 +467,13 @@ export async function loadEnrollmentFormOptions(): Promise<AdminEnrollmentFormOp
         .from("programs")
         .select("id, code, name, program_type, status")
         .order("code", { ascending: true }),
-      supabase.from("academic_years").select(
-        `
-          id,
-          name,
-          year_number,
-          program_id,
-          programs!inner (
-            id,
-            code
-          )
-        `,
-      ),
-      supabase.from("semesters").select(
-        `
-          id,
-          name,
-          semester_number,
-          academic_year_id,
-          academic_years!inner (
-            id,
-            programs!inner (
-              code
-            )
-          )
-        `,
-      ),
+      supabase
+        .from("academic_years")
+        .select("id, name")
+        .order("name", { ascending: true }),
+      supabase
+        .from("semesters")
+        .select("id, name, semester_number, academic_year_id"),
     ])
 
     if (
@@ -534,45 +514,31 @@ export async function loadEnrollmentFormOptions(): Promise<AdminEnrollmentFormOp
 
     const academicYears: EnrollmentFormOptions["academicYears"] = []
     for (const row of yearsRes.data ?? []) {
-      const program = firstObj(
-        (row as { programs?: { id?: string; code?: string } | { id?: string; code?: string }[] })
-          .programs,
-      )
-      if (!program) continue
-      academicYears.push({
-        id: String((row as { id?: string }).id ?? ""),
-        name: String((row as { name?: string }).name ?? ""),
-        programId: String(
-          (row as { program_id?: string }).program_id ?? program.id ?? "",
-        ),
-        programCode: String(program.code ?? ""),
-        yearNumber: Number((row as { year_number?: number }).year_number ?? 0),
-      })
+      // academic_years is global: expose each year under every program so the
+      // existing program → year picker keeps working.
+      for (const program of programs) {
+        academicYears.push({
+          id: String((row as { id?: string }).id ?? ""),
+          name: String((row as { name?: string }).name ?? ""),
+          programId: program.id,
+          programCode: program.code,
+        })
+      }
     }
     academicYears.sort((a, b) => {
       const byProgram = a.programCode.localeCompare(b.programCode)
       if (byProgram !== 0) return byProgram
-      return a.yearNumber - b.yearNumber
+      return a.name.localeCompare(b.name)
     })
 
     const semesters: EnrollmentFormOptions["semesters"] = []
     for (const row of semestersRes.data ?? []) {
-      const year = firstObj(
-        (row as {
-          academic_years?:
-            | { id?: string; programs?: { code?: string } | { code?: string }[] }
-            | { id?: string; programs?: { code?: string } | { code?: string }[] }[]
-        }).academic_years,
-      )
-      if (!year) continue
-      const program = firstObj(year.programs)
       semesters.push({
         id: String((row as { id?: string }).id ?? ""),
         name: String((row as { name?: string }).name ?? ""),
         academicYearId: String(
-          (row as { academic_year_id?: string }).academic_year_id ?? year.id ?? "",
+          (row as { academic_year_id?: string }).academic_year_id ?? "",
         ),
-        programCode: String(program?.code ?? ""),
         semesterNumber: Number(
           (row as { semester_number?: number }).semester_number ?? 0,
         ),

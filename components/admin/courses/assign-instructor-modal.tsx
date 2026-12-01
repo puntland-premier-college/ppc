@@ -31,11 +31,11 @@ export function AssignInstructorModal({
   const [academicYearId, setAcademicYearId] = useState(course.academicYearId || '')
   const [semesterId, setSemesterId] = useState(course.semesterId || '')
 
+  const selectedProgramId =
+    options.programs.find((item) => item.code === programCode)?.id ?? ''
+
   const programYears = useMemo(
-    () =>
-      options.academicYears.filter((item) =>
-        programCode ? item.programCode === programCode : false,
-      ),
+    () => (programCode ? options.academicYears : []),
     [options.academicYears, programCode],
   )
 
@@ -105,11 +105,12 @@ export function AssignInstructorModal({
                 >
                   <option value="">Select program</option>
                   {options.programs.map((item) => (
-                    <option key={item.code} value={item.code}>
+                    <option key={item.id} value={item.code}>
                       {item.name} ({item.code})
                     </option>
                   ))}
                 </select>
+                <input type="hidden" name="programId" value={selectedProgramId} />
               </label>
               <label>
                 Academic Year

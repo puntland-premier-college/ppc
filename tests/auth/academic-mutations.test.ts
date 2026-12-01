@@ -23,11 +23,14 @@ function session(
     roles,
     displayName: "Admin",
     initials: "A",
+    mustChangePassword: false,
   }
 }
 
 type MockState = {
   existing?: { id: string } | null
+  /** Rows returned by list selects (e.g. duplicate-name checks). */
+  listRows?: Array<{ id: string; name: string }>
   writeError?: { code?: string; message?: string } | null
   updateCount?: number
   inserts: Record<string, unknown>[]
@@ -42,12 +45,16 @@ function createMockClient(table: "academic_years" | "semesters", state: MockStat
         select() {
           return {
             eq() {
-              return {
+              const listResult = Promise.resolve({
+                data: state.listRows ?? [],
+                error: null,
+              })
+              return Object.assign(listResult, {
                 maybeSingle: async () => ({
                   data: state.existing ?? null,
                   error: null,
                 }),
-              }
+              })
             },
           }
         },
@@ -89,10 +96,8 @@ function createMockClient(table: "academic_years" | "semesters", state: MockStat
 function yearForm(overrides: Record<string, string> = {}): FormData {
   const fd = new FormData()
   const values = {
-    programId: "prog-1",
     name: "2026–2027",
-    yearNumber: "1",
-    status: "Active",
+    status: "Upcoming",
     ...overrides,
   }
   for (const [k, v] of Object.entries(values)) fd.set(k, v)
@@ -130,14 +135,14 @@ describe("academic mutations", () => {
     })
     expect(result.ok).toBe(true)
     expect(state.inserts[0]).toMatchObject({
-      program_id: "prog-1",
       name: "2026–2027",
-      year_number: 1,
-      status: "inactive",
+      status: "upcoming",
     })
+    expect(state.inserts[0]).not.toHaveProperty("program_id")
+    expect(state.inserts[0]).not.toHaveProperty("year_number")
   })
 
-  it("maps unique year_number conflict", async () => {
+  it("maps unique academic year label conflict", async () => {
     const state: MockState = {
       inserts: [],
       updates: [],
@@ -166,6 +171,41 @@ describe("academic mutations", () => {
       semester_number: 1,
       status: "active",
     })
+  })
+
+  it("rejects duplicate semester names within the same academic year", async () => {
+    const state: MockState = {
+      inserts: [],
+      updates: [],
+      listRows: [{ id: "sem-existing", name: "Semester 1" }],
+    }
+    const result = await runCreateSemester(semesterForm(), {
+      loadSession: async () => session(["admin"]),
+      createSessionClient: async () =>
+        createMockClient("semesters", state) as never,
+    })
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.code).toBe("duplicate")
+      expect(result.message).toMatch(/already has a semester with that name/i)
+    }
+    expect(state.inserts).toHaveLength(0)
+  })
+
+  it("rejects semester end date on or before start date", async () => {
+    const result = await runCreateSemester(
+      semesterForm({ startDate: "2027-01-01", endDate: "2026-09-01" }),
+      {
+        loadSession: async () => session(["admin"]),
+        createSessionClient: async () =>
+          createMockClient("semesters", { inserts: [], updates: [] }) as never,
+      },
+    )
+    expect(result.ok).toBe(false)
+    if (!result.ok) {
+      expect(result.code).toBe("validation")
+      expect(result.message).toMatch(/End date/i)
+    }
   })
 
   it("updates semester without delete path", async () => {
@@ -208,12 +248,18 @@ describe("academic mutations", () => {
       (item) => item.label === "Academic Management",
     )
     expect(academic?.children?.map((c) => c.href)).toEqual([
-      "/admin/academic/years",
+      "/admin/academics/faculties",
+      "/admin/academics/departments",
+      "/admin/academics/programs",
+      "/admin/academics/academic-years",
       "/admin/academic/semesters",
     ])
     expect(
-      isNavGroupActive("/admin/academic/years", academic!, "/admin"),
+      isNavGroupActive("/admin/academics/academic-years", academic!, "/admin"),
     ).toBe(true)
+    expect(isNavGroupActive("/admin/academics/programs", academic!, "/admin")).toBe(
+      true,
+    )
   })
 
   it("course form keeps dependent year/semester selection", () => {
@@ -226,14 +272,26 @@ describe("academic mutations", () => {
     expect(form).toMatch(/setSemesterId\(''\)/)
   })
 
-  it("schema has no start/end date columns on academic tables", () => {
-    const migration = readFileSync(
+  it("stage2 history is program-scoped; redesign migration makes academic_years global", () => {
+    const stage2 = readFileSync(
       join(ROOT, "supabase/migrations/20261002043346_stage2_academic_structure.sql"),
       "utf8",
     )
-    expect(migration).toMatch(/create table public\.academic_years/)
-    expect(migration).toMatch(/create table public\.semesters/)
-    expect(migration).not.toMatch(/start_date/)
-    expect(migration).not.toMatch(/end_date/)
+    expect(stage2).toMatch(/create table public\.academic_years/)
+    expect(stage2).toMatch(/program_id uuid not null/)
+    expect(stage2).toMatch(/create table public\.semesters/)
+    expect(stage2).not.toMatch(/start_date/)
+    expect(stage2).not.toMatch(/end_date/)
+
+    const redesign = readFileSync(
+      join(ROOT, "supabase/migrations/20261126140100_global_academic_years.sql"),
+      "utf8",
+    )
+    expect(redesign).not.toMatch(/create table public\.global_academic_years/)
+    expect(redesign).toMatch(/alter table public\.academic_years/)
+    expect(redesign).toMatch(/drop column program_id/)
+    expect(redesign).toMatch(/year_number/)
+    expect(redesign).toMatch(/add column start_date date/)
+    expect(redesign).toMatch(/add column end_date date/)
   })
 })

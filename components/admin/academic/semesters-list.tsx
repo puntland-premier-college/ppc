@@ -204,6 +204,7 @@ export function AdminSemesters({
         <SemesterFormModal
           semester={modal.semester}
           years={years}
+          semesters={semesters}
           onClose={() => setModal(null)}
           onSaved={(result) => {
             setModal(null)

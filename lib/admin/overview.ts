@@ -239,11 +239,7 @@ export async function loadAdminOverview(
       supabase.from("course_offerings").select(
         `
           course_id,
-          semesters!inner (
-            academic_years!inner (
-              program_id
-            )
-          )
+          program_id
         `,
       ),
     ])
@@ -316,22 +312,9 @@ export async function loadAdminOverview(
       const seen = new Map<string, Set<string>>()
       for (const row of courseOfferingsResult.data as Array<{
         course_id: string
-        semesters:
-          | { academic_years: { program_id: string } | { program_id: string }[] }
-          | {
-              academic_years: { program_id: string } | { program_id: string }[]
-            }[]
-          | null
+        program_id: string | null
       }>) {
-        const semester = Array.isArray(row.semesters)
-          ? row.semesters[0]
-          : row.semesters
-        const year = semester
-          ? Array.isArray(semester.academic_years)
-            ? semester.academic_years[0]
-            : semester.academic_years
-          : null
-        const programId = year?.program_id
+        const programId = row.program_id
         if (!programId || !row.course_id) continue
         let set = seen.get(programId)
         if (!set) {

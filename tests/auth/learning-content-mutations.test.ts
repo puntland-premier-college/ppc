@@ -27,6 +27,7 @@ function session(
     roles,
     displayName: "User",
     initials: "U",
+    mustChangePassword: false,
   }
 }
 

@@ -38,8 +38,29 @@ export async function updatePassword(_prev: AuthActionState, formData: FormData)
     return { error: "This reset link has expired. Request a new one." }
   }
 
+  const userId =
+    typeof data.claims.sub === "string" ? data.claims.sub.trim() : ""
+  if (!userId) {
+    return { error: "This reset link has expired. Request a new one." }
+  }
+
   const { error } = await supabase.auth.updateUser({ password })
   if (error) return { error: passwordUpdateErrorMessage(error.code) }
+
+  // Password Auth update succeeded. Clear the server-side first-login flag via
+  // privileged client only — authenticated clients/RPCs cannot clear it.
+  const { clearMustChangePasswordForUser } = await import(
+    "@/lib/auth/clear-must-change-password"
+  )
+  const cleared = await clearMustChangePasswordForUser(userId)
+  if (!cleared.ok) {
+    // Password is updated; portal may remain gated until an operator clears the flag.
+    return {
+      error:
+        "Password updated, but the first-login unlock could not be completed. Contact an administrator.",
+    }
+  }
+
   redirect(DEFAULT_AUTH_REDIRECT)
 }
 

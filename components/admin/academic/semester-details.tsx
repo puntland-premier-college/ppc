@@ -12,9 +12,11 @@ import type { AcademicYearOption, AdminSemester } from '@/lib/admin/academic'
 export function AdminSemesterDetails({
   semester,
   years,
+  semesters,
 }: {
   semester: AdminSemester
   years: AcademicYearOption[]
+  semesters: AdminSemester[]
 }) {
   const [edit, setEdit] = useState(false)
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
@@ -66,6 +68,7 @@ export function AdminSemesterDetails({
         <SemesterFormModal
           semester={semester}
           years={years}
+          semesters={semesters}
           onClose={() => setEdit(false)}
           onSaved={(result) => {
             setEdit(false)

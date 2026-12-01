@@ -35,7 +35,62 @@ type ProgramRow = {
   description: string | null
   duration: string | null
   status: string
+  department_id?: string | null
+  departments?:
+    | {
+        id?: string
+        code?: string
+        name?: string
+        faculties?:
+          | { id?: string; code?: string; name?: string }
+          | { id?: string; code?: string; name?: string }[]
+          | null
+      }
+    | {
+        id?: string
+        code?: string
+        name?: string
+        faculties?:
+          | { id?: string; code?: string; name?: string }
+          | { id?: string; code?: string; name?: string }[]
+          | null
+      }[]
+    | null
 }
+
+export type ProgramDepartmentOption = {
+  id: string
+  code: string
+  name: string
+  facultyId: string
+  facultyCode: string
+  facultyName: string
+  status: "Active" | "Inactive"
+}
+
+const PROGRAM_SELECT_WITH_ORG = `
+  id,
+  code,
+  name,
+  program_type,
+  description,
+  duration,
+  status,
+  department_id,
+  departments (
+    id,
+    code,
+    name,
+    faculties (
+      id,
+      code,
+      name
+    )
+  )
+`
+
+const PROGRAM_SELECT_BASE =
+  "id, code, name, program_type, description, duration, status"
 
 export function mapProgramType(db: string): ProgramType {
   switch (db) {
@@ -79,22 +134,96 @@ export function toDbProgramStatus(ui: string): "active" | "inactive" | "archived
   return null
 }
 
+function firstObj<T>(value: T | T[] | null | undefined): T | null {
+  if (!value) return null
+  return Array.isArray(value) ? value[0] ?? null : value
+}
+
 function mapProgramRow(
   row: ProgramRow,
   studentCount: number,
   unitCount: number,
 ): Program {
+  const department = firstObj(row.departments)
+  const faculty = firstObj(department?.faculties ?? null)
+  const hasDepartment = Boolean(row.department_id && department?.name)
   return {
+    id: String(row.id),
     code: row.code,
     name: row.name,
     type: mapProgramType(row.program_type),
-    // No department column in public.programs — keep UI slot empty.
-    department: "—",
+    department: hasDepartment ? String(department?.name) : "Unassigned",
+    departmentId: row.department_id ? String(row.department_id) : null,
+    departmentCode: department?.code ? String(department.code) : null,
+    facultyId: faculty?.id ? String(faculty.id) : null,
+    facultyCode: faculty?.code ? String(faculty.code) : null,
+    facultyName: faculty?.name ? String(faculty.name) : null,
     duration: row.duration?.trim() || "—",
     students: studentCount,
     units: unitCount,
     status: mapProgramStatus(row.status),
     description: row.description?.trim() || undefined,
+  }
+}
+
+function isMissingDepartmentColumn(error: {
+  message?: string
+  code?: string
+} | null): boolean {
+  if (!error) return false
+  const msg = (error.message ?? "").toLowerCase()
+  return (
+    msg.includes("department_id") ||
+    msg.includes("departments") ||
+    msg.includes("schema cache") ||
+    error.code === "PGRST204" ||
+    error.code === "42703"
+  )
+}
+
+export async function listProgramDepartmentOptions(): Promise<
+  ProgramDepartmentOption[]
+> {
+  try {
+    const supabase = await createClient()
+    const { data, error } = await supabase
+      .from("departments")
+      .select(
+        `
+        id,
+        code,
+        name,
+        status,
+        faculty_id,
+        faculties (
+          id,
+          code,
+          name
+        )
+      `,
+      )
+      .eq("status", "active")
+      .order("code", { ascending: true })
+    if (error || !data) return []
+    return data.map((row) => {
+      const faculty = firstObj(
+        row.faculties as
+          | { id?: string; code?: string; name?: string }
+          | { id?: string; code?: string; name?: string }[]
+          | null,
+      )
+      return {
+        id: String(row.id),
+        code: String(row.code),
+        name: String(row.name),
+        facultyId: String(row.faculty_id ?? faculty?.id ?? ""),
+        facultyCode: String(faculty?.code ?? ""),
+        facultyName: String(faculty?.name ?? ""),
+        status: row.status === "active" ? "Active" : "Inactive",
+      }
+    })
+  } catch {
+    return []
   }
 }
 
@@ -139,7 +268,7 @@ function enrollmentBreakdownForProgram(
 
 /**
  * Distinct courses offered under each program via
- * course_offerings → semesters → academic_years.
+ * course_offerings.program_id (academic_years is global).
  */
 async function loadCourseCounts(
   supabase: Awaited<ReturnType<typeof createClient>>,
@@ -148,11 +277,7 @@ async function loadCourseCounts(
   const { data, error } = await supabase.from("course_offerings").select(
     `
       course_id,
-      semesters!inner (
-        academic_years!inner (
-          program_id
-        )
-      )
+      program_id
     `,
   )
   if (error || !data) return counts
@@ -160,20 +285,9 @@ async function loadCourseCounts(
   const seen = new Map<string, Set<string>>()
   for (const row of data as Array<{
     course_id: string
-    semesters:
-      | { academic_years: { program_id: string } | { program_id: string }[] }
-      | { academic_years: { program_id: string } | { program_id: string }[] }[]
-      | null
+    program_id: string | null
   }>) {
-    const semester = Array.isArray(row.semesters)
-      ? row.semesters[0]
-      : row.semesters
-    const year = semester
-      ? Array.isArray(semester.academic_years)
-        ? semester.academic_years[0]
-        : semester.academic_years
-      : null
-    const programId = year?.program_id
+    const programId = row.program_id
     if (!programId || !row.course_id) continue
     let set = seen.get(programId)
     if (!set) {
@@ -191,17 +305,33 @@ async function loadCourseCounts(
 export async function listAdminPrograms(): Promise<AdminProgramsLoadResult> {
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase
+    let data: ProgramRow[] | null = null
+    const withOrg = await supabase
       .from("programs")
-      .select("id, code, name, program_type, description, duration, status")
+      .select(PROGRAM_SELECT_WITH_ORG)
       .order("code", { ascending: true })
 
-    if (error) {
+    if (withOrg.error && isMissingDepartmentColumn(withOrg.error)) {
+      const fallback = await supabase
+        .from("programs")
+        .select(PROGRAM_SELECT_BASE)
+        .order("code", { ascending: true })
+      if (fallback.error) {
+        return {
+          ok: false,
+          message:
+            "Program records could not be loaded. Confirm you are signed in as an admin.",
+        }
+      }
+      data = (fallback.data ?? []) as ProgramRow[]
+    } else if (withOrg.error) {
       return {
         ok: false,
         message:
           "Program records could not be loaded. Confirm you are signed in as an admin.",
       }
+    } else {
+      data = (withOrg.data ?? []) as ProgramRow[]
     }
 
     const [enrollmentRows, courseCounts] = await Promise.all([
@@ -212,7 +342,7 @@ export async function listAdminPrograms(): Promise<AdminProgramsLoadResult> {
 
     const programs = (data ?? []).map((row) =>
       mapProgramRow(
-        row as ProgramRow,
+        row,
         enrollmentCounts.get(row.id) ?? 0,
         courseCounts.get(row.id) ?? 0,
       ),
@@ -232,15 +362,29 @@ export async function getAdminProgramByCode(
 
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase
+    let data: ProgramRow | null = null
+    const withOrg = await supabase
       .from("programs")
-      .select("id, code, name, program_type, description, duration, status")
+      .select(PROGRAM_SELECT_WITH_ORG)
       .eq("code", normalized)
       .maybeSingle()
 
-    if (error) {
+    if (withOrg.error && isMissingDepartmentColumn(withOrg.error)) {
+      const fallback = await supabase
+        .from("programs")
+        .select(PROGRAM_SELECT_BASE)
+        .eq("code", normalized)
+        .maybeSingle()
+      if (fallback.error) {
+        return { ok: false, message: "Program record could not be loaded." }
+      }
+      data = (fallback.data as ProgramRow | null) ?? null
+    } else if (withOrg.error) {
       return { ok: false, message: "Program record could not be loaded." }
+    } else {
+      data = (withOrg.data as ProgramRow | null) ?? null
     }
+
     if (!data) return { ok: false, notFound: true }
 
     const [enrollmentRows, courseCounts] = await Promise.all([
@@ -253,7 +397,7 @@ export async function getAdminProgramByCode(
     return {
       ok: true,
       program: mapProgramRow(
-        data as ProgramRow,
+        data,
         enrollmentCounts.get(data.id) ?? 0,
         courseCounts.get(data.id) ?? 0,
       ),

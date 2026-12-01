@@ -62,7 +62,7 @@ function mapTeachingCourse(
   if (!course) return null
   const semester = asRecord(firstObj(row.semesters))
   const year = asRecord(firstObj(semester?.academic_years))
-  const program = asRecord(firstObj(year?.programs))
+  const program = asRecord(firstObj(row.programs))
 
   const code = String(course.code ?? "")
   if (!code) return null
@@ -106,6 +106,7 @@ const OFFERING_SELECT = `
   course_id,
   semester_id,
   instructor_id,
+  program_id,
   status,
   updated_at,
   courses!inner (
@@ -116,19 +117,18 @@ const OFFERING_SELECT = `
     status,
     updated_at
   ),
+  programs!inner (
+    id,
+    code,
+    name
+  ),
   semesters!inner (
     id,
     name,
     academic_year_id,
     academic_years!inner (
       id,
-      name,
-      program_id,
-      programs!inner (
-        id,
-        code,
-        name
-      )
+      name
     )
   )
 `

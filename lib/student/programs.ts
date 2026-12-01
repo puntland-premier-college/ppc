@@ -26,7 +26,6 @@ type NestedProgram = {
 type NestedYear = {
   id?: string
   name?: string
-  year_number?: number
   status?: string
 }
 
@@ -189,7 +188,6 @@ const STUDENT_PROGRAMS_SELECT = `
   academic_years (
     id,
     name,
-    year_number,
     status
   ),
   semesters (

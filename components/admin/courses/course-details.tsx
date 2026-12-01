@@ -11,6 +11,10 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
+import {
+  mapCourseLevelLabel,
+  mapCourseTypeLabel,
+} from '@/lib/admin/course-catalog-fields'
 import { updateCourse } from '@/lib/admin/course-actions'
 import type { CourseFormOptions } from '@/lib/admin/courses'
 import { summarizeLearningContent } from '@/lib/learning/content-shared'
@@ -64,14 +68,24 @@ export function AdminCourseDetails({
         </Link>
         <header className="admin-student-detail-header">
           <div className="admin-student-identity">
-            <span className="course-code-large">{course.code}</span>
+            {course.thumbnailUrl ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img
+                src={course.thumbnailUrl}
+                alt=""
+                className="course-detail-thumbnail"
+              />
+            ) : (
+              <span className="course-code-large">{course.code}</span>
+            )}
             <div>
               <div className="eyebrow orange-text">Course profile</div>
               <h1>{course.name}</h1>
               <p>
-                {course.code} · {course.programName || '—'} · {course.placement}
+                {course.code} · {mapCourseLevelLabel(course.level)} ·{' '}
+                {mapCourseTypeLabel(course.courseType)} · {course.programName || '—'}
               </p>
-              <StatusBadge status={course.status} />
+              <StatusBadge status={course.status === 'Draft' ? 'Inactive' : course.status} />
             </div>
           </div>
           <div className="admin-course-actions">
@@ -127,6 +141,24 @@ export function AdminCourseDetails({
                   <strong>{course.programName || '—'}</strong>
                 </div>
                 <div>
+                  <span>Level</span>
+                  <strong>{mapCourseLevelLabel(course.level)}</strong>
+                </div>
+                <div>
+                  <span>Type</span>
+                  <strong>{mapCourseTypeLabel(course.courseType)}</strong>
+                </div>
+                <div>
+                  <span>Language</span>
+                  <strong>{course.language || '—'}</strong>
+                </div>
+                <div>
+                  <span>Duration</span>
+                  <strong>
+                    {course.durationWeeks != null ? `${course.durationWeeks} weeks` : '—'}
+                  </strong>
+                </div>
+                <div>
                   <span>Academic placement</span>
                   <strong>{course.placement}</strong>
                 </div>
@@ -136,9 +168,14 @@ export function AdminCourseDetails({
                 </div>
                 <div>
                   <span>Status</span>
-                  <strong>{course.status}</strong>
+                  <strong>{course.status === 'Draft' ? 'Inactive' : course.status}</strong>
                 </div>
               </div>
+              {course.shortDescription ? (
+                <p className="panel-muted">
+                  <strong>Summary:</strong> {course.shortDescription}
+                </p>
+              ) : null}
               {course.description ? <p className="panel-muted">{course.description}</p> : null}
             </section>
             <CourseContentEditor

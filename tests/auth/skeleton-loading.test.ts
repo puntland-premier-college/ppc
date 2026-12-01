@@ -74,12 +74,16 @@ describe("granular skeleton loading", () => {
   })
 
   it("wraps admin programs pages in Suspense with programs skeletons", () => {
-    const programs = readFileSync(
+    const programsRedirect = readFileSync(
       join(ROOT, "app/admin/programs/page.tsx"),
       "utf8",
     )
+    const programs = readFileSync(
+      join(ROOT, "app/admin/academics/programs/page.tsx"),
+      "utf8",
+    )
     const programDetail = readFileSync(
-      join(ROOT, "app/admin/programs/[programCode]/page.tsx"),
+      join(ROOT, "app/admin/academics/programs/[programCode]/page.tsx"),
       "utf8",
     )
     const composed = readFileSync(
@@ -87,6 +91,7 @@ describe("granular skeleton loading", () => {
       "utf8",
     )
 
+    expect(programsRedirect).toMatch(/redirect\(["']\/admin\/academics\/programs["']\)/)
     expect(programs).toMatch(/Suspense/)
     expect(programs).toMatch(/AdminManagedListSkeleton kind="programs"/)
     expect(programs).toMatch(/listAdminPrograms/)
@@ -98,8 +103,12 @@ describe("granular skeleton loading", () => {
   })
 
   it("wraps admin academic management pages in Suspense with skeletons", () => {
-    const years = readFileSync(
+    const yearsRedirect = readFileSync(
       join(ROOT, "app/admin/academic/years/page.tsx"),
+      "utf8",
+    )
+    const globalYears = readFileSync(
+      join(ROOT, "app/admin/academics/academic-years/page.tsx"),
       "utf8",
     )
     const semesters = readFileSync(
@@ -110,8 +119,9 @@ describe("granular skeleton loading", () => {
       join(ROOT, "components/shared/skeletons.tsx"),
       "utf8",
     )
-    expect(years).toMatch(/AdminManagedListSkeleton kind="academic-years"/)
-    expect(years).toMatch(/listAdminAcademicYears/)
+    expect(yearsRedirect).toMatch(/redirect\(["']\/admin\/academics\/academic-years["']\)/)
+    expect(globalYears).toMatch(/Suspense/)
+    expect(globalYears).toMatch(/listAdminGlobalAcademicYears/)
     expect(semesters).toMatch(/AdminManagedListSkeleton kind="semesters"/)
     expect(semesters).toMatch(/listAdminSemesters/)
     expect(composed).toMatch(/kind === "academic-years"/)

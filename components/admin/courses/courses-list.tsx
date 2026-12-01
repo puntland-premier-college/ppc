@@ -13,6 +13,9 @@ import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { updateCourse } from '@/lib/admin/course-actions'
+import {
+  mapCourseLevelLabel,
+} from '@/lib/admin/course-catalog-fields'
 import type { CourseFormOptions } from '@/lib/admin/courses'
 import type { Course } from '@/types'
 
@@ -43,7 +46,10 @@ export function AdminCourses({
           (program === 'Bachelor programs' && item.programType === 'Bachelor Degree') ||
           (program === 'Diploma programs' && item.programType === 'Diploma') ||
           (program === 'Short Courses' && item.programType === 'Short Course')
-        const statusOk = status === 'All' || item.status === status
+        const statusOk =
+          status === 'All' ||
+          item.status === status ||
+          (status === 'Inactive' && item.status === 'Draft')
         const queryOk = `${item.name} ${item.code}`.toLowerCase().includes(query.toLowerCase())
         return programOk && statusOk && queryOk
       }),
@@ -52,12 +58,14 @@ export function AdminCourses({
 
   const stats = useMemo(() => {
     const active = courses.filter((c) => c.status === 'Active').length
-    const draft = courses.filter((c) => c.status === 'Draft').length
+    const inactive = courses.filter(
+      (c) => c.status === 'Inactive' || c.status === 'Draft',
+    ).length
     const archived = courses.filter((c) => c.status === 'Archived').length
     return [
       { label: 'Total Courses', value: String(courses.length) },
       { label: 'Active Courses', value: String(active) },
-      { label: 'Draft Courses', value: String(draft) },
+      { label: 'Inactive Courses', value: String(inactive) },
       { label: 'Archived Courses', value: String(archived) },
     ]
   }, [courses])
@@ -133,7 +141,7 @@ export function AdminCourses({
           <select value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Filter by status">
             <option>All</option>
             <option>Active</option>
-            <option>Draft</option>
+            <option>Inactive</option>
             <option>Archived</option>
           </select>
           <button className="outline-button" type="button" onClick={clear}>
@@ -149,11 +157,10 @@ export function AdminCourses({
                   <tr>
                     <th>Course</th>
                     <th>Course Code</th>
+                    <th>Credits</th>
+                    <th>Level</th>
                     <th>Program</th>
-                    <th>Semester</th>
                     <th>Instructor</th>
-                    <th>Students</th>
-                    <th>Lessons</th>
                     <th>Status</th>
                     <th>Actions</th>
                   </tr>
@@ -163,15 +170,17 @@ export function AdminCourses({
                     <tr key={item.code}>
                       <td>
                         <strong className="program-name-cell">{item.name}</strong>
+                        {item.shortDescription ? (
+                          <small className="course-list-blurb">{item.shortDescription}</small>
+                        ) : null}
                       </td>
                       <td>{item.code}</td>
+                      <td>{item.credits != null ? item.credits : '—'}</td>
+                      <td>{mapCourseLevelLabel(item.level)}</td>
                       <td>{item.programName || '—'}</td>
-                      <td>{item.placement}</td>
                       <td>{item.instructorName || '—'}</td>
-                      <td>{item.students} Students</td>
-                      <td>{item.lessons} Lessons</td>
                       <td>
-                        <StatusBadge status={item.status} />
+                        <StatusBadge status={item.status === 'Draft' ? 'Inactive' : item.status} />
                       </td>
                       <td>
                         <Link className="text-link" href={`/admin/courses/${encodeURIComponent(item.code)}`}>

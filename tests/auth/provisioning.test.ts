@@ -27,6 +27,7 @@ function session(roles: PortalSession["roles"], userId = "admin-user-id"): Porta
     roles,
     displayName: "Admin",
     initials: "A",
+    mustChangePassword: false,
   }
 }
 

@@ -3,21 +3,34 @@
  * Call only after requirePortal("admin") / verified admin session.
  * Never import from Client Components.
  *
- * Schema (stage2): no start/end date columns on academic_years or semesters.
+ * academic_years is GLOBAL (label + dates + upcoming/active/completed).
+ * Semesters belong to a global year. Program is on course_offerings / enrollments.
  */
 
 import { createClient } from "@/lib/supabase/server"
+import {
+  mapGlobalYearStatus,
+  type GlobalAcademicYearStatus,
+} from "@/lib/admin/global-academic-years"
+import { formatCalendarDate } from "@/lib/timezone/somalia"
 
 export type AcademicStatus = "Active" | "Draft" | "Archived"
 
 export type AdminAcademicYear = {
   id: string
+  /** @deprecated Global years are not program-scoped. Always empty string. */
   programId: string
   programCode: string
   programName: string
   name: string
+  /** @deprecated Removed from schema; always 0. */
   yearNumber: number
   status: AcademicStatus
+  calendarStatus: GlobalAcademicYearStatus
+  startDate: string | null
+  endDate: string | null
+  startDateLabel: string
+  endDateLabel: string
   semesterCount: number
 }
 
@@ -25,6 +38,7 @@ export type AdminSemester = {
   id: string
   academicYearId: string
   academicYearName: string
+  /** Display only — semesters are shared across programs. */
   programCode: string
   programName: string
   name: string
@@ -45,6 +59,9 @@ export type AcademicYearOption = {
   programCode: string
   programName: string
   yearNumber: number
+  /** ISO date (YYYY-MM-DD) when set on the global academic year. */
+  startDate: string | null
+  endDate: string | null
 }
 
 export function mapAcademicStatus(db: string): AcademicStatus {
@@ -52,8 +69,10 @@ export function mapAcademicStatus(db: string): AcademicStatus {
     case "active":
       return "Active"
     case "archived":
+    case "completed":
       return "Archived"
     case "inactive":
+    case "upcoming":
       return "Draft"
     default:
       return "Draft"
@@ -97,6 +116,7 @@ export type AdminSemesterLoadResult =
       ok: true
       semester: AdminSemester
       years: AcademicYearOption[]
+      semesters: AdminSemester[]
     }
   | { ok: false; notFound: true }
   | { ok: false; message: string }
@@ -146,23 +166,37 @@ async function loadOfferingCountsBySemester(
   return counts
 }
 
+function mapYearRow(
+  row: Record<string, unknown>,
+  semesterCount: number,
+): AdminAcademicYear {
+  const startDate = row.start_date ? String(row.start_date).slice(0, 10) : null
+  const endDate = row.end_date ? String(row.end_date).slice(0, 10) : null
+  const dbStatus = String(row.status ?? "")
+  return {
+    id: String(row.id ?? ""),
+    programId: "",
+    programCode: "—",
+    programName: "All programs",
+    name: String(row.name ?? ""),
+    yearNumber: 0,
+    status: mapAcademicStatus(dbStatus),
+    calendarStatus: mapGlobalYearStatus(dbStatus),
+    startDate,
+    endDate,
+    startDateLabel: startDate ? formatCalendarDate(startDate) : "Not set",
+    endDateLabel: endDate ? formatCalendarDate(endDate) : "Not set",
+    semesterCount,
+  }
+}
+
 export async function listAdminAcademicYears(): Promise<AdminAcademicYearsLoadResult> {
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase.from("academic_years").select(
-      `
-        id,
-        name,
-        year_number,
-        status,
-        program_id,
-        programs!inner (
-          id,
-          code,
-          name
-        )
-      `,
-    )
+    const { data, error } = await supabase
+      .from("academic_years")
+      .select("id, name, start_date, end_date, status")
+      .order("name", { ascending: false })
 
     if (error) {
       return {
@@ -177,28 +211,9 @@ export async function listAdminAcademicYears(): Promise<AdminAcademicYearsLoadRe
       loadSemesterCountsByYear(supabase),
     ])
 
-    const years: AdminAcademicYear[] = []
-    for (const row of data ?? []) {
-      const programRaw = (row as { programs?: unknown }).programs
-      const program = Array.isArray(programRaw) ? programRaw[0] : programRaw
-      if (!program || typeof program !== "object") continue
-      const id = String((row as { id?: string }).id ?? "")
-      years.push({
-        id,
-        programId: String((program as { id?: string }).id ?? ""),
-        programCode: String((program as { code?: string }).code ?? ""),
-        programName: String((program as { name?: string }).name ?? ""),
-        name: String((row as { name?: string }).name ?? ""),
-        yearNumber: Number((row as { year_number?: number }).year_number ?? 0),
-        status: mapAcademicStatus(String((row as { status?: string }).status ?? "")),
-        semesterCount: semesterCounts.get(id) ?? 0,
-      })
-    }
-    years.sort((a, b) => {
-      const byProgram = a.programCode.localeCompare(b.programCode)
-      if (byProgram !== 0) return byProgram
-      return a.yearNumber - b.yearNumber
-    })
+    const years = (data ?? []).map((row) =>
+      mapYearRow(row as Record<string, unknown>, semesterCounts.get(String(row.id)) ?? 0),
+    )
 
     return { ok: true, years, programs }
   } catch {
@@ -216,20 +231,7 @@ export async function getAdminAcademicYearById(
     const supabase = await createClient()
     const { data, error } = await supabase
       .from("academic_years")
-      .select(
-        `
-        id,
-        name,
-        year_number,
-        status,
-        program_id,
-        programs!inner (
-          id,
-          code,
-          name
-        )
-      `,
-      )
+      .select("id, name, start_date, end_date, status")
       .eq("id", id)
       .maybeSingle()
 
@@ -238,30 +240,21 @@ export async function getAdminAcademicYearById(
     }
     if (!data) return { ok: false, notFound: true }
 
-    const programRaw = (data as { programs?: unknown }).programs
-    const program = Array.isArray(programRaw) ? programRaw[0] : programRaw
-    if (!program || typeof program !== "object") {
-      return { ok: false, notFound: true }
-    }
-
     const [programs, semesterCounts, semestersResult] = await Promise.all([
       loadPrograms(supabase),
       loadSemesterCountsByYear(supabase),
       listAdminSemestersForYear(supabase, id),
     ])
 
-    const year: AdminAcademicYear = {
-      id,
-      programId: String((program as { id?: string }).id ?? ""),
-      programCode: String((program as { code?: string }).code ?? ""),
-      programName: String((program as { name?: string }).name ?? ""),
-      name: String((data as { name?: string }).name ?? ""),
-      yearNumber: Number((data as { year_number?: number }).year_number ?? 0),
-      status: mapAcademicStatus(String((data as { status?: string }).status ?? "")),
-      semesterCount: semesterCounts.get(id) ?? 0,
+    return {
+      ok: true,
+      year: mapYearRow(
+        data as Record<string, unknown>,
+        semesterCounts.get(id) ?? 0,
+      ),
+      semesters: semestersResult,
+      programs,
     }
-
-    return { ok: true, year, semesters: semestersResult, programs }
   } catch {
     return { ok: false, message: "Academic year could not be loaded." }
   }
@@ -283,11 +276,7 @@ async function listAdminSemestersForYear(
       academic_year_id,
       academic_years!inner (
         id,
-        name,
-        programs!inner (
-          code,
-          name
-        )
+        name
       )
     `,
     )
@@ -300,16 +289,13 @@ async function listAdminSemestersForYear(
     const yearRaw = (row as { academic_years?: unknown }).academic_years
     const year = Array.isArray(yearRaw) ? yearRaw[0] : yearRaw
     if (!year || typeof year !== "object") continue
-    const programRaw = (year as { programs?: unknown }).programs
-    const program = Array.isArray(programRaw) ? programRaw[0] : programRaw
-    if (!program || typeof program !== "object") continue
     const sid = String((row as { id?: string }).id ?? "")
     semesters.push({
       id: sid,
       academicYearId: String((row as { academic_year_id?: string }).academic_year_id ?? ""),
       academicYearName: String((year as { name?: string }).name ?? ""),
-      programCode: String((program as { code?: string }).code ?? ""),
-      programName: String((program as { name?: string }).name ?? ""),
+      programCode: "—",
+      programName: "Shared",
       name: String((row as { name?: string }).name ?? ""),
       semesterNumber: Number((row as { semester_number?: number }).semester_number ?? 0),
       status: mapAcademicStatus(String((row as { status?: string }).status ?? "")),
@@ -323,37 +309,20 @@ async function listAdminSemestersForYear(
 async function loadAcademicYearOptions(
   supabase: Awaited<ReturnType<typeof createClient>>,
 ): Promise<AcademicYearOption[]> {
-  const { data, error } = await supabase.from("academic_years").select(
-    `
-      id,
-      name,
-      year_number,
-      programs!inner (
-        code,
-        name
-      )
-    `,
-  )
+  const { data, error } = await supabase
+    .from("academic_years")
+    .select("id, name, status, start_date, end_date")
+    .order("name", { ascending: false })
   if (error || !data) return []
-  const years: AcademicYearOption[] = []
-  for (const row of data) {
-    const programRaw = (row as { programs?: unknown }).programs
-    const program = Array.isArray(programRaw) ? programRaw[0] : programRaw
-    if (!program || typeof program !== "object") continue
-    years.push({
-      id: String((row as { id?: string }).id ?? ""),
-      name: String((row as { name?: string }).name ?? ""),
-      programCode: String((program as { code?: string }).code ?? ""),
-      programName: String((program as { name?: string }).name ?? ""),
-      yearNumber: Number((row as { year_number?: number }).year_number ?? 0),
-    })
-  }
-  years.sort((a, b) => {
-    const byProgram = a.programCode.localeCompare(b.programCode)
-    if (byProgram !== 0) return byProgram
-    return a.yearNumber - b.yearNumber
-  })
-  return years
+  return data.map((row) => ({
+    id: String(row.id ?? ""),
+    name: String(row.name ?? ""),
+    programCode: "—",
+    programName: "All programs",
+    yearNumber: 0,
+    startDate: row.start_date ? String(row.start_date).slice(0, 10) : null,
+    endDate: row.end_date ? String(row.end_date).slice(0, 10) : null,
+  }))
 }
 
 export async function listAdminSemesters(): Promise<AdminSemestersLoadResult> {
@@ -369,13 +338,7 @@ export async function listAdminSemesters(): Promise<AdminSemestersLoadResult> {
           academic_year_id,
           academic_years!inner (
             id,
-            name,
-            year_number,
-            programs!inner (
-              id,
-              code,
-              name
-            )
+            name
           )
         `,
       ),
@@ -397,9 +360,6 @@ export async function listAdminSemesters(): Promise<AdminSemestersLoadResult> {
       const yearRaw = (row as { academic_years?: unknown }).academic_years
       const year = Array.isArray(yearRaw) ? yearRaw[0] : yearRaw
       if (!year || typeof year !== "object") continue
-      const programRaw = (year as { programs?: unknown }).programs
-      const program = Array.isArray(programRaw) ? programRaw[0] : programRaw
-      if (!program || typeof program !== "object") continue
       const yearId = String((year as { id?: string }).id ?? "")
       const sid = String((row as { id?: string }).id ?? "")
       semesters.push({
@@ -408,8 +368,8 @@ export async function listAdminSemesters(): Promise<AdminSemestersLoadResult> {
           (row as { academic_year_id?: string }).academic_year_id ?? yearId,
         ),
         academicYearName: String((year as { name?: string }).name ?? ""),
-        programCode: String((program as { code?: string }).code ?? ""),
-        programName: String((program as { name?: string }).name ?? ""),
+        programCode: "—",
+        programName: "Shared",
         name: String((row as { name?: string }).name ?? ""),
         semesterNumber: Number(
           (row as { semester_number?: number }).semester_number ?? 0,
@@ -422,8 +382,6 @@ export async function listAdminSemesters(): Promise<AdminSemestersLoadResult> {
     }
 
     semesters.sort((a, b) => {
-      const byProgram = a.programCode.localeCompare(b.programCode)
-      if (byProgram !== 0) return byProgram
       const byYear = a.academicYearName.localeCompare(b.academicYearName)
       if (byYear !== 0) return byYear
       return a.semesterNumber - b.semesterNumber
@@ -446,7 +404,12 @@ export async function getAdminSemesterById(
     if (!list.ok) return { ok: false, message: list.message }
     const semester = list.semesters.find((item) => item.id === id)
     if (!semester) return { ok: false, notFound: true }
-    return { ok: true, semester, years: list.years }
+    return {
+      ok: true,
+      semester,
+      years: list.years,
+      semesters: list.semesters,
+    }
   } catch {
     return { ok: false, message: "Semester could not be loaded." }
   }

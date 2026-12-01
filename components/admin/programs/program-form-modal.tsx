@@ -7,16 +7,19 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { createProgram, updateProgram } from '@/lib/admin/program-actions'
 import type { ProgramMutationResult } from '@/lib/admin/program-mutations'
+import type { ProgramDepartmentOption } from '@/lib/admin/programs'
 import type { Program } from '@/types'
 
 export type ProgramFormSaveResult = Extract<ProgramMutationResult, { ok: true }>
 
 export function ProgramFormModal({
   program,
+  departments = [],
   onClose,
   onSaved,
 }: {
   program?: Program
+  departments?: ProgramDepartmentOption[]
   onClose: () => void
   onSaved: (result: ProgramFormSaveResult) => void
 }) {
@@ -116,9 +119,26 @@ export function ProgramFormModal({
               <option>Archived</option>
             </select>
           </label>
+          <label>
+            Department
+            <select
+              name="departmentId"
+              disabled={pending}
+              defaultValue={program?.departmentId || ''}
+            >
+              <option value="">Unassigned</option>
+              {departments.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.code} — {item.name}
+                  {item.facultyCode ? ` (${item.facultyCode})` : ''}
+                </option>
+              ))}
+            </select>
+          </label>
         </div>
         <p className="modal-muted">
-          Department is not stored on programs in the current database schema and is omitted from this form.
+          Existing programs stay Unassigned until an admin selects an active department. Nothing is
+          auto-assigned.
         </p>
         <div className="modal-actions">
           <button type="button" className="outline-button" disabled={pending} onClick={onClose}>

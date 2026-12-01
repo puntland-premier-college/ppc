@@ -19,6 +19,8 @@ export type PortalSession = {
   roles: AppRole[]
   displayName: string
   initials: string
+  /** Server-trusted flag from profiles.must_change_password. */
+  mustChangePassword: boolean
 }
 
 /**
@@ -48,10 +50,30 @@ export const getPortalSession = cache(async (): Promise<PortalSession | null> =>
     ])
 
     let displayName = email ?? "Signed-in user"
-    const profile = await supabase.from("profiles").select("full_name").eq("id", userId).maybeSingle()
+    let mustChangePassword = false
+    // Prefer extended select; fall back if migration not yet applied.
+    let profile = await supabase
+      .from("profiles")
+      .select("full_name, must_change_password")
+      .eq("id", userId)
+      .maybeSingle()
+    if (profile.error) {
+      profile = await supabase
+        .from("profiles")
+        .select("full_name")
+        .eq("id", userId)
+        .maybeSingle()
+    }
     const fullName = profile.data?.full_name
     if (!profile.error && typeof fullName === "string" && fullName.trim()) {
       displayName = fullName.trim()
+    }
+    if (
+      !profile.error &&
+      profile.data &&
+      (profile.data as { must_change_password?: boolean }).must_change_password === true
+    ) {
+      mustChangePassword = true
     }
 
     return {
@@ -60,6 +82,7 @@ export const getPortalSession = cache(async (): Promise<PortalSession | null> =>
       roles,
       displayName,
       initials: displayInitials(displayName),
+      mustChangePassword,
     }
   } catch {
     return null
@@ -76,5 +99,16 @@ export async function requirePortal(portal: AppRole): Promise<PortalSession> {
 
   const decision = decidePortalAccess(session.roles, portal)
   if (!decision.allow) redirect(decision.redirectTo)
+
+  // Students with a server-side first-login flag cannot enter the portal until
+  // they update their password. Admins/instructors are unaffected.
+  if (
+    portal === "student" &&
+    session.mustChangePassword &&
+    session.roles.includes("student")
+  ) {
+    redirect("/auth/update-password?reason=first-login")
+  }
+
   return session
 }

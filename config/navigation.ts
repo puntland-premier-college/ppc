@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import {
   ArrowRight,
+  BarChart3,
   BookOpen,
   CalendarDays,
   Check,
@@ -81,12 +82,14 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'Overview', icon: LayoutDashboard, href: '/admin' },
       { label: 'Students', icon: Users, href: '/admin/students' },
       { label: 'Instructors', icon: UserRound, href: '/admin/instructors' },
-      { label: 'Programs', icon: GraduationCap, href: '/admin/programs' },
       {
         label: 'Academic Management',
         icon: CalendarDays,
         children: [
-          { label: 'Academic Years', icon: CalendarDays, href: '/admin/academic/years' },
+          { label: 'Faculties', icon: GraduationCap, href: '/admin/academics/faculties' },
+          { label: 'Departments', icon: BookOpen, href: '/admin/academics/departments' },
+          { label: 'Programs', icon: GraduationCap, href: '/admin/academics/programs' },
+          { label: 'Academic Years', icon: CalendarDays, href: '/admin/academics/academic-years' },
           { label: 'Semesters', icon: BookOpen, href: '/admin/academic/semesters' },
         ],
       },
@@ -95,7 +98,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'Exams & Results', icon: ClipboardCheck, href: '/admin/exams' },
       { label: 'Finance', icon: Wallet, href: '/admin/finance/fees' },
       { label: 'Certificates', icon: GraduationCap },
-      { label: 'Reports', icon: ArrowRight },
+      { label: 'Reports', icon: BarChart3, href: '/admin/reports' },
     ],
     footer: [
       { label: 'Settings', icon: Settings },
@@ -108,6 +111,21 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
 export function isNavItemActive(pathname: string, href: string, root: string) {
   if (href === root) return pathname === root
   if (href === '/admin/finance/fees') return pathname.startsWith('/admin/finance')
+  if (href === '/admin/academics/programs') {
+    return (
+      pathname === href ||
+      pathname.startsWith(`${href}/`) ||
+      pathname === '/admin/programs' ||
+      pathname.startsWith('/admin/programs/')
+    )
+  }
+  if (href === '/admin/academics/academic-years') {
+    return (
+      pathname === href ||
+      pathname.startsWith(`${href}/`) ||
+      pathname.startsWith('/admin/academic/years')
+    )
+  }
   return pathname === href || pathname.startsWith(`${href}/`)
 }
 

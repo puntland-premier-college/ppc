@@ -1,6 +1,6 @@
 import type { Accent, PublishStatus } from './common'
 
-export type CourseStatus = 'Active' | 'Draft' | 'Archived'
+export type CourseStatus = 'Active' | 'Inactive' | 'Archived' | 'Draft'
 
 /** Course as managed in the admin catalog. */
 export interface Course {
@@ -16,7 +16,7 @@ export interface Course {
   semesterId: string
   /** Display label such as "Year 1 — Semester 1" or "Module 1". */
   placement: string
-  /** Not stored on public.courses; UI shows "—" until a department model exists. */
+  /** Display-only department label when resolved via curriculum/offering. */
   department: string
   students: number
   lessons: number
@@ -24,10 +24,28 @@ export interface Course {
   liveClasses: number
   progress: number
   status: CourseStatus
-  /** Optional catalog description from public.courses.description. */
+  /** Full catalog description from public.courses.description. */
   description?: string
+  /** Short blurb from public.courses.short_description. */
+  shortDescription?: string
   /** Optional credits from public.courses.credits. */
   credits?: number | null
+  /** Catalog level year_1..year_4. */
+  level?: string | null
+  /** Catalog type core|elective. */
+  courseType?: string | null
+  /** Language of instruction. */
+  language?: string | null
+  /** Planned duration in weeks. */
+  durationWeeks?: number | null
+  /** Stored object path in ppc-storage. */
+  thumbnailPath?: string | null
+  /** Ephemeral signed URL for admin display. */
+  thumbnailUrl?: string | null
+  /** Curriculum program uuid when linked via program_courses. */
+  curriculumProgramId?: string
+  /** Curriculum Required flag from program_courses.is_required. */
+  curriculumRequired?: boolean | null
   /** Resolved program name for admin list/detail (from offering → semester → year). */
   programName?: string
   /** Program type label used for list filters (Bachelor Degree / Diploma / Short Course). */

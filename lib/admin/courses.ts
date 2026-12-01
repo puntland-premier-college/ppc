@@ -5,7 +5,7 @@
  *
  * Catalog fields live on public.courses.
  * Program / semester / instructor come from public.course_offerings
- * (semester → academic_years → programs; instructor_profiles).
+ * (program_id → programs; semester → global academic_years; instructor_profiles).
  */
 
 import { createClient } from "@/lib/supabase/server"
@@ -21,28 +21,36 @@ export type AdminCourseLoadResult =
   | { ok: false; message: string }
 
 export type CourseFormOptions = {
+  faculties: Array<{ id: string; code: string; name: string }>
+  departments: Array<{
+    id: string
+    code: string
+    name: string
+    facultyId: string
+  }>
   programs: Array<{
     id: string
     code: string
     name: string
     type: string
+    departmentId: string | null
   }>
-  /** Academic years scoped to a program (public.academic_years). */
+  /**
+   * Global academic years (public.academic_years), listed once per program so
+   * the program → year picker keeps working.
+   */
   academicYears: Array<{
     id: string
     name: string
-    yearNumber: number
     programId: string
     programCode: string
   }>
-  /** Semesters belonging to an academic year (public.semesters). */
+  /** Semesters belonging to a global academic year (public.semesters). */
   semesters: Array<{
     id: string
     name: string
     semesterNumber: number
     academicYearId: string
-    programId: string
-    programCode: string
   }>
   instructors: Array<{
     userId: string
@@ -54,6 +62,8 @@ export type CourseFormOptions = {
 
 /** Empty options used when catalog lookups fail partially. */
 export const EMPTY_COURSE_FORM_OPTIONS: CourseFormOptions = {
+  faculties: [],
+  departments: [],
   programs: [],
   academicYears: [],
   semesters: [],
@@ -69,8 +79,14 @@ type CourseRow = {
   code: string
   title: string
   description: string | null
+  short_description?: string | null
   credits: number | string | null
   status: string
+  level?: string | null
+  course_type?: string | null
+  language?: string | null
+  duration_weeks?: number | string | null
+  thumbnail_path?: string | null
 }
 
 export function mapCourseStatus(db: string): CourseStatus {
@@ -80,9 +96,9 @@ export function mapCourseStatus(db: string): CourseStatus {
     case "archived":
       return "Archived"
     case "inactive":
-      return "Draft"
+      return "Inactive"
     default:
-      return "Draft"
+      return "Inactive"
   }
 }
 
@@ -92,6 +108,11 @@ export function toDbCourseStatus(ui: string): "active" | "inactive" | "archived"
   if (n === "archived") return "archived"
   if (n === "draft" || n === "inactive" || n === "pending") return "inactive"
   return null
+}
+
+type CurriculumLink = {
+  programId: string
+  isRequired: boolean
 }
 
 function mapProgramTypeLabel(db: string): string {
@@ -146,21 +167,21 @@ async function loadPrimaryOfferings(
       course_id,
       semester_id,
       instructor_id,
+      program_id,
       status,
+      programs!inner (
+        id,
+        code,
+        name,
+        program_type
+      ),
       semesters!inner (
         id,
         name,
         academic_year_id,
         academic_years!inner (
           id,
-          name,
-          program_id,
-          programs!inner (
-            id,
-            code,
-            name,
-            program_type
-          )
+          name
         )
       ),
       instructor_profiles!inner (
@@ -181,7 +202,7 @@ async function loadPrimaryOfferings(
     const yearRaw = (semester as { academic_years?: unknown }).academic_years
     const year = Array.isArray(yearRaw) ? yearRaw[0] : yearRaw
     if (!year || typeof year !== "object") continue
-    const programRaw = (year as { programs?: unknown }).programs
+    const programRaw = row.programs
     const program = Array.isArray(programRaw) ? programRaw[0] : programRaw
     if (!program || typeof program !== "object") continue
     const instructorRaw = row.instructor_profiles
@@ -205,7 +226,9 @@ async function loadPrimaryOfferings(
       academicYearId: String((year as { id?: string }).id ?? ""),
       yearName: String((year as { name?: string }).name ?? ""),
       semesterName: String((semester as { name?: string }).name ?? ""),
-      programId: String((program as { code?: string }).code ?? ""),
+      programId: String(
+        (program as { id?: string }).id ?? row.program_id ?? "",
+      ),
       programCode: String((program as { code?: string }).code ?? ""),
       programName: String((program as { name?: string }).name ?? ""),
       programType: mapProgramTypeLabel(
@@ -303,16 +326,23 @@ function mapCourseRow(
   offering: OfferingContext | undefined,
   students: number,
   lessons: number,
+  curriculum?: CurriculumLink,
+  thumbnailUrl?: string | null,
 ): Course {
   const credits =
     row.credits === null || row.credits === undefined
       ? null
       : Number(row.credits)
+  const durationRaw =
+    row.duration_weeks === null || row.duration_weeks === undefined
+      ? null
+      : Number(row.duration_weeks)
 
   return {
     id: row.id,
     code: row.code,
     name: row.title,
+    // UI Course.programId historically stores program code for filters/forms.
     programId: offering?.programCode ?? "",
     instructorId: offering?.instructorNumber ?? "",
     academicYearId: offering?.academicYearId ?? "",
@@ -328,7 +358,18 @@ function mapCourseRow(
     progress: 0,
     status: mapCourseStatus(row.status),
     description: row.description?.trim() || undefined,
+    shortDescription: row.short_description?.trim() || undefined,
     credits: Number.isFinite(credits as number) ? (credits as number) : null,
+    level: row.level ?? null,
+    courseType: row.course_type ?? null,
+    language: row.language?.trim() || null,
+    durationWeeks: Number.isFinite(durationRaw as number)
+      ? (durationRaw as number)
+      : null,
+    thumbnailPath: row.thumbnail_path ?? null,
+    thumbnailUrl: thumbnailUrl ?? null,
+    curriculumProgramId: curriculum?.programId,
+    curriculumRequired: curriculum?.isRequired ?? null,
     programName: offering?.programName,
     programType: offering?.programType,
     instructorName: offering?.instructorName,
@@ -337,35 +378,99 @@ function mapCourseRow(
   }
 }
 
+const COURSE_SELECT_COLUMNS =
+  "id, code, title, description, short_description, credits, status, level, course_type, language, duration_weeks, thumbnail_path"
+
+async function loadCurriculumByCourse(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<Map<string, CurriculumLink>> {
+  const map = new Map<string, CurriculumLink>()
+  const { data, error } = await supabase
+    .from("program_courses")
+    .select("course_id, program_id, is_required, sort_order")
+    .order("sort_order", { ascending: true })
+  if (error || !data) return map
+  for (const row of data as Array<{
+    course_id: string
+    program_id: string
+    is_required: boolean
+  }>) {
+    if (map.has(row.course_id)) continue
+    map.set(row.course_id, {
+      programId: row.program_id,
+      isRequired: Boolean(row.is_required),
+    })
+  }
+  return map
+}
+
 export async function listAdminCourses(): Promise<AdminCoursesLoadResult> {
   try {
     const supabase = await createClient()
     const { data, error } = await supabase
       .from("courses")
-      .select("id, code, title, description, credits, status")
+      .select(COURSE_SELECT_COLUMNS)
       .order("code", { ascending: true })
 
     if (error) {
+      // Fallback when catalog enrichment migration is not applied yet.
+      const legacy = await supabase
+        .from("courses")
+        .select("id, code, title, description, credits, status")
+        .order("code", { ascending: true })
+      if (legacy.error) {
+        return {
+          ok: false,
+          message:
+            "Course records could not be loaded. Confirm you are signed in as an admin.",
+        }
+      }
+      const [offerings, lessonCounts, studentCounts, curriculum] = await Promise.all([
+        loadPrimaryOfferings(supabase),
+        loadLessonCounts(supabase),
+        loadStudentCounts(supabase),
+        loadCurriculumByCourse(supabase),
+      ])
       return {
-        ok: false,
-        message:
-          "Course records could not be loaded. Confirm you are signed in as an admin.",
+        ok: true,
+        courses: (legacy.data ?? []).map((row) =>
+          mapCourseRow(
+            row as CourseRow,
+            offerings.get(row.id),
+            studentCounts.get(row.id) ?? 0,
+            lessonCounts.get(row.id) ?? 0,
+            curriculum.get(row.id),
+          ),
+        ),
       }
     }
 
-    const [offerings, lessonCounts, studentCounts] = await Promise.all([
+    const [offerings, lessonCounts, studentCounts, curriculum] = await Promise.all([
       loadPrimaryOfferings(supabase),
       loadLessonCounts(supabase),
       loadStudentCounts(supabase),
+      loadCurriculumByCourse(supabase),
     ])
 
-    const courses = (data ?? []).map((row) =>
-      mapCourseRow(
-        row as CourseRow,
-        offerings.get(row.id),
-        studentCounts.get(row.id) ?? 0,
-        lessonCounts.get(row.id) ?? 0,
-      ),
+    const { createCourseThumbnailSignedUrl } = await import(
+      "@/lib/admin/course-storage"
+    )
+
+    const courses = await Promise.all(
+      (data ?? []).map(async (row) => {
+        const typed = row as CourseRow
+        const thumbnailUrl = await createCourseThumbnailSignedUrl(
+          typed.thumbnail_path,
+        )
+        return mapCourseRow(
+          typed,
+          offerings.get(typed.id),
+          studentCounts.get(typed.id) ?? 0,
+          lessonCounts.get(typed.id) ?? 0,
+          curriculum.get(typed.id),
+          thumbnailUrl,
+        )
+      }),
     )
 
     return { ok: true, courses }
@@ -382,30 +487,51 @@ export async function getAdminCourseByCode(
 
   try {
     const supabase = await createClient()
-    const { data, error } = await supabase
+    const enriched = await supabase
       .from("courses")
-      .select("id, code, title, description, credits, status")
+      .select(COURSE_SELECT_COLUMNS)
       .eq("code", normalized)
       .maybeSingle()
+
+    let data: CourseRow | null = null
+    let error = enriched.error
+    if (!error && enriched.data) {
+      data = enriched.data as CourseRow
+    } else {
+      const legacy = await supabase
+        .from("courses")
+        .select("id, code, title, description, credits, status")
+        .eq("code", normalized)
+        .maybeSingle()
+      error = legacy.error
+      data = legacy.data ? (legacy.data as CourseRow) : null
+    }
 
     if (error) {
       return { ok: false, message: "Course record could not be loaded." }
     }
     if (!data) return { ok: false, notFound: true }
 
-    const [offerings, lessonCounts, studentCounts] = await Promise.all([
+    const [offerings, lessonCounts, studentCounts, curriculum] = await Promise.all([
       loadPrimaryOfferings(supabase),
       loadLessonCounts(supabase),
       loadStudentCounts(supabase),
+      loadCurriculumByCourse(supabase),
     ])
+    const { createCourseThumbnailSignedUrl } = await import(
+      "@/lib/admin/course-storage"
+    )
+    const thumbnailUrl = await createCourseThumbnailSignedUrl(data.thumbnail_path)
 
     return {
       ok: true,
       course: mapCourseRow(
-        data as CourseRow,
+        data,
         offerings.get(data.id),
         studentCounts.get(data.id) ?? 0,
         lessonCounts.get(data.id) ?? 0,
+        curriculum.get(data.id),
+        thumbnailUrl,
       ),
     }
   } catch {
@@ -416,40 +542,33 @@ export async function getAdminCourseByCode(
 export async function loadCourseFormOptions(): Promise<AdminCourseFormOptionsResult> {
   try {
     const supabase = await createClient()
-    const [programsRes, yearsRes, semestersRes, instructorsRes] = await Promise.all([
+    const [
+      facultiesRes,
+      departmentsRes,
+      programsRes,
+      yearsRes,
+      semestersRes,
+      instructorsRes,
+    ] = await Promise.all([
+      supabase
+        .from("faculties")
+        .select("id, code, name, status")
+        .order("code", { ascending: true }),
+      supabase
+        .from("departments")
+        .select("id, code, name, faculty_id, status")
+        .order("code", { ascending: true }),
       supabase
         .from("programs")
-        .select("id, code, name, program_type, status")
+        .select("id, code, name, program_type, status, department_id")
         .order("code", { ascending: true }),
-      supabase.from("academic_years").select(
-        `
-          id,
-          name,
-          year_number,
-          program_id,
-          programs!inner (
-            id,
-            code,
-            name
-          )
-        `,
-      ),
-      supabase.from("semesters").select(
-        `
-          id,
-          name,
-          semester_number,
-          academic_year_id,
-          academic_years!inner (
-            id,
-            program_id,
-            programs!inner (
-              id,
-              code
-            )
-          )
-        `,
-      ),
+      supabase
+        .from("academic_years")
+        .select("id, name")
+        .order("name", { ascending: true }),
+      supabase
+        .from("semesters")
+        .select("id, name, semester_number, academic_year_id"),
       supabase.from("instructor_profiles").select(
         `
           user_id,
@@ -475,40 +594,45 @@ export async function loadCourseFormOptions(): Promise<AdminCourseFormOptionsRes
       }
     }
 
+    const faculties = (facultiesRes.data ?? [])
+      .filter((row) => String((row as { status?: string }).status ?? "") !== "inactive")
+      .map((row) => ({
+        id: String((row as { id?: string }).id ?? ""),
+        code: String((row as { code?: string }).code ?? ""),
+        name: String((row as { name?: string }).name ?? ""),
+      }))
+
+    const departments = (departmentsRes.data ?? [])
+      .filter((row) => String((row as { status?: string }).status ?? "") !== "inactive")
+      .map((row) => ({
+        id: String((row as { id?: string }).id ?? ""),
+        code: String((row as { code?: string }).code ?? ""),
+        name: String((row as { name?: string }).name ?? ""),
+        facultyId: String((row as { faculty_id?: string }).faculty_id ?? ""),
+      }))
+
     const programs = (programsRes.data ?? []).map((p) => ({
       id: p.id as string,
       code: p.code as string,
       name: p.name as string,
       type: mapProgramTypeLabel(String(p.program_type)),
+      departmentId: (p as { department_id?: string | null }).department_id
+        ? String((p as { department_id?: string | null }).department_id)
+        : null,
     }))
 
-    const academicYears: CourseFormOptions["academicYears"] = []
-    for (const row of yearsRes.data ?? []) {
-      const programRaw = (row as { programs?: unknown }).programs
-      const program = Array.isArray(programRaw) ? programRaw[0] : programRaw
-      if (!program || typeof program !== "object") continue
-      academicYears.push({
-        id: String((row as { id?: string }).id ?? ""),
-        name: String((row as { name?: string }).name ?? ""),
-        yearNumber: Number((row as { year_number?: number }).year_number ?? 0),
-        programId: String((program as { id?: string }).id ?? ""),
-        programCode: String((program as { code?: string }).code ?? ""),
-      })
-    }
-    academicYears.sort((a, b) => {
-      const byProgram = a.programCode.localeCompare(b.programCode)
-      if (byProgram !== 0) return byProgram
-      return a.yearNumber - b.yearNumber
-    })
+    const academicYears: CourseFormOptions["academicYears"] = (
+      yearsRes.data ?? []
+    ).map((row) => ({
+      id: String((row as { id?: string }).id ?? ""),
+      name: String((row as { name?: string }).name ?? ""),
+      programId: "",
+      programCode: "",
+    }))
+    academicYears.sort((a, b) => a.name.localeCompare(b.name))
 
     const semesters: CourseFormOptions["semesters"] = []
     for (const row of semestersRes.data ?? []) {
-      const yearRaw = (row as { academic_years?: unknown }).academic_years
-      const year = Array.isArray(yearRaw) ? yearRaw[0] : yearRaw
-      if (!year || typeof year !== "object") continue
-      const programRaw = (year as { programs?: unknown }).programs
-      const program = Array.isArray(programRaw) ? programRaw[0] : programRaw
-      if (!program || typeof program !== "object") continue
       semesters.push({
         id: String((row as { id?: string }).id ?? ""),
         name: String((row as { name?: string }).name ?? ""),
@@ -516,12 +640,8 @@ export async function loadCourseFormOptions(): Promise<AdminCourseFormOptionsRes
           (row as { semester_number?: number }).semester_number ?? 0,
         ),
         academicYearId: String(
-          (row as { academic_year_id?: string }).academic_year_id ??
-            (year as { id?: string }).id ??
-            "",
+          (row as { academic_year_id?: string }).academic_year_id ?? "",
         ),
-        programId: String((program as { id?: string }).id ?? ""),
-        programCode: String((program as { code?: string }).code ?? ""),
       })
     }
     semesters.sort((a, b) => {
@@ -551,7 +671,14 @@ export async function loadCourseFormOptions(): Promise<AdminCourseFormOptionsRes
 
     return {
       ok: true,
-      options: { programs, academicYears, semesters, instructors },
+      options: {
+        faculties,
+        departments,
+        programs,
+        academicYears,
+        semesters,
+        instructors,
+      },
     }
   } catch {
     return { ok: false, message: "Course form options could not be loaded." }

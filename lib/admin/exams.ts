@@ -69,52 +69,19 @@ type OfferingNest = {
     | { id?: string; code?: string; title?: string }
     | { id?: string; code?: string; title?: string }[]
     | null
-  semesters?:
-    | {
-        id?: string
-        name?: string
-        academic_years?:
-          | {
-              id?: string
-              name?: string
-              programs?:
-                | { id?: string; code?: string; name?: string }
-                | { id?: string; code?: string; name?: string }[]
-                | null
-            }
-          | {
-              id?: string
-              name?: string
-              programs?:
-                | { id?: string; code?: string; name?: string }
-                | { id?: string; code?: string; name?: string }[]
-                | null
-            }[]
-          | null
-      }
-    | {
-        id?: string
-        name?: string
-        academic_years?:
-          | {
-              id?: string
-              name?: string
-              programs?:
-                | { id?: string; code?: string; name?: string }
-                | { id?: string; code?: string; name?: string }[]
-                | null
-            }
-          | {
-              id?: string
-              name?: string
-              programs?:
-                | { id?: string; code?: string; name?: string }
-                | { id?: string; code?: string; name?: string }[]
-                | null
-            }[]
-          | null
-      }[]
+  programs?:
+    | { id?: string; code?: string; name?: string }
+    | { id?: string; code?: string; name?: string }[]
     | null
+  semesters?: OfferingSemesterNest | OfferingSemesterNest[] | null
+}
+
+type OfferingYearNest = { id?: string; name?: string }
+
+type OfferingSemesterNest = {
+  id?: string
+  name?: string
+  academic_years?: OfferingYearNest | OfferingYearNest[] | null
 }
 
 const EXAM_SELECT = `
@@ -131,22 +98,23 @@ const EXAM_SELECT = `
   course_offerings!inner (
     id,
     status,
+    program_id,
     courses!inner (
       id,
       code,
       title
+    ),
+    programs!inner (
+      id,
+      code,
+      name
     ),
     semesters!inner (
       id,
       name,
       academic_years!inner (
         id,
-        name,
-        programs!inner (
-          id,
-          code,
-          name
-        )
+        name
       )
     )
   )
@@ -163,7 +131,7 @@ function mapExamRow(
   const course = firstObj(offering.courses)
   const semester = firstObj(offering.semesters)
   const year = firstObj(semester?.academic_years)
-  const program = firstObj(year?.programs)
+  const program = firstObj(offering.programs)
   if (!course || !semester || !year || !program) return null
 
   const maxScore = Number(row.max_score ?? 100)
@@ -574,22 +542,23 @@ export async function loadExamFormOptions(): Promise<AdminExamFormOptionsResult>
       `
         id,
         status,
+        program_id,
         courses!inner (
           id,
           code,
           title
+        ),
+        programs!inner (
+          id,
+          code,
+          name
         ),
         semesters!inner (
           id,
           name,
           academic_years!inner (
             id,
-            name,
-            programs!inner (
-              id,
-              code,
-              name
-            )
+            name
           )
         )
       `,
@@ -608,7 +577,9 @@ export async function loadExamFormOptions(): Promise<AdminExamFormOptionsResult>
         (row as { semesters?: OfferingNest["semesters"] }).semesters,
       )
       const year = firstObj(semester?.academic_years)
-      const program = firstObj(year?.programs)
+      const program = firstObj(
+        (row as { programs?: OfferingNest["programs"] }).programs,
+      )
       if (!course || !semester || !year || !program) continue
       const status = String((row as { status?: string }).status ?? "")
       offerings.push({
@@ -663,14 +634,14 @@ export async function listStudentPublishedExamResults(): Promise<
                 code,
                 title
               ),
+              programs!inner (
+                code,
+                name
+              ),
               semesters!inner (
                 name,
                 academic_years!inner (
-                  name,
-                  programs!inner (
-                    code,
-                    name
-                  )
+                  name
                 )
               )
             )
@@ -701,8 +672,7 @@ export async function listStudentPublishedExamResults(): Promise<
       )
       const course = firstObj(offering?.courses)
       const semester = firstObj(offering?.semesters)
-      const year = firstObj(semester?.academic_years)
-      const program = firstObj(year?.programs)
+      const program = firstObj(offering?.programs)
       const maxScore = Number(exam.max_score ?? 100)
       const score = Number((row as { score?: number }).score)
       const scoreValue = Number.isFinite(score) ? score : 0

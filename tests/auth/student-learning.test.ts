@@ -23,6 +23,7 @@ function session(
     roles,
     displayName: "Student",
     initials: "S",
+    mustChangePassword: false,
   }
 }
 

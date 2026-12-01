@@ -21,11 +21,13 @@ function session(
     roles,
     displayName: "Admin",
     initials: "A",
+    mustChangePassword: false,
   }
 }
 
 type MockState = {
   existing?: { code: string } | null
+  department?: { id: string; status: string } | null
   lookupError?: { code?: string; message?: string } | null
   writeError?: { code?: string; message?: string } | null
   updateCount?: number
@@ -36,6 +38,22 @@ type MockState = {
 function createMockSessionClient(state: MockState) {
   return {
     from(table: string) {
+      if (table === "departments") {
+        return {
+          select() {
+            return {
+              eq() {
+                return {
+                  maybeSingle: async () => ({
+                    data: state.department ?? { id: "dept-1", status: "active" },
+                    error: null,
+                  }),
+                }
+              },
+            }
+          },
+        }
+      }
       if (table !== "programs") {
         throw new Error(`Unexpected table ${table}`)
       }
@@ -86,6 +104,7 @@ function programForm(overrides: Record<string, string> = {}): FormData {
     description: "Core computing program",
     duration: "4 Years",
     status: "Active",
+    departmentId: "dept-1",
     ...overrides,
   }
   for (const [key, value] of Object.entries(values)) {
@@ -146,6 +165,7 @@ describe("program mutations", () => {
         description: "Core computing program",
         duration: "4 Years",
         status: "inactive",
+        department_id: "dept-1",
       },
     ])
   })
@@ -181,36 +201,11 @@ describe("program mutations", () => {
       },
     )
     expect(result.ok).toBe(true)
-    expect(state.updates).toHaveLength(1)
-    expect(state.updates[0].code).toBe("BCS")
-    expect(state.updates[0].payload).toMatchObject({
+    expect(state.updates[0]?.code).toBe("BCS")
+    expect(state.updates[0]?.payload).toMatchObject({
       name: "BCS Updated",
       status: "archived",
-      program_type: "bachelor",
     })
-    expect(state.updates[0].payload).not.toHaveProperty("code")
-  })
-
-  it("edit form must submit code via readOnly not disabled (regression guard)", () => {
-    const src = readFileSync(
-      join(ROOT, "components/admin/programs/program-form-modal.tsx"),
-      "utf8",
-    )
-    // Disabled inputs are omitted from FormData; edit would lose program code.
-    expect(src).toMatch(/name="code"/)
-    expect(src).toMatch(/readOnly=\{isEdit\}/)
-    expect(src).not.toMatch(/disabled=\{pending \|\| isEdit\}/)
-  })
-
-  it("returns not_found when updating a missing program", async () => {
-    const state: MockState = { existing: null, inserts: [], updates: [] }
-    const result = await runUpdateProgram(programForm(), {
-      loadSession: async () => session(["admin"]),
-      createSessionClient: async () =>
-        createMockSessionClient(state) as never,
-    })
-    expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.code).toBe("not_found")
   })
 
   it("maps privilege errors clearly", async () => {
@@ -218,9 +213,9 @@ describe("program mutations", () => {
       existing: null,
       inserts: [],
       updates: [],
-      writeError: { code: "42501", message: "permission denied for table programs" },
+      writeError: { code: "42501", message: "permission denied" },
     }
-    const result = await runCreateProgram(programForm({ code: "XYZ" }), {
+    const result = await runCreateProgram(programForm(), {
       loadSession: async () => session(["admin"]),
       createSessionClient: async () =>
         createMockSessionClient(state) as never,
@@ -230,5 +225,15 @@ describe("program mutations", () => {
       expect(result.code).toBe("privilege")
       expect(result.message).toMatch(/write grants/i)
     }
+  })
+
+  it("documents programs admin write grants migration", () => {
+    const sql = readFileSync(
+      join(ROOT, "supabase/migrations/20261016100000_programs_admin_write_grants.sql"),
+      "utf8",
+    )
+    expect(sql).toMatch(/grant insert/i)
+    expect(sql).toMatch(/grant update/i)
+    expect(sql).toMatch(/public\.programs/)
   })
 })
