@@ -100,12 +100,13 @@ export async function requirePortal(portal: AppRole): Promise<PortalSession> {
   const decision = decidePortalAccess(session.roles, portal)
   if (!decision.allow) redirect(decision.redirectTo)
 
-  // Students with a server-side first-login flag cannot enter the portal until
-  // they update their password. Admins/instructors are unaffected.
+  // Students and instructors with a server-side first-login flag cannot enter
+  // their portal until they update their password. Admins are unaffected.
+  // Only accounts created by the registration wizards get the flag.
   if (
-    portal === "student" &&
+    (portal === "student" || portal === "instructor") &&
     session.mustChangePassword &&
-    session.roles.includes("student")
+    session.roles.includes(portal)
   ) {
     redirect("/auth/update-password?reason=first-login")
   }

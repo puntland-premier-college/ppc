@@ -44,6 +44,9 @@ const PAYMENT_SELECT = `
   settled_at,
   failure_reason,
   created_at,
+  notes,
+  voided_at,
+  void_reason,
   student_profiles!inner (
     user_id,
     student_number,

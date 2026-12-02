@@ -1,4 +1,14 @@
-export type FeeType = 'Tuition' | 'Registration' | 'Examination' | 'Certificate' | 'Other'
+export type FeeType =
+  | 'Tuition'
+  | 'Registration'
+  | 'Exam'
+  | 'Library'
+  | 'Lab'
+  | 'Graduation'
+  | 'Other'
+  // Legacy mock labels (data/fee-structures.ts)
+  | 'Examination'
+  | 'Certificate'
 /** UI labels. DB: active|inactive|archived */
 export type FeeStructureStatus = 'Active' | 'Inactive' | 'Archived'
 /**
@@ -14,9 +24,9 @@ export type InvoiceStatus =
   | 'Paid'
   | 'Overdue'
   | 'Cancelled'
-export type PaymentStatus = 'Pending' | 'Processing' | 'Successful' | 'Failed' | 'Cancelled'
-export type PaymentMethod = 'Sahal' | 'Zaad' | 'EVC Plus'
-export type PaymentProvider = 'Waafi'
+export type PaymentStatus = 'Pending' | 'Processing' | 'Successful' | 'Failed' | 'Cancelled' | 'Voided'
+export type PaymentMethod = 'Sahal' | 'Zaad' | 'EVC Plus' | 'Cash' | 'Bank transfer'
+export type PaymentProvider = 'Waafi' | 'Manual'
 export type CurrencyCode = 'USD'
 
 /**
@@ -37,10 +47,13 @@ export interface FeeStructure {
   description?: string
   createdAt?: string
   updatedAt?: string
-  /** Mock/legacy only — not stored on fee_structures */
   feeType?: FeeType
+  /** fee_structures.fee_type (db value) */
+  feeTypeCode?: string
   academicYearId?: string
   semesterId?: string
+  /** "2026–2027 · Semester 1", "2026–2027" or "Any period" */
+  periodLabel?: string
   dueDate?: string
 }
 
@@ -110,6 +123,11 @@ export interface Payment {
   invoiceNumber?: string
   settledAt?: string
   failureReason?: string
+  /** Admin note, e.g. who brought cash or the bank slip number. */
+  notes?: string
+  /** Set when the payment was voided (reversed). */
+  voidedAt?: string
+  voidReason?: string
 }
 
 export interface Receipt {
@@ -140,6 +158,9 @@ export interface Receipt {
   issuedAt?: string
   /** Heuristic: payment reference matches ADMIN-PAY-* */
   adminConfirmed?: boolean
+  /** Set when the underlying payment was voided. */
+  voided?: boolean
+  voidReason?: string
 }
 
 export interface StudentFinanceSummary {

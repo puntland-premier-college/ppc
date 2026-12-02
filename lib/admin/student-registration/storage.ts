@@ -13,7 +13,12 @@ import {
 import type { AdmissionDocumentType } from "@/lib/admin/student-registration/types"
 import { createClient } from "@/lib/supabase/server"
 
-const MAX_BYTES = 10 * 1024 * 1024
+/**
+ * Uploads go through a Server Action, so they must fit both the Server Action
+ * bodySizeLimit (next.config.mjs, 5mb) and Vercel's ~4.5 MB function request cap.
+ * Keep in sync with MAX_UPLOAD_BYTES in the registration wizard.
+ */
+const MAX_BYTES = 4 * 1024 * 1024
 const ALLOWED_TYPES = new Set([
   "application/pdf",
   "image/jpeg",
@@ -33,7 +38,7 @@ function validateFile(file: File): AdmissionStorageResult<File> {
     return {
       ok: false,
       code: "validation",
-      message: "File must be 10 MB or smaller.",
+      message: "File must be 4 MB or smaller.",
     }
   }
   if (!ALLOWED_TYPES.has(file.type)) {

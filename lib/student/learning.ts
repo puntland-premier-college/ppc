@@ -6,6 +6,7 @@
  */
 
 import { loadCourseLearningContent } from "@/lib/learning/content"
+import { PPC_STORAGE_BUCKET } from "@/lib/assignments/storage-config"
 import { createClient } from "@/lib/supabase/server"
 import type {
   Accent,
@@ -188,7 +189,14 @@ const COURSE_ENROLLMENT_SELECT = `
       code,
       title,
       description,
-      status
+      status,
+      short_description,
+      thumbnail_path,
+      credits,
+      level,
+      course_type,
+      language,
+      duration_weeks
     ),
     semesters (
       id,
@@ -211,7 +219,11 @@ function mapCourseEnrollmentRow(
   | "continueLessonId"
   | "continueLessonTitle"
   | "continueHref"
-> | null {
+  | "coverUrl"
+  | "instructorName"
+  | "instructorTitle"
+  | "lastActivityAt"
+> & { thumbnailPath: string | null } | null {
   const courseEnrollmentId = String(row.id ?? "")
   const enrollment = asRecord(firstObj(row.enrollments))
   const offering = asRecord(firstObj(row.course_offerings))
@@ -248,6 +260,13 @@ function mapCourseEnrollmentRow(
     programName: program?.name ? String(program.name) : null,
     placement,
     accent: accentForCode(code),
+    shortDescription: course.short_description ? String(course.short_description) : null,
+    credits: course.credits == null ? null : Number(course.credits),
+    level: course.level ? String(course.level) : null,
+    courseType: course.course_type ? String(course.course_type) : null,
+    language: course.language ? String(course.language) : null,
+    durationWeeks: course.duration_weeks == null ? null : Number(course.duration_weeks),
+    thumbnailPath: course.thumbnail_path ? String(course.thumbnail_path) : null,
   }
 }
 
@@ -263,9 +282,19 @@ async function enrichCourseLearning(
     (item) => progressByLesson.get(item.id)?.status === "completed",
   ).length
   const continueLesson = selectContinueLesson(nav, progressByLesson)
+  let lastActivityAt: string | null = null
+  for (const p of progressByLesson.values()) {
+    if (p.lastAccessedAt && (!lastActivityAt || p.lastAccessedAt > lastActivityAt)) lastActivityAt = p.lastAccessedAt
+  }
+  const { thumbnailPath: _thumbnailPath, ...rest } = base
+  void _thumbnailPath
 
   return {
-    ...base,
+    ...rest,
+    coverUrl: null,
+    instructorName: null,
+    instructorTitle: null,
+    lastActivityAt,
     publishedLessonCount: nav.length,
     completedLessonCount,
     progressPercent: computeProgressPercent(nav.length, completedLessonCount),
@@ -277,6 +306,47 @@ async function enrichCourseLearning(
         ? `/student/courses/${encodeURIComponent(base.courseCode)}`
         : `/student/courses/${encodeURIComponent(base.courseCode)}`,
   }
+}
+
+type SessionClient = Awaited<ReturnType<typeof createClient>>
+
+/** Signs private cover images in one call. Missing or unreadable covers map to nothing. */
+async function signCoverUrls(supabase: SessionClient, paths: Array<string | null>): Promise<Map<string, string>> {
+  const unique = [...new Set(paths.filter((p): p is string => Boolean(p)))]
+  const map = new Map<string, string>()
+  if (!unique.length) return map
+  try {
+    const { data, error } = await supabase.storage.from(PPC_STORAGE_BUCKET).createSignedUrls(unique, 3600)
+    if (error || !data) return map
+    for (const item of data) {
+      if (item.path && item.signedUrl && !item.error) map.set(item.path, item.signedUrl)
+    }
+  } catch {
+    return map
+  }
+  return map
+}
+
+/** Instructor display names for the caller's own offerings (SECURITY DEFINER RPC). */
+async function loadOfferingInstructors(
+  supabase: SessionClient,
+  offeringIds: string[],
+): Promise<Map<string, { name: string; title: string | null }>> {
+  const map = new Map<string, { name: string; title: string | null }>()
+  const ids = [...new Set(offeringIds.filter(Boolean))]
+  if (!ids.length) return map
+  try {
+    const { data, error } = await supabase.rpc("student_offering_instructors", { p_offering_ids: ids })
+    if (error || !Array.isArray(data)) return map
+    for (const row of data as Array<Record<string, unknown>>) {
+      const name = String(row.instructor_name ?? "").trim()
+      if (!name) continue
+      map.set(String(row.offering_id), { name, title: row.academic_title ? String(row.academic_title) : null })
+    }
+  } catch {
+    return map
+  }
+  return map
 }
 
 /**
@@ -303,11 +373,23 @@ export async function listStudentCourses(): Promise<StudentCoursesLoadResult> {
       .map((row) => mapCourseEnrollmentRow(row as Record<string, unknown>))
       .filter((row): row is NonNullable<typeof row> => row !== null)
 
+    const [enrichedList, covers, instructors] = await Promise.all([
+      Promise.all(bases.map((base) => enrichCourseLearning(base))),
+      signCoverUrls(supabase, bases.map((b) => b.thumbnailPath)),
+      loadOfferingInstructors(supabase, bases.map((b) => b.offeringId)),
+    ])
     const courses: StudentLearningCourse[] = []
-    for (const base of bases) {
-      const enriched = await enrichCourseLearning(base)
-      if (enriched) courses.push(enriched)
-    }
+    enrichedList.forEach((enriched, index) => {
+      if (!enriched) return
+      const path = bases[index]?.thumbnailPath
+      const teacher = instructors.get(enriched.offeringId)
+      courses.push({
+        ...enriched,
+        coverUrl: path ? (covers.get(path) ?? null) : null,
+        instructorName: teacher?.name ?? null,
+        instructorTitle: teacher?.title ?? null,
+      })
+    })
 
     // Prefer one card per course code (most recent enrollment first).
     const byCode = new Map<string, StudentLearningCourse>()

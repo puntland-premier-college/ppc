@@ -1,4 +1,4 @@
-export type InstructorStatus = 'Active' | 'Pending' | 'Suspended'
+export type InstructorStatus = 'Active' | 'Pending' | 'Suspended' | 'Archived'
 
 export interface Instructor {
   id: string

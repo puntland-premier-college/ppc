@@ -35,6 +35,23 @@ function todayIso(): string {
   return new Date().toISOString().slice(0, 10)
 }
 
+/** Youngest age accepted at admission. Catches today's date picked by mistake. */
+export const MIN_STUDENT_AGE = 14
+/** Oldest age accepted; catches century typos such as 1906 for 2006. */
+export const MAX_STUDENT_AGE = 100
+
+/**
+ * The calendar date `years` before `today` (YYYY-MM-DD, UTC like todayIso).
+ * 29 Feb falls back to 28 Feb in non-leap target years.
+ */
+export function isoYearsBefore(years: number, today: string = todayIso()): string {
+  const [y, m, d] = today.split("-").map(Number)
+  const year = y - years
+  const lastDay = new Date(Date.UTC(year, m, 0)).getUTCDate()
+  const day = Math.min(d, lastDay)
+  return `${String(year).padStart(4, "0")}-${String(m).padStart(2, "0")}-${String(day).padStart(2, "0")}`
+}
+
 export function normalizeName(value: string): string {
   return trim(value).replace(/\s+/g, " ")
 }
@@ -71,6 +88,16 @@ export function validateStep(
       issues.push({
         field: "dateOfBirth",
         message: "Date of birth cannot be in the future.",
+      })
+    } else if (form.dateOfBirth > isoYearsBefore(MIN_STUDENT_AGE)) {
+      issues.push({
+        field: "dateOfBirth",
+        message: `Student must be at least ${MIN_STUDENT_AGE} years old. Check the date of birth.`,
+      })
+    } else if (form.dateOfBirth < isoYearsBefore(MAX_STUDENT_AGE)) {
+      issues.push({
+        field: "dateOfBirth",
+        message: `Date of birth is more than ${MAX_STUDENT_AGE} years ago. Check the year.`,
       })
     }
     if (!trim(form.nationality)) {

@@ -14,9 +14,10 @@ const fraunces = Fraunces({
   display: 'swap',
 })
 
+// Variable font (no weight list): covers 300–900, so the 700/800 labels used
+// across the portals render true bold instead of browser-synthesized bold.
 const figtree = Figtree({
   subsets: ['latin'],
-  weight: ['400', '500', '600'],
   variable: '--font-figtree',
   display: 'swap',
 })

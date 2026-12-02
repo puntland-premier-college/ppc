@@ -560,7 +560,9 @@ describe("admin UI wiring and client bundle hygiene", () => {
     expect(studentSrc).not.toMatch(/name=["']studentNumber["'][^>]*required/)
     expect(studentSrc).toMatch(/router\.refresh/)
     expect(studentSrc).toMatch(/name=["']admissionDate["']/)
-    expect(studentSrc).toMatch(/\/admin\/enrollments/)
+    // Enrollment happens in the registration wizard now (the Enrollments page was removed).
+    expect(studentSrc).toMatch(/\/admin\/students\/new/)
+    expect(studentSrc).not.toMatch(/\/admin\/enrollments/)
     expect(studentSrc).not.toMatch(/programDisplay|academicYearDisplay|enrollmentDisplay/)
     expect(studentSrc).not.toMatch(/from ['"]@\/data\/programs['"]/)
     expect(instructorSrc).toMatch(/Assigned automatically/)

@@ -21,7 +21,7 @@ export default function Page() {
       fallback={
         <PortalContentSkeleton
           title="My Courses"
-          description="Loading your course enrollments…"
+          description="Loading your courses…"
         />
       }
     >

@@ -7,18 +7,20 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { recordManualPayment } from '@/lib/admin/payment-actions'
 import type { PaymentMutationResult } from '@/lib/admin/payment-mutations'
-import type { PaymentFormOptions } from '@/lib/admin/payment-shared'
+import { PAYMENT_METHOD_OPTIONS, type PaymentFormOptions } from '@/lib/admin/payment-shared'
 import { formatMoney } from '@/lib/format'
-import type { PaymentMethod } from '@/types'
 
 export type PaymentFormSaveResult = Extract<PaymentMutationResult, { ok: true }>
 
 export function PaymentFormModal({
   options,
+  defaultInvoiceId,
   onClose,
   onSaved,
 }: {
   options: PaymentFormOptions
+  /** Preselect an invoice, e.g. when opened from a student profile. */
+  defaultInvoiceId?: string
   onClose: () => void
   onSaved: (result: PaymentFormSaveResult) => void
 }) {
@@ -28,10 +30,18 @@ export function PaymentFormModal({
   const [confirmOpen, setConfirmOpen] = useState(false)
   const [pendingForm, setPendingForm] = useState<FormData | null>(null)
 
-  const [invoiceId, setInvoiceId] = useState(options.invoices[0]?.id ?? '')
+  const [invoiceId, setInvoiceId] = useState(defaultInvoiceId ?? options.invoices[0]?.id ?? '')
   const [amount, setAmount] = useState('')
-  const [method, setMethod] = useState<PaymentMethod>('Sahal')
+  const [method, setMethod] = useState('zaad')
   const [reference, setReference] = useState('')
+  const [notes, setNotes] = useState('')
+  const methodLabel = PAYMENT_METHOD_OPTIONS.find((m) => m.value === method)?.label ?? method
+  const referenceHint =
+    method === 'cash'
+      ? 'Optional: leave blank to auto-number (ADMIN-PAY-YYYY-nnn)'
+      : method === 'bank_transfer'
+        ? 'Bank slip or transaction number'
+        : 'Mobile money transaction ID (from the SMS)'
 
   const selected = useMemo(
     () => options.invoices.find((item) => item.id === invoiceId),
@@ -54,6 +64,7 @@ export function PaymentFormModal({
     formData.set('amount', amount)
     formData.set('paymentMethod', method)
     formData.set('paymentReference', reference)
+    formData.set('notes', notes)
     setPendingForm(formData)
     setConfirmOpen(true)
   }
@@ -86,9 +97,8 @@ export function PaymentFormModal({
         <div className="eyebrow orange-text">Manual payment</div>
         <h2 id="payment-form-title">Record Payment</h2>
         <p className="modal-muted">
-          Use only after you have confirmed the money was actually received or independently
-          verified. This records an admin-confirmed payment and settles the invoice in the database.
-          It does not call Waafi, Sahal, Zaad, or EVC Plus APIs.
+          Record money the college has already received. The invoice balance updates and a receipt
+          is issued automatically.
         </p>
         {error ? (
           <Notice tone="error" className="provision-form-notice">
@@ -158,24 +168,33 @@ export function PaymentFormModal({
             </label>
             <label>
               Payment method
-              <select
-                value={method}
-                disabled={pending}
-                onChange={(event) => setMethod(event.target.value as PaymentMethod)}
-              >
-                <option value="Sahal">Sahal</option>
-                <option value="Zaad">Zaad</option>
-                <option value="EVC Plus">EVC Plus</option>
+              <select value={method} disabled={pending} onChange={(event) => setMethod(event.target.value)}>
+                {PAYMENT_METHOD_OPTIONS.map((m) => (
+                  <option key={m.value} value={m.value}>
+                    {m.label} — {m.hint}
+                  </option>
+                ))}
               </select>
             </label>
             <label className="full-field">
-              Payment reference (optional)
+              Reference
               <input
                 value={reference}
                 disabled={pending}
                 maxLength={120}
-                placeholder="Leave blank to auto-generate ADMIN-PAY-YYYY-nnn"
+                placeholder={referenceHint}
                 onChange={(event) => setReference(event.target.value)}
+              />
+            </label>
+            <label className="full-field">
+              Notes (optional)
+              <textarea
+                rows={2}
+                value={notes}
+                disabled={pending}
+                maxLength={500}
+                placeholder="e.g. Paid by the student's father at the front desk"
+                onChange={(event) => setNotes(event.target.value)}
               />
             </label>
           </div>
@@ -204,14 +223,13 @@ export function PaymentFormModal({
           <div className="eyebrow orange-text">Confirm payment</div>
           <h2 id="payment-confirm-title">Settle this payment?</h2>
           <p>
-            {formatMoney(Number(amount) || 0)} via {method} against {selected.invoiceNumber} (
+            {formatMoney(Number(amount) || 0)} via {methodLabel} against {selected.invoiceNumber} (
             {selected.studentName}). Current balance{" "}
             {formatMoney(selected.balance, selected.currency)}.
           </p>
           <p className="modal-muted">
-            Confirm only if funds are already verified. This inserts an admin-confirmed successful
-            payment (no provider transaction) and calls settle_successful_payment. Invoice
-            amount_paid is updated only by settlement — not from the browser.
+            Confirm only if the money has been received. You can void this payment later if it was
+            recorded by mistake; a reason will be required.
           </p>
           <div className="modal-actions">
             <button

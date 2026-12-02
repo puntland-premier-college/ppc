@@ -23,6 +23,19 @@ export interface StudentLearningCourse {
   continueLessonTitle: string | null
   continueHref: string | null
   accent: Accent
+  /** Catalog details shown on cards and the course page (null when not set). */
+  shortDescription: string | null
+  credits: number | null
+  level: string | null
+  courseType: string | null
+  language: string | null
+  durationWeeks: number | null
+  /** Short-lived signed URL of the cover image, or null (UI draws a fallback). */
+  coverUrl: string | null
+  instructorName: string | null
+  instructorTitle: string | null
+  /** Most recent lesson activity in this course (ISO), for "continue" ordering. */
+  lastActivityAt: string | null
 }
 
 export type LessonProgressStatus = 'not_started' | 'in_progress' | 'completed'

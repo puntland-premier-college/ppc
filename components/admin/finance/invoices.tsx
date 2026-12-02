@@ -247,7 +247,12 @@ export function AdminInvoices({
                       <strong>{invoice.programName || '—'}</strong>
                       <div className="enrollment-id">{invoice.programId}</div>
                     </td>
-                    <td>{formatMoney(invoiceAmount(invoice), invoice.currency)}</td>
+                    <td>
+                      {formatMoney(invoiceAmount(invoice), invoice.currency)}
+                      {invoice.discount ? (
+                        <small className="finance-discount">−{formatMoney(invoice.discount, invoice.currency)} discount</small>
+                      ) : null}
+                    </td>
                     <td>{formatMoney(invoice.amountPaid, invoice.currency)}</td>
                     <td>{formatMoney(invoice.balance, invoice.currency)}</td>
                     <td>{invoice.dueDate}</td>
@@ -325,7 +330,7 @@ export function AdminInvoices({
           onGenerated={(result) => {
             setGenerateOpen(false)
             setGenerationSummary(result)
-            setNotice({ tone: 'success', text: result.message })
+            setNotice(null)
           }}
         />
       ) : null}
@@ -538,8 +543,20 @@ export function AdminInvoiceDetails({
           <div className="eyebrow">Financial summary</div>
           <h2>Financial Summary</h2>
           <dl className="profile-detail-list">
+            {invoice.discount ? (
+              <>
+                <div>
+                  <dt>Fee before discount</dt>
+                  <dd>{formatMoney(invoice.subtotal ?? invoiceAmount(invoice), invoice.currency)}</dd>
+                </div>
+                <div>
+                  <dt>Scholarship / discount</dt>
+                  <dd>−{formatMoney(invoice.discount, invoice.currency)}</dd>
+                </div>
+              </>
+            ) : null}
             <div>
-              <dt>Amount</dt>
+              <dt>Amount due</dt>
               <dd>{formatMoney(invoiceAmount(invoice), invoice.currency)}</dd>
             </div>
             <div>

@@ -265,10 +265,6 @@ export function AdminDashboard({
               <span>+</span>
               Courses
             </Link>
-            <Link href="/admin/enrollments">
-              <span>+</span>
-              Enrollments
-            </Link>
           </div>
         </section>
       </div>

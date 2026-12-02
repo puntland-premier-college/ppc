@@ -200,8 +200,8 @@ export function StudentFormModal({
           <p className="provision-password-hint">
             Share the temporary password with the student securely. PPC does not email credentials from this form.
             Gender is collected for the form only and is not stored until a schema field exists.
-            Creating an account does not enroll the student in a program — place them afterward under{' '}
-            <Link href="/admin/enrollments">Admin Enrollments</Link>.
+            Use <Link href="/admin/students/new">Register New Student</Link> to create the account together with
+            the program enrollment; status changes and semester moves are on each student’s page.
           </p>
         )}
         <div className="modal-actions">

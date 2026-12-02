@@ -12,6 +12,7 @@ import { createClient } from "@/lib/supabase/server"
 import {
   EMPTY_FEE_FORM_OPTIONS,
   mapFeeStatus,
+  mapFeeType,
   type FeeFormOptions,
 } from "@/lib/admin/fee-shared"
 import type { CurrencyCode, FeeStructure } from "@/types"
@@ -40,8 +41,13 @@ const FEE_SELECT = `
   amount,
   currency,
   status,
+  fee_type,
+  academic_year_id,
+  semester_id,
   created_at,
   updated_at,
+  academic_years ( name ),
+  semesters ( name ),
   programs!inner (
     id,
     code,
@@ -92,6 +98,16 @@ export function mapFeeRow(row: Record<string, unknown>): FeeStructure | null {
     status: mapFeeStatus(String(row.status ?? "active")),
     createdAt: row.created_at ? String(row.created_at) : undefined,
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
+    feeType: mapFeeType(String(row.fee_type ?? "tuition")),
+    feeTypeCode: String(row.fee_type ?? "tuition"),
+    academicYearId: row.academic_year_id ? String(row.academic_year_id) : undefined,
+    semesterId: row.semester_id ? String(row.semester_id) : undefined,
+    periodLabel: [
+      firstObj(row.academic_years as { name?: string } | { name?: string }[] | null)?.name,
+      firstObj(row.semesters as { name?: string } | { name?: string }[] | null)?.name,
+    ]
+      .filter(Boolean)
+      .join(" · ") || "Any period",
   }
 }
 
@@ -175,7 +191,22 @@ export async function loadFeeFormOptions(): Promise<AdminFeeFormOptionsResult> {
       }
     }).filter((item) => item.id && item.code)
 
-    return { ok: true, options: { programs } }
+    const [{ data: years }, { data: semesters }] = await Promise.all([
+      supabase.from("academic_years").select("id, name, start_date").order("start_date", { ascending: true }),
+      supabase.from("semesters").select("id, name, academic_year_id, semester_number").order("semester_number", { ascending: true }),
+    ])
+    return {
+      ok: true,
+      options: {
+        programs,
+        academicYears: (years ?? []).map((y) => ({ id: String(y.id), name: String(y.name) })),
+        semesters: (semesters ?? []).map((s) => ({
+          id: String(s.id),
+          name: String(s.name),
+          academicYearId: String(s.academic_year_id),
+        })),
+      },
+    }
   } catch {
     return { ok: false, message: "Fee form options could not be loaded." }
   }

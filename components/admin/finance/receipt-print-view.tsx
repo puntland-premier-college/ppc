@@ -19,6 +19,12 @@ export function ReceiptPrintView({ receipt }: { receipt: Receipt }) {
     <div className="receipt-print-sheet" id="receipt-print-root">
       <div className="eyebrow orange-text">Puntland Premier College</div>
       <h1 className="receipt-print-title">Payment Receipt</h1>
+      {receipt.voided ? (
+        <p className="receipt-voided-stamp" role="status">
+          VOIDED — this payment was reversed{receipt.voidReason ? `: ${receipt.voidReason}` : ''}. This receipt is no
+          longer valid.
+        </p>
+      ) : null}
       <p className="modal-muted receipt-print-subtitle">{number}</p>
 
       <dl className="profile-detail-list">

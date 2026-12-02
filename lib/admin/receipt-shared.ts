@@ -58,5 +58,7 @@ export function mapReceiptRow(
     issuedAt: date,
     status: "Paid",
     adminConfirmed: isAdminConfirmedPaymentReference(paymentReference),
+    voided: Boolean(row.voided_at),
+    voidReason: row.void_reason ? String(row.void_reason) : undefined,
   }
 }

@@ -5,7 +5,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js"
 
-import { toDbCurrency, toDbFeeStatus } from "@/lib/admin/fee-shared"
+import { toDbCurrency, toDbFeeStatus, toDbFeeType } from "@/lib/admin/fee-shared"
 import {
   authorizeAdminCaller,
   type SessionLoader,
@@ -102,6 +102,9 @@ type ParsedFeeFields =
         amount: number
         currency: "USD"
         status: "active" | "inactive" | "archived"
+        feeType: string
+        academicYearId: string | null
+        semesterId: string | null
       }
     }
   | { ok: false; result: FeeMutationResult }
@@ -113,6 +116,16 @@ function parseFeeFields(formData: FormData): ParsedFeeFields {
   const amountRaw = str(formData, "amount").trim()
   const currency = toDbCurrency(str(formData, "currency") || "USD")
   const status = toDbFeeStatus(str(formData, "status") || "Active")
+  const feeType = toDbFeeType(str(formData, "feeType") || "tuition")
+  const academicYearId = str(formData, "academicYearId").trim() || null
+  const semesterId = str(formData, "semesterId").trim() || null
+
+  if (!feeType) {
+    return { ok: false, result: { ok: false, code: "validation", message: "Choose a fee type." } }
+  }
+  if (semesterId && !academicYearId) {
+    return { ok: false, result: { ok: false, code: "validation", message: "Choose the academic year for this semester." } }
+  }
 
   if (!programId) {
     return {
@@ -198,8 +211,25 @@ function parseFeeFields(formData: FormData): ParsedFeeFields {
       amount,
       currency,
       status,
+      feeType,
+      academicYearId,
+      semesterId,
     },
   }
+}
+
+/** A fee tied to a semester must use a semester of the chosen academic year. */
+async function assertSemesterInYear(
+  supabase: SupabaseClient,
+  academicYearId: string | null,
+  semesterId: string | null,
+): Promise<FeeMutationResult | null> {
+  if (!semesterId) return null
+  const { data } = await supabase.from("semesters").select("academic_year_id").eq("id", semesterId).maybeSingle()
+  if (!data || String((data as { academic_year_id?: string }).academic_year_id) !== academicYearId) {
+    return { ok: false, code: "validation", message: "The semester does not belong to the chosen academic year." }
+  }
+  return null
 }
 
 async function assertProgramExists(
@@ -242,6 +272,8 @@ export async function runCreateFeeStructure(
       parsed.fields.programId,
     )
     if (programError) return programError
+    const periodError = await assertSemesterInYear(supabase, parsed.fields.academicYearId, parsed.fields.semesterId)
+    if (periodError) return periodError
 
     const { data, error } = await supabase
       .from("fee_structures")
@@ -252,6 +284,9 @@ export async function runCreateFeeStructure(
         amount: parsed.fields.amount,
         currency: parsed.fields.currency,
         status: parsed.fields.status,
+        fee_type: parsed.fields.feeType,
+        academic_year_id: parsed.fields.academicYearId,
+        semester_id: parsed.fields.semesterId,
       })
       .select("id")
       .maybeSingle()
@@ -318,6 +353,8 @@ export async function runUpdateFeeStructure(
       parsed.fields.programId,
     )
     if (programError) return programError
+    const periodError = await assertSemesterInYear(supabase, parsed.fields.academicYearId, parsed.fields.semesterId)
+    if (periodError) return periodError
 
     const { error, count } = await supabase
       .from("fee_structures")
@@ -329,6 +366,9 @@ export async function runUpdateFeeStructure(
           amount: parsed.fields.amount,
           currency: parsed.fields.currency,
           status: parsed.fields.status,
+          fee_type: parsed.fields.feeType,
+          academic_year_id: parsed.fields.academicYearId,
+          semester_id: parsed.fields.semesterId,
         },
         { count: "exact" },
       )

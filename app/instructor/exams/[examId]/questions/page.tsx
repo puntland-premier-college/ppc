@@ -41,7 +41,7 @@ export default async function Page({ params }: Props) {
         className="assignments-header"
         eyebrow={detail.exam.courseCode}
         title={`${detail.exam.title} · Questions`}
-        description="Add, edit, reorder, and preview CBT questions."
+        description="Write multiple choice, true/false, direct and essay questions. Objective questions are marked automatically."
       />
       <InstructorQuestionManager exam={detail.exam} />
     </section>

@@ -53,6 +53,8 @@ const INVOICE_SELECT = `
   amount,
   amount_paid,
   balance,
+  gross_amount,
+  discount_amount,
   currency,
   due_date,
   status,
@@ -202,8 +204,8 @@ export function mapInvoiceRow(row: Record<string, unknown>): Invoice | null {
     status: mapInvoiceStatus(String(row.status ?? "unpaid")),
     createdAt,
     updatedAt: row.updated_at ? String(row.updated_at) : undefined,
-    subtotal: amount,
-    discount: 0,
+    subtotal: row.gross_amount == null ? amount : num(row.gross_amount),
+    discount: num(row.discount_amount),
     total: amount,
   }
 }
@@ -211,6 +213,8 @@ export function mapInvoiceRow(row: Record<string, unknown>): Invoice | null {
 export async function listAdminInvoices(): Promise<AdminInvoicesLoadResult> {
   try {
     const supabase = await createClient()
+    // Mark unpaid invoices past their due date as overdue (admin-only RPC; ignore failure).
+    await supabase.rpc("refresh_overdue_invoices").then(() => undefined, () => undefined)
     const { data, error } = await supabase
       .from("invoices")
       .select(INVOICE_SELECT)

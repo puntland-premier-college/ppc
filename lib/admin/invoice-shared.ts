@@ -104,6 +104,8 @@ export type InvoiceGenerationResult = {
   createdCount: number
   skippedCount: number
   totalAmount: number
+  /** Scholarship/discount total applied across created invoices. */
+  totalDiscount?: number
   created: InvoiceGenerationCreated[]
   skipped: InvoiceGenerationSkipped[]
   message: string

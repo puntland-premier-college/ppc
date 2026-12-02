@@ -27,7 +27,7 @@ describe("student course access contracts", () => {
       join(ROOT, "app/student/courses/[courseCode]/page.tsx"),
       "utf8",
     )
-    expect(ui).toMatch(/Course unavailable/)
+    expect(ui).toMatch(/This course is not available to you/)
     expect(page).toMatch(/emptyMessage/)
     expect(page).toMatch(/getStudentCourseByCode/)
   })
@@ -37,7 +37,9 @@ describe("student course access contracts", () => {
       join(ROOT, "components/student/courses/courses-list.tsx"),
       "utf8",
     )
-    expect(list).toMatch(/Program enrollment alone is not enough/)
-    expect(list).toMatch(/No course enrollments yet/)
+    // Copy must not promise access from program enrollment: courses appear once registered for classes.
+    expect(list).toMatch(/You have no courses yet/)
+    expect(list).toMatch(/registers you for this semester/)
+    expect(list).not.toMatch(/enrolled in (your|a) program/i)
   })
 })

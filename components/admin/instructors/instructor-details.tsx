@@ -1,27 +1,38 @@
 'use client'
 
-import { ArrowRight, BookOpen, Check } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
-import { AssignCourseModal } from '@/components/admin/instructors/assign-course-modal'
+import { AccountLifecycleActions } from '@/components/admin/account-lifecycle-actions'
 import { InstructorFormModal } from '@/components/admin/instructors/instructor-form-modal'
+import { InstructorProfileBody } from '@/components/admin/instructors/instructor-profile-body'
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import { StatusBadge } from '@/components/shared/status-badge'
-import { instructorAssignedCourses } from '@/data/instructors'
-import { getStructureCourseName } from '@/data/programs'
-import { resolveProgramName } from '@/data/resolve'
 import { updateInstructorIdentity } from '@/lib/admin/identity-actions'
 import { buildInstructorIdentityFormData } from '@/lib/admin/identity-form'
+import type { InstructorFullProfile } from '@/lib/admin/instructor-profile'
+import { ACADEMIC_TITLE_LABELS } from '@/lib/admin/instructor-registration/types'
 import { getInitials } from '@/lib/format'
 import type { Instructor } from '@/types'
 
-export function AdminInstructorDetails({ instructor }: { instructor: Instructor }) {
+export function AdminInstructorDetails({
+  instructor,
+  profile,
+  profileError,
+}: {
+  instructor: Instructor
+  profile: InstructorFullProfile | null
+  profileError?: string | null
+}) {
   const router = useRouter()
   const [edit, setEdit] = useState(false)
-  const [assign, setAssign] = useState(false)
+  const archived = instructor.status === 'Archived'
+  const title = profile?.employment.academicTitle
+    ? ACADEMIC_TITLE_LABELS[profile.employment.academicTitle as keyof typeof ACADEMIC_TITLE_LABELS]
+    : instructor.title
+  const department = profile?.employment.department || instructor.department
   const [statusOpen, setStatusOpen] = useState(false)
   const [statusValue, setStatusValue] = useState(instructor.status)
   const [statusError, setStatusError] = useState('')
@@ -61,22 +72,30 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
         </Link>
         <header className="admin-student-detail-header">
           <div className="admin-student-identity">
-            <span className="student-avatar large">{getInitials(instructor.name)}</span>
+            {profile?.photoUrl ? (
+              // Signed, short-lived URL from a private bucket; next/image would cache it.
+              // eslint-disable-next-line @next/next/no-img-element
+              <img className="student-photo" src={profile.photoUrl} alt={`Photo of ${instructor.name}`} />
+            ) : (
+              <span className="student-avatar large">{getInitials(instructor.name)}</span>
+            )}
             <div>
               <div className="eyebrow orange-text">Instructor profile</div>
               <h1>{instructor.name}</h1>
-              <p>
-                {instructor.id} · {instructor.title} · {instructor.department}
-              </p>
-              <StatusBadge status={instructor.status} />
+              <p>{[instructor.id, title, department].filter(Boolean).join(' · ')}</p>
+              <div className="student-profile-tags">
+                <StatusBadge status={instructor.status} />
+              </div>
             </div>
           </div>
-          <div>
-            <button className="outline-button" onClick={() => setEdit(true)}>
+          <div className="lifecycle-header-actions">
+            {/* Archived accounts can only be restored; editing status here would un-archive them. */}
+            <button className="outline-button" onClick={() => setEdit(true)} disabled={archived}>
               Edit Instructor
             </button>
             <button
               className="outline-button"
+              disabled={archived}
               onClick={() => {
                 setStatusValue(instructor.status)
                 setStatusError('')
@@ -85,150 +104,33 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
             >
               Change Status
             </button>
-            <button className="button" onClick={() => setAssign(true)}>
-              Assign Course
-            </button>
+            {/* Course assignment lives on each course (Admin → Courses → Assign Instructor). */}
+            {archived ? null : (
+              <Link className="button" href="/admin/courses">
+                Assign Course
+              </Link>
+            )}
+            <AccountLifecycleActions
+              kind="instructor"
+              number={instructor.id}
+              name={instructor.name}
+              archived={archived}
+              onNotice={setNotice}
+            />
           </div>
         </header>
+        {archived ? (
+          <p className="lifecycle-archived-banner">
+            This instructor is archived: they cannot sign in and are hidden from the default instructor list. Use
+            Restore to reactivate the account.
+          </p>
+        ) : null}
         {notice && <Notice>{notice}</Notice>}
-        <div className="admin-detail-grid">
-          <div>
-            <section className="admin-panel">
-              <div className="eyebrow">Personal Information</div>
-              <h2>Personal Information</h2>
-              <dl className="profile-detail-list">
-                <div>
-                  <dt>Full Name</dt>
-                  <dd>{instructor.name}</dd>
-                </div>
-                <div>
-                  <dt>Email</dt>
-                  <dd>{instructor.email}</dd>
-                </div>
-                <div>
-                  <dt>Phone</dt>
-                  <dd>{instructor.phone}</dd>
-                </div>
-                <div>
-                  <dt>City / Country</dt>
-                  <dd>{instructor.city || '—'}</dd>
-                </div>
-              </dl>
-            </section>
-            <section className="admin-panel">
-              <div className="eyebrow">Professional Information</div>
-              <h2>Professional Information</h2>
-              <dl className="profile-detail-list">
-                <div>
-                  <dt>Instructor ID</dt>
-                  <dd>{instructor.id}</dd>
-                </div>
-                <div>
-                  <dt>Professional Title</dt>
-                  <dd>{instructor.title}</dd>
-                </div>
-                <div>
-                  <dt>Department</dt>
-                  <dd>{instructor.department}</dd>
-                </div>
-                <div>
-                  <dt>Specialization</dt>
-                  <dd>{instructor.specialization || '—'}</dd>
-                </div>
-              </dl>
-              <p className="panel-muted">Course assignments are not loaded in this phase.</p>
-            </section>
-          </div>
-          <aside>
-            <section className="admin-panel">
-              <div className="eyebrow">Teaching Overview</div>
-              <h2>Teaching Summary</h2>
-              <div className="enrollment-overview-grid">
-                <div>
-                  <span>Assigned courses</span>
-                  <strong>{instructor.courses}</strong>
-                </div>
-                <div>
-                  <span>Total students</span>
-                  <strong>{instructor.students}</strong>
-                </div>
-                <div>
-                  <span>Active courses</span>
-                  <strong>{instructor.courses}</strong>
-                </div>
-                <div>
-                  <span>Completed courses</span>
-                  <strong>—</strong>
-                </div>
-              </div>
-            </section>
-            <section className="admin-panel">
-              <div className="section-heading">
-                <div>
-                  <div className="eyebrow">Assigned courses</div>
-                  <h2>Current Courses</h2>
-                </div>
-                <button className="text-link" onClick={() => setAssign(true)}>
-                  Assign <ArrowRight />
-                </button>
-              </div>
-              {instructor.courses ? (
-                instructorAssignedCourses.map((course) => (
-                  <div className="admin-assigned-course" key={course.courseCode}>
-                    <div>
-                      <strong>{getStructureCourseName(course.courseCode)}</strong>
-                      <span>
-                        {course.courseCode} · {resolveProgramName(course.programId)}
-                      </span>
-                      <small>
-                        {course.placement} · {course.students} Students · {course.status}
-                      </small>
-                    </div>
-                    <div>
-                      <button className="text-link">View Course</button>
-                      <button className="text-link" onClick={() => setNotice('Course assignment removed in prototype.')}>
-                        Remove
-                      </button>
-                    </div>
-                  </div>
-                ))
-              ) : (
-                <div className="managed-student-empty compact">
-                  <BookOpen />
-                  <h2>No courses assigned</h2>
-                  <p>Assign a course to this instructor.</p>
-                  <button className="button" onClick={() => setAssign(true)}>
-                    Assign Course
-                  </button>
-                </div>
-              )}
-            </section>
-            <section className="admin-panel">
-              <div className="eyebrow">Instructor activity</div>
-              <h2>Recent Activity</h2>
-              <div className="admin-activity-list">
-                {[
-                  'Course assigned · Programming Fundamentals',
-                  'Lesson published · Variables and Data Types',
-                  'Assignment created · Business Case Analysis',
-                  'Grade submitted · Module 1 Quiz',
-                  'Live class scheduled · Introduction to Programming',
-                ].map((activity, index) => (
-                  <div className="admin-activity" key={activity}>
-                    <span className="activity-dot">
-                      <Check />
-                    </span>
-                    <div>
-                      <strong>{activity}</strong>
-                      <span>Administrative activity</span>
-                    </div>
-                    <small>{index === 0 ? 'Today' : `${index + 1} days ago`}</small>
-                  </div>
-                ))}
-              </div>
-            </section>
-          </aside>
-        </div>
+        {profile ? (
+          <InstructorProfileBody instructor={instructor} profile={profile} />
+        ) : (
+          <Notice tone="error">{profileError ?? 'Instructor details could not be loaded.'}</Notice>
+        )}
         {edit && (
           <InstructorFormModal
             instructor={instructor}
@@ -236,16 +138,6 @@ export function AdminInstructorDetails({ instructor }: { instructor: Instructor 
             onSaved={(save) => {
               setEdit(false)
               if (save.kind === 'updated') setNotice(save.result.message)
-            }}
-          />
-        )}
-        {assign && (
-          <AssignCourseModal
-            instructor={instructor.name}
-            onClose={() => setAssign(false)}
-            onSaved={() => {
-              setAssign(false)
-              setNotice('Course assigned successfully.')
             }}
           />
         )}

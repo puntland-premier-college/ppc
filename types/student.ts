@@ -1,7 +1,7 @@
 import type { ProgramCategory, ProgramType } from './academic'
 import type { Accent } from './common'
 
-export type StudentStatus = 'Active' | 'Pending' | 'Suspended' | 'Completed'
+export type StudentStatus = 'Active' | 'Pending' | 'Suspended' | 'Completed' | 'Archived'
 
 export interface Student {
   id: string

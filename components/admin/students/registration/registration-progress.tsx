@@ -1,19 +1,23 @@
 import {
   ADMISSION_STEPS,
   ADMISSION_STEP_LABELS,
-  type AdmissionStep,
 } from "@/lib/admin/student-registration/types"
 
-export function RegistrationProgress({
+/** Step tracker for the registration wizards. Defaults to the student steps. */
+export function RegistrationProgress<S extends string>({
   current,
+  steps = ADMISSION_STEPS as unknown as readonly S[],
+  labels = ADMISSION_STEP_LABELS as unknown as Record<S, string>,
 }: {
-  current: AdmissionStep
+  current: S
+  steps?: readonly S[]
+  labels?: Record<S, string>
 }) {
-  const currentIndex = ADMISSION_STEPS.indexOf(current)
+  const currentIndex = steps.indexOf(current)
 
   return (
     <ol className="admission-progress" aria-label="Registration steps">
-      {ADMISSION_STEPS.map((step, index) => {
+      {steps.map((step, index) => {
         const state =
           index < currentIndex
             ? "done"
@@ -25,9 +29,7 @@ export function RegistrationProgress({
             <span className="admission-progress-index" aria-hidden="true">
               {index + 1}
             </span>
-            <span className="admission-progress-label">
-              {ADMISSION_STEP_LABELS[step]}
-            </span>
+            <span className="admission-progress-label">{labels[step]}</span>
           </li>
         )
       })}

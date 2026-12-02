@@ -6,6 +6,7 @@ import { AdminInstructorDetails } from "@/components/admin/instructors/instructo
 import { Notice } from "@/components/shared/notice"
 import { AdminIdentityDetailSkeleton } from "@/components/shared/skeletons"
 import { getAdminInstructorByNumber } from "@/lib/admin/identity"
+import { getAdminInstructorProfile } from "@/lib/admin/instructor-profile"
 
 type Props = { params: Promise<{ instructorId: string }> }
 
@@ -18,7 +19,11 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 async function InstructorDetailLoader({ params }: Props) {
   const { instructorId } = await params
-  const result = await getAdminInstructorByNumber(decodeURIComponent(instructorId))
+  const number = decodeURIComponent(instructorId)
+  const [result, profileResult] = await Promise.all([
+    getAdminInstructorByNumber(number),
+    getAdminInstructorProfile(number),
+  ])
 
   if (!result.ok && "notFound" in result && result.notFound) {
     notFound()
@@ -36,7 +41,13 @@ async function InstructorDetailLoader({ params }: Props) {
     notFound()
   }
 
-  return <AdminInstructorDetails instructor={result.instructor} />
+  return (
+    <AdminInstructorDetails
+      instructor={result.instructor}
+      profile={profileResult.ok ? profileResult.profile : null}
+      profileError={!profileResult.ok && "message" in profileResult ? profileResult.message : null}
+    />
+  )
 }
 
 export default function Page(props: Props) {

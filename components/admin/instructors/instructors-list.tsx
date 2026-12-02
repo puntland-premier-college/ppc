@@ -2,7 +2,7 @@
 
 import { UserRound } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import { InstructorFormModal } from '@/components/admin/instructors/instructor-form-modal'
 import { Notice } from '@/components/shared/notice'
@@ -16,20 +16,28 @@ import type { Instructor } from '@/types'
 export function AdminInstructors({
   instructors,
   loadError,
+  draftsPanel,
+  deletedNumber,
 }: {
   instructors: Instructor[]
   loadError?: string | null
+  /** Unfinished instructor registrations, shown above the list. */
+  draftsPanel?: ReactNode
+  /** Set after a permanent delete redirects back here. */
+  deletedNumber?: string
 }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('All')
   const [modal, setModal] = useState<{ instructor?: Instructor } | null>(null)
-  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(
+    deletedNumber ? { tone: "success", text: `${deletedNumber} was permanently deleted.` } : null,
+  )
 
   const filtered = useMemo(
     () =>
       instructors.filter(
         (item) =>
-          (status === 'All' || item.status === status) &&
+          (status === "All" ? item.status !== "Archived" : item.status === status) &&
           `${item.name} ${item.id} ${item.email} ${item.specialization}`
             .toLowerCase()
             .includes(query.toLowerCase()),
@@ -37,17 +45,19 @@ export function AdminInstructors({
     [instructors, query, status],
   )
 
+  const archivedCount = instructors.filter((i) => i.status === "Archived").length
+
   const stats = useMemo(() => {
     const active = instructors.filter((i) => i.status === 'Active').length
     const pending = instructors.filter((i) => i.status === 'Pending').length
     const suspended = instructors.filter((i) => i.status === 'Suspended').length
     return [
-      { label: 'Total Instructors', value: String(instructors.length) },
+      { label: "Total Instructors", value: String(instructors.length - archivedCount), hint: archivedCount ? `+ ${archivedCount} archived` : undefined },
       { label: 'Active Instructors', value: String(active) },
       { label: 'Pending Instructors', value: String(pending) },
       { label: 'Suspended Instructors', value: String(suspended) },
     ]
-  }, [instructors])
+  }, [instructors, archivedCount])
 
   const clear = () => {
     setQuery('')
@@ -63,18 +73,14 @@ export function AdminInstructors({
           title="Instructors"
           description="Manage instructors, teaching assignments, and instructor status."
         >
-          <button
-            className="button"
-            onClick={() => {
-              setModal({})
-              setNotice(null)
-            }}
-          >
-            + Add Instructor
-          </button>
+          {/* New instructors go through the full registration form; the modal is edit-only. */}
+          <Link className="button" href="/admin/instructors/new">
+            + Register New Instructor
+          </Link>
         </PageHeader>
         {loadError ? <Notice tone="error">{loadError}</Notice> : null}
         {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+        {draftsPanel}
         <StatGrid className="student-admin-stats" items={stats} />
         <div className="admin-student-filters">
           <SearchInput value={query} onChange={setQuery} placeholder="Search name, ID, or email" label="Search instructors" />
@@ -83,6 +89,7 @@ export function AdminInstructors({
             <option>Active</option>
             <option>Pending</option>
             <option>Suspended</option>
+            <option value="Archived">Archived ({archivedCount})</option>
           </select>
           <button className="outline-button" onClick={clear}>
             Clear Filters
@@ -177,7 +184,7 @@ export function AdminInstructors({
             <h2>{instructors.length === 0 ? 'No instructors yet.' : 'No instructors match your filters.'}</h2>
             <p>
               {instructors.length === 0
-                ? 'Provisioned instructor accounts will appear here.'
+                ? 'Registered instructors will appear here. Use “Register New Instructor” to add one.'
                 : 'Try clearing filters or adjusting your search.'}
             </p>
             {instructors.length > 0 ? (
@@ -187,7 +194,7 @@ export function AdminInstructors({
             ) : null}
           </div>
         ) : null}
-        {modal && (
+        {modal?.instructor && (
           <InstructorFormModal
             instructor={modal.instructor}
             onClose={() => setModal(null)}

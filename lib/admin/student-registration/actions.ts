@@ -9,6 +9,12 @@ import {
   type DraftMutationResult,
 } from "@/lib/admin/student-registration/draft-mutations"
 import {
+  deleteAdmissionDraft,
+  deleteStaleAdmissionDrafts,
+  type DeleteDraftResult,
+  type DeleteStaleResult,
+} from "@/lib/admin/student-registration/drafts"
+import {
   runRegisterStudentAdmission,
   type RegisterStudentResult,
 } from "@/lib/admin/student-registration/register"
@@ -16,6 +22,16 @@ import type {
   AdmissionFormState,
   AdmissionStep,
 } from "@/lib/admin/student-registration/types"
+
+export async function deleteStudentRegistrationDraft(
+  admissionId: string,
+): Promise<DeleteDraftResult> {
+  return deleteAdmissionDraft(admissionId)
+}
+
+export async function deleteStaleStudentRegistrationDrafts(): Promise<DeleteStaleResult> {
+  return deleteStaleAdmissionDrafts()
+}
 
 export async function startStudentRegistration(): Promise<DraftMutationResult> {
   return createAdmissionDraft()

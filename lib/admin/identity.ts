@@ -50,6 +50,8 @@ function mapUiStatus(status: string): StudentStatus | InstructorStatus {
       return "Suspended"
     case "inactive":
       return "Pending"
+    case "archived":
+      return "Archived"
     default:
       return "Pending"
   }

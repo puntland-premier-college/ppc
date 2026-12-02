@@ -83,7 +83,7 @@ export function InstructorExamDetails({
           <strong>{formatDurationMinutes(exam.durationMinutes)}</strong>
         </div>
         <div>
-          <span>Total marks</span>
+          <span>Max score</span>
           <strong>{exam.maxScore}</strong>
         </div>
         <div>
@@ -116,34 +116,27 @@ export function InstructorExamDetails({
         </div>
       </div>
 
-      <div className="assignment-detail-grid">
+      {/* Full-width stack: the question builder needs the whole page width. */}
+      <section className="assignment-detail-panel exam-detail-instructions">
         <div>
-          <section className="assignment-detail-panel">
-            <div className="eyebrow">Exam overview</div>
-            <h2>Instructions</h2>
-            {exam.instructions ? (
-              <p style={{ whiteSpace: 'pre-wrap' }}>{exam.instructions}</p>
-            ) : (
-              <p className="modal-muted">No instructions provided.</p>
-            )}
-            <div className="modal-actions" style={{ justifyContent: 'flex-start' }}>
-              <Link
-                href={`/instructor/exams/${exam.id}/questions`}
-                className="outline-button"
-              >
-                Manage questions
-              </Link>
-              <Link
-                href={`/instructor/exams/${exam.id}/submissions`}
-                className="outline-button"
-              >
-                View submissions
-              </Link>
-            </div>
-          </section>
+          <div className="eyebrow">Exam overview</div>
+          <h2>Instructions</h2>
+          {exam.instructions ? (
+            <p style={{ whiteSpace: 'pre-wrap' }}>{exam.instructions}</p>
+          ) : (
+            <p className="modal-muted">No instructions provided.</p>
+          )}
         </div>
+        <Link href={`/instructor/exams/${exam.id}/submissions`} className="outline-button">
+          View submissions
+        </Link>
+      </section>
+
+      <section className="exam-detail-questions" aria-labelledby="exam-questions-title">
+        <div className="eyebrow">Question paper</div>
+        <h2 id="exam-questions-title">Questions</h2>
         <InstructorQuestionManager exam={exam} />
-      </div>
+      </section>
 
       {editOpen ? (
         <ExamFormModal

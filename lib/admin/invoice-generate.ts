@@ -426,6 +426,8 @@ function mapRpcPayload(payload: Record<string, unknown>): InvoiceGenerationResul
   const createdCount = Number(payload.createdCount ?? createdRaw.length) || 0
   const skippedCount = Number(payload.skippedCount ?? skippedRaw.length) || 0
   const totalAmount = num(payload.totalAmount)
+  const totalDiscount = num(payload.totalDiscount)
+  const discountNote = totalDiscount > 0 ? ` Scholarships/discounts applied: USD ${totalDiscount.toFixed(2)}.` : ""
 
   return {
     feeStructureId: String(payload.feeStructureId ?? ""),
@@ -435,6 +437,7 @@ function mapRpcPayload(payload: Record<string, unknown>): InvoiceGenerationResul
     createdCount,
     skippedCount,
     totalAmount,
+    totalDiscount,
     created: createdRaw.map((row) => {
       const item = row as Record<string, unknown>
       return {
@@ -466,7 +469,7 @@ function mapRpcPayload(payload: Record<string, unknown>): InvoiceGenerationResul
         ? skippedCount > 0
           ? `No invoices created. ${skippedCount} enrollment(s) skipped (duplicates or ineligible).`
           : "No eligible enrollments to invoice."
-        : `Created ${createdCount} invoice(s)${skippedCount ? `, skipped ${skippedCount}` : ""}.`,
+        : `Created ${createdCount} invoice(s)${skippedCount ? `, skipped ${skippedCount}` : ""}.${discountNote}`,
   }
 }
 

@@ -232,16 +232,38 @@ export function StudentLessonPlayer({ detail }: { detail: StudentLessonDetail })
 
   useEffect(() => {
     if (recordedLessons.current.has(detail.lesson.id)) return
-    recordedLessons.current.add(detail.lesson.id)
-    const formData = new FormData()
-    formData.set('lessonId', detail.lesson.id)
-    void recordLessonAccess(formData).then((result) => {
-      if (!result.ok) {
-        setNotice({ tone: 'error', text: result.message })
-      } else {
-        router.refresh()
+    const lessonId = detail.lesson.id
+    const record = () => {
+      if (recordedLessons.current.has(lessonId)) return
+      recordedLessons.current.add(lessonId)
+      const formData = new FormData()
+      formData.set('lessonId', lessonId)
+      void recordLessonAccess(formData).then((result) => {
+        if (!result.ok) {
+          setNotice({ tone: 'error', text: result.message })
+        } else {
+          router.refresh()
+        }
+      })
+    }
+    // Only count a visit the student can see: a prerendered or background page
+    // must not mark the lesson "in progress" or move "Continue" to it.
+    const doc = document as Document & { prerendering?: boolean }
+    if (doc.prerendering || doc.visibilityState !== 'visible') {
+      const onReady = () => {
+        if (doc.prerendering || doc.visibilityState !== 'visible') return
+        cleanup()
+        record()
       }
-    })
+      const cleanup = () => {
+        document.removeEventListener('prerenderingchange', onReady)
+        document.removeEventListener('visibilitychange', onReady)
+      }
+      document.addEventListener('prerenderingchange', onReady)
+      document.addEventListener('visibilitychange', onReady)
+      return cleanup
+    }
+    record()
   }, [detail.lesson.id, router])
 
   useEffect(() => {

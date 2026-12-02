@@ -512,35 +512,19 @@ describe("enrollment mutations", () => {
     expect(state.courseEnrollmentInserts).toHaveLength(0)
   })
 
-  it("UI form loads dependent year/semester options and existing students", () => {
-    const form = readFileSync(
-      join(ROOT, "components/admin/enrollments/enrollment-form-modal.tsx"),
-      "utf8",
-    )
-    const loader = readFileSync(join(ROOT, "lib/admin/enrollments.ts"), "utf8")
-    expect(form).toMatch(/Select Existing Student/)
-    expect(form).toMatch(/item\.programId === programId/)
-    expect(form).toMatch(/item\.academicYearId === academicYearId/)
-    expect(form).toMatch(/Short Courses use modules/)
-    expect(loader).toMatch(/from\("student_profiles"\)/)
-    expect(loader).toMatch(/from\("academic_years"\)/)
-    expect(loader).toMatch(/from\("semesters"\)/)
+  it("old Enrollments page redirects to Students and is gone from the admin menu", () => {
+    const page = readFileSync(join(ROOT, "app/admin/enrollments/page.tsx"), "utf8")
+    const nav = readFileSync(join(ROOT, "config/navigation.ts"), "utf8")
+    expect(page).toContain('redirect("/admin/students")')
+    expect(nav).not.toContain("/admin/enrollments")
   })
 
-  it("list page is database-driven and not mock data", () => {
-    const list = readFileSync(
-      join(ROOT, "components/admin/enrollments/enrollments-list.tsx"),
-      "utf8",
-    )
-    const page = readFileSync(
-      join(ROOT, "app/admin/enrollments/page.tsx"),
-      "utf8",
-    )
-    expect(list).not.toMatch(/from '@\/data\/enrollments'/)
-    expect(list).toMatch(/Admit/)
-    expect(list).toMatch(/Reject/)
-    expect(page).toMatch(/listAdminEnrollments/)
-    expect(page).toMatch(/AdminManagedListSkeleton kind="enrollments"/)
+  it("student page carries the enrollment actions", () => {
+    const body = readFileSync(join(ROOT, "components/admin/students/student-profile-body.tsx"), "utf8")
+    const actions = readFileSync(join(ROOT, "components/admin/students/student-enrollment-actions.tsx"), "utf8")
+    expect(body).toMatch(/<StudentEnrollmentActions/)
+    expect(actions).toMatch(/changeStudentEnrollmentStatus/)
+    expect(actions).toMatch(/moveStudentToSemester/)
   })
 })
 

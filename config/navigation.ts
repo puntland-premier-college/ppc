@@ -50,6 +50,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'Calendar', icon: CalendarDays, href: '/student/calendar' },
       { label: 'Results', icon: Check, href: '/student/results' },
       { label: 'Finance', icon: Wallet, href: '/student/finance' },
+      { label: 'Certificates', icon: GraduationCap, href: '/student/certificates' },
       { label: 'Profile', icon: UserRound, href: '/student/profile' },
     ],
     footer: [
@@ -94,10 +95,9 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
         ],
       },
       { label: 'Courses', icon: BookOpen, href: '/admin/courses' },
-      { label: 'Enrollment', icon: ClipboardCheck, href: '/admin/enrollments' },
       { label: 'Exams & Results', icon: ClipboardCheck, href: '/admin/exams' },
-      { label: 'Finance', icon: Wallet, href: '/admin/finance/fees' },
-      { label: 'Certificates', icon: GraduationCap },
+      { label: 'Finance', icon: Wallet, href: '/admin/finance' },
+      { label: 'Certificates', icon: GraduationCap, href: '/admin/certificates' },
       { label: 'Reports', icon: BarChart3, href: '/admin/reports' },
     ],
     footer: [
@@ -110,7 +110,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
 
 export function isNavItemActive(pathname: string, href: string, root: string) {
   if (href === root) return pathname === root
-  if (href === '/admin/finance/fees') return pathname.startsWith('/admin/finance')
+  if (href === '/admin/finance') return pathname.startsWith('/admin/finance')
   if (href === '/admin/academics/programs') {
     return (
       pathname === href ||

@@ -182,9 +182,10 @@ export function AdminFeeStructures({
             <thead>
               <tr>
                 <th>Fee</th>
+                <th>Type</th>
                 <th>Program</th>
+                <th>Period</th>
                 <th>Amount</th>
-                <th>Currency</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -192,9 +193,9 @@ export function AdminFeeStructures({
             <tbody>
               {filtered.length === 0 ? (
                 <tr>
-                  <td colSpan={6}>
+                  <td colSpan={7}>
                     {loadError
-                      ? 'Fee structures are unavailable until Cloud grants are applied.'
+                      ? 'Fee structures could not be loaded.'
                       : fees.length === 0
                         ? 'No fee structures yet. Create the first fee structure for a program.'
                         : 'No fee structures match the current filters.'}
@@ -205,17 +206,15 @@ export function AdminFeeStructures({
                   <tr key={fee.id}>
                     <td>
                       <strong>{fee.name}</strong>
-                      <div className="enrollment-id">
-                        {fee.id.slice(0, 8)}…
-                        {fee.description ? ` · ${fee.description}` : ''}
-                      </div>
+                      {fee.description ? <div className="enrollment-id">{fee.description}</div> : null}
                     </td>
+                    <td>{fee.feeType ?? '—'}</td>
                     <td>
                       <strong>{fee.programName || '—'}</strong>
                       <div className="enrollment-id">{fee.programId}</div>
                     </td>
+                    <td>{fee.periodLabel ?? 'Any period'}</td>
                     <td>{formatMoney(fee.amount, fee.currency)}</td>
-                    <td>{fee.currency}</td>
                     <td>
                       <StatusBadge status={fee.status} />
                     </td>

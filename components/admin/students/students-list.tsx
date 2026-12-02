@@ -2,7 +2,7 @@
 
 import { Users } from 'lucide-react'
 import Link from 'next/link'
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 
 import { StudentFormModal } from '@/components/admin/students/student-form-modal'
 import { Notice } from '@/components/shared/notice'
@@ -16,36 +16,46 @@ import type { Student } from '@/types'
 export function AdminStudents({
   students,
   loadError,
+  draftsPanel,
+  deletedNumber,
 }: {
   students: Student[]
   loadError?: string | null
+  /** Unfinished registration drafts, shown above the student list. */
+  draftsPanel?: ReactNode
+  /** Set after a permanent delete redirects back here. */
+  deletedNumber?: string
 }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('All')
   const [modal, setModal] = useState<{ student?: Student } | null>(null)
-  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
+  const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(
+    deletedNumber ? { tone: "success", text: `${deletedNumber} was permanently deleted.` } : null,
+  )
 
   const filtered = useMemo(
     () =>
       students.filter(
         (item) =>
-          (status === 'All' || item.status === status) &&
+          (status === "All" ? item.status !== "Archived" : item.status === status) &&
           `${item.name} ${item.id} ${item.email}`.toLowerCase().includes(query.toLowerCase()),
       ),
     [students, query, status],
   )
+
+  const archivedCount = students.filter((s) => s.status === "Archived").length
 
   const stats = useMemo(() => {
     const active = students.filter((s) => s.status === 'Active').length
     const pending = students.filter((s) => s.status === 'Pending').length
     const suspended = students.filter((s) => s.status === 'Suspended').length
     return [
-      { label: 'Total Students', value: String(students.length) },
+      { label: "Total Students", value: String(students.length - archivedCount), hint: archivedCount ? `+ ${archivedCount} archived` : undefined },
       { label: 'Active Students', value: String(active) },
       { label: 'Pending Students', value: String(pending) },
       { label: 'Suspended Students', value: String(suspended) },
     ]
-  }, [students])
+  }, [students, archivedCount])
 
   const clear = () => {
     setQuery('')
@@ -67,6 +77,7 @@ export function AdminStudents({
         </PageHeader>
         {loadError ? <Notice tone="error">{loadError}</Notice> : null}
         {notice && <Notice tone={notice.tone}>{notice.text}</Notice>}
+        {draftsPanel}
         <StatGrid className="student-admin-stats" items={stats} />
         <div className="admin-student-filters">
           <SearchInput value={query} onChange={setQuery} placeholder="Search name, ID, or email" label="Search students" />
@@ -75,6 +86,7 @@ export function AdminStudents({
             <option>Active</option>
             <option>Pending</option>
             <option>Suspended</option>
+            <option value="Archived">Archived ({archivedCount})</option>
           </select>
           <button className="outline-button" onClick={clear}>
             Clear Filters

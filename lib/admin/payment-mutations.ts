@@ -74,7 +74,11 @@ export async function runRecordManualPayment(
   const amountRaw = str(formData, "amount").trim()
   const method = toDbPaymentMethod(str(formData, "paymentMethod"))
   const reference = str(formData, "paymentReference").trim()
+  const notes = str(formData, "notes").trim()
 
+  if (notes.length > 500) {
+    return { ok: false, code: "validation", message: "Notes must be 500 characters or fewer." }
+  }
   if (!invoiceId) {
     return { ok: false, code: "validation", message: "Invoice is required." }
   }
@@ -99,7 +103,7 @@ export async function runRecordManualPayment(
     return {
       ok: false,
       code: "validation",
-      message: "Payment method must be Sahal, Zaad, or EVC Plus.",
+      message: "Payment method must be Zaad, EVC Plus, Sahal, Cash, or Bank transfer.",
     }
   }
   if (reference.length > 120) {
@@ -173,6 +177,7 @@ export async function runRecordManualPayment(
       p_amount: amount,
       p_payment_method: method,
       p_payment_reference: reference || null,
+      p_notes: notes || null,
     })
 
     if (error) {
@@ -267,5 +272,55 @@ export async function runRecordManualPayment(
       }
     }
     return { ok: false, code: "db_error", message }
+  }
+}
+
+/**
+ * Void (reverse) a recorded payment: the invoice balance goes back up and the
+ * receipt is marked voided. A reason is required and kept on the payment.
+ */
+export async function runVoidPayment(
+  formData: FormData,
+  deps: PaymentMutationDeps = {},
+): Promise<PaymentMutationResult> {
+  const authz = await authorizeAdminCaller(deps.loadSession)
+  if (!authz.ok) {
+    return { ok: false, code: "forbidden", message: authz.message }
+  }
+  const paymentId = str(formData, "paymentId").trim()
+  const reason = str(formData, "reason").trim()
+  if (!paymentId) {
+    return { ok: false, code: "validation", message: "Payment is required." }
+  }
+  if (reason.length < 5) {
+    return { ok: false, code: "validation", message: "Give a reason for voiding (at least 5 characters)." }
+  }
+  if (reason.length > 500) {
+    return { ok: false, code: "validation", message: "Reason must be 500 characters or fewer." }
+  }
+  try {
+    const supabase = await resolveClient(deps)
+    const { data, error } = await supabase.rpc("admin_void_payment", {
+      p_payment_id: paymentId,
+      p_reason: reason,
+    })
+    if (error) {
+      const msg = error.message ?? ""
+      if (error.code === "42501") return { ok: false, code: "forbidden", message: "Admin access required." }
+      if (/not found/i.test(msg)) return { ok: false, code: "not_found", message: "Payment not found." }
+      return { ok: false, code: "validation", message: msg || "The payment could not be voided." }
+    }
+    const payload = (data ?? {}) as Record<string, unknown>
+    const reference = String(payload.paymentReference ?? "")
+    const balance = Number(payload.balance ?? 0).toFixed(2)
+    return {
+      ok: true,
+      id: paymentId,
+      paymentReference: reference || undefined,
+      invoiceId: payload.invoiceId ? String(payload.invoiceId) : undefined,
+      message: "Payment " + reference + " voided. The invoice balance is now USD " + balance + ".",
+    }
+  } catch {
+    return { ok: false, code: "db_error", message: "The payment could not be voided." }
   }
 }

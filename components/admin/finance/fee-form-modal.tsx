@@ -10,7 +10,7 @@ import {
   updateFeeStructure,
 } from '@/lib/admin/fee-actions'
 import type { FeeMutationResult } from '@/lib/admin/fee-mutations'
-import type { FeeFormOptions } from '@/lib/admin/fee-shared'
+import { FEE_TYPE_OPTIONS, type FeeFormOptions } from '@/lib/admin/fee-shared'
 import type { FeeStructure, FeeStructureStatus } from '@/types'
 
 export type FeeFormSaveResult = Extract<FeeMutationResult, { ok: true }>
@@ -36,6 +36,10 @@ export function FeeFormModal({
   const [description, setDescription] = useState(fee?.description ?? '')
   const [amount, setAmount] = useState(fee ? String(fee.amount) : '')
   const [status, setStatus] = useState<FeeStructureStatus>(fee?.status ?? 'Active')
+  const [feeType, setFeeType] = useState(fee?.feeTypeCode ?? 'tuition')
+  const [academicYearId, setAcademicYearId] = useState(fee?.academicYearId ?? '')
+  const [semesterId, setSemesterId] = useState(fee?.semesterId ?? '')
+  const semesters = options.semesters.filter((s) => s.academicYearId === academicYearId)
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -47,6 +51,9 @@ export function FeeFormModal({
     formData.set('amount', amount)
     formData.set('currency', 'USD')
     formData.set('status', status)
+    formData.set('feeType', feeType)
+    formData.set('academicYearId', academicYearId)
+    formData.set('semesterId', semesterId)
 
     startTransition(async () => {
       const result = isEdit
@@ -106,6 +113,53 @@ export function FeeFormModal({
               ))}
             </select>
           </label>
+          <label>
+            Fee type
+            <select value={feeType} disabled={pending} onChange={(event) => setFeeType(event.target.value)}>
+              {FEE_TYPE_OPTIONS.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Academic year <small className="fee-form-optional">optional</small>
+            <select
+              value={academicYearId}
+              disabled={pending}
+              onChange={(event) => {
+                setAcademicYearId(event.target.value)
+                setSemesterId('')
+              }}
+            >
+              <option value="">Any year</option>
+              {options.academicYears.map((y) => (
+                <option key={y.id} value={y.id}>
+                  {y.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Semester <small className="fee-form-optional">optional</small>
+            <select
+              value={semesterId}
+              disabled={pending || !academicYearId}
+              onChange={(event) => setSemesterId(event.target.value)}
+            >
+              <option value="">{academicYearId ? 'Whole year' : 'Choose a year first'}</option>
+              {semesters.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.name}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="modal-muted full-field">
+            Invoices are generated only for students enrolled in the chosen period. Leave the year empty for a fee
+            that applies at any time (e.g. graduation).
+          </p>
           <label>
             Amount (USD)
             <input

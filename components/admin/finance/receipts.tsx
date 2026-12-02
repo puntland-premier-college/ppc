@@ -161,7 +161,9 @@ export function AdminReceipts({
                       <td>{receipt.method}</td>
                       <td>{paymentRef}</td>
                       <td>
-                        {adminConfirmed ? (
+                        {receipt.voided ? (
+                          <StatusBadge status="Voided" variant="result-status" />
+                        ) : adminConfirmed ? (
                           <StatusBadge
                             status={ADMIN_CONFIRMED_LABEL}
                             variant="result-status"
@@ -253,7 +255,7 @@ export function AdminReceiptDetails({
             {formatMoney(receipt.amount, receipt.currency)}
           </p>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 8 }}>
-            <StatusBadge status="Paid" variant="result-status" />
+            <StatusBadge status={receipt.voided ? 'Voided' : 'Paid'} variant="result-status" />
             {adminConfirmed ? (
               <StatusBadge status={ADMIN_CONFIRMED_LABEL} variant="result-status" />
             ) : null}

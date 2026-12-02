@@ -51,6 +51,14 @@ if (!resolved.url || !resolved.publishableKey) {
 
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  experimental: {
+    serverActions: {
+      // Default is 1mb, which rejected admission document uploads over 1 MB.
+      // Uploads are capped at 4 MB in lib/admin/student-registration/storage.ts;
+      // the extra room covers multipart overhead.
+      bodySizeLimit: "5mb",
+    },
+  },
   env: {
     // Inlined into client + server so browser and Auth share the selected project.
     NEXT_PUBLIC_SUPABASE_URL: resolved.url,

@@ -30,6 +30,8 @@ const RECEIPT_SELECT = `
   issued_at,
   receipt_url,
   created_at,
+  voided_at,
+  void_reason,
   student_profiles!inner (
     user_id,
     student_number,

@@ -7,6 +7,7 @@
 
 import {
   runRecordManualPayment,
+  runVoidPayment,
   type PaymentMutationResult,
 } from "@/lib/admin/payment-mutations"
 
@@ -16,4 +17,8 @@ export async function recordManualPayment(
   formData: FormData,
 ): Promise<PaymentMutationResult> {
   return runRecordManualPayment(formData)
+}
+
+export async function voidPayment(formData: FormData): Promise<PaymentMutationResult> {
+  return runVoidPayment(formData)
 }

@@ -464,7 +464,7 @@ export async function loadAdminOverview(
             : formatCount(enrollmentsPending.count),
         hint: "Enrollments with status pending",
         available: enrollmentsPending.count !== null,
-        href: "/admin/enrollments",
+        href: "/admin/students",
       },
       {
         label: "Certificates Issued",
@@ -483,7 +483,7 @@ export async function loadAdminOverview(
       {
         label: "Pending student enrollments",
         count: enrollmentsPending.count,
-        href: "/admin/enrollments",
+        href: "/admin/students",
         available: enrollmentsPending.count !== null,
         note:
           enrollmentsPending.count === null

@@ -69,6 +69,10 @@ export function mapPaymentMethod(db: string): PaymentMethod {
       return "Zaad"
     case "evc_plus":
       return "EVC Plus"
+    case "cash":
+      return "Cash"
+    case "bank_transfer":
+      return "Bank transfer"
     case "sahal":
     default:
       return "Sahal"
@@ -77,13 +81,24 @@ export function mapPaymentMethod(db: string): PaymentMethod {
 
 export function toDbPaymentMethod(
   ui: string,
-): "sahal" | "zaad" | "evc_plus" | null {
+): "sahal" | "zaad" | "evc_plus" | "cash" | "bank_transfer" | null {
   const n = ui.trim().toLowerCase().replace(/\s+/g, "_")
   if (n === "sahal") return "sahal"
   if (n === "zaad") return "zaad"
   if (n === "evc_plus" || n === "evcplus") return "evc_plus"
+  if (n === "cash") return "cash"
+  if (n === "bank_transfer" || n === "bank") return "bank_transfer"
   return null
 }
+
+/** Every method the college accepts, in the order the payment form lists them. */
+export const PAYMENT_METHOD_OPTIONS: Array<{ value: string; label: string; hint: string }> = [
+  { value: "zaad", label: "Zaad", hint: "Telesom mobile money" },
+  { value: "evc_plus", label: "EVC Plus", hint: "Hormuud mobile money" },
+  { value: "sahal", label: "Sahal", hint: "Golis mobile money" },
+  { value: "cash", label: "Cash", hint: "Paid at the finance office" },
+  { value: "bank_transfer", label: "Bank transfer", hint: "Deposit or transfer to the college account" },
+]
 
 export function mapPaymentStatus(db: string): PaymentStatus {
   switch (db) {
@@ -93,6 +108,8 @@ export function mapPaymentStatus(db: string): PaymentStatus {
       return "Successful"
     case "failed":
       return "Failed"
+    case "voided":
+      return "Voided"
     case "cancelled":
     case "refunded":
       return "Cancelled"
@@ -144,7 +161,7 @@ export function mapPaymentRow(
     amount: num(row.amount),
     currency: mapCurrency(row.currency),
     method: mapPaymentMethod(String(row.payment_method ?? "sahal")),
-    provider: "Waafi",
+    provider: String(row.provider ?? "waafi") === "manual" ? "Manual" : "Waafi",
     reference: String(row.payment_reference ?? ""),
     providerTransactionId: "",
     merchantReference: "",
@@ -161,5 +178,8 @@ export function mapPaymentRow(
     failureReason: row.failure_reason
       ? String(row.failure_reason)
       : undefined,
+    notes: row.notes ? String(row.notes) : undefined,
+    voidedAt: row.voided_at ? formatPaymentDate(String(row.voided_at)) : undefined,
+    voidReason: row.void_reason ? String(row.void_reason) : undefined,
   }
 }

@@ -152,7 +152,7 @@ export function InvoiceGenerateModal({
       <h2 id="invoice-generate-title">Generate Invoices</h2>
       <p className="modal-muted">
         Creates unpaid invoices from an active fee structure for matching active enrollments.
-        Billing context is enrollment + fee structure (no invented academic period on the fee).
+        Active scholarships and discounts are applied to each student automatically.
       </p>
       {error ? (
         <Notice tone="error" className="provision-form-notice">
@@ -400,8 +400,9 @@ export function InvoiceGenerateModal({
             {formatMoney(preview.totalAmount, preview.currency)} for {preview.feeName}.
           </Notice>
           <p className="modal-muted">
-            Amounts come from the fee structure. amount_paid stays at the database default (0). No
-            payments are created. Safe to retry — open enrollment + fee duplicates are skipped.
+            Amounts come from the fee structure. Active scholarships and discounts are applied
+            automatically, so the final total can be lower than shown here; students fully covered get no
+            invoice. No payments are created. Safe to retry: duplicates are skipped.
           </p>
           <div className="modal-actions">
             <button
