@@ -8,6 +8,7 @@ export const PPC_STORAGE_BUCKET = "ppc-storage" as const
 export const ASSIGNMENTS_ROOT = "assignments" as const
 export const ATTACHMENTS_SEGMENT = "attachments" as const
 export const SUBMISSIONS_SEGMENT = "submissions" as const
+export const FEEDBACK_SEGMENT = "feedback" as const
 
 /** Short-lived signed download URL lifetime (seconds). */
 export const SIGNED_URL_EXPIRES_SECONDS = 60
@@ -30,6 +31,8 @@ export const ALLOWED_ASSIGNMENT_EXTENSIONS = [
   "doc",
   "docx",
   "zip",
+  "pptx",
+  "xlsx",
 ] as const
 
 export type AllowedAssignmentExtension =
@@ -53,6 +56,14 @@ export const ALLOWED_MIME_BY_EXTENSION: Record<
     "application/zip",
   ],
   zip: ["application/zip", "application/x-zip-compressed"],
+  pptx: [
+    "application/vnd.openxmlformats-officedocument.presentationml.presentation",
+    "application/zip",
+  ],
+  xlsx: [
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/zip",
+  ],
 }
 
 export const EDITABLE_SUBMISSION_STATUSES = [

@@ -1,12 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
 import { AccountLifecycleActions } from '@/components/admin/account-lifecycle-actions'
 import { StudentFinancePanel } from '@/components/admin/students/student-finance-panel'
-import { StudentFormModal } from '@/components/admin/students/student-form-modal'
 import { StudentProfileBody } from '@/components/admin/students/student-profile-body'
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
@@ -34,11 +33,11 @@ export function AdminStudentDetails({
 }) {
   const router = useRouter()
   const archived = student.status === 'Archived'
-  const [edit, setEdit] = useState(false)
   const [statusOpen, setStatusOpen] = useState(false)
   const [statusValue, setStatusValue] = useState(student.status)
   const [statusError, setStatusError] = useState('')
-  const [notice, setNotice] = useState('')
+  const saved = useSearchParams().get('saved') === '1'
+  const [notice, setNotice] = useState(saved ? 'Student details saved.' : '')
   const [statusPending, startStatusTransition] = useTransition()
 
   function confirmStatusChange() {
@@ -100,9 +99,15 @@ export function AdminStudentDetails({
           </div>
           <div className="lifecycle-header-actions">
             {/* Archived accounts can only be restored; editing status here would un-archive them. */}
-            <button className="outline-button" onClick={() => setEdit(true)} disabled={archived}>
-              Edit Student
-            </button>
+            {archived ? (
+              <button className="outline-button" disabled>
+                Edit Student
+              </button>
+            ) : (
+              <Link className="outline-button" href={`/admin/students/${encodeURIComponent(student.id)}/edit`}>
+                Edit Student
+              </Link>
+            )}
             <button
               className="button"
               disabled={archived}
@@ -147,22 +152,12 @@ export function AdminStudentDetails({
         ) : financeError ? (
           <Notice tone="error">{financeError}</Notice>
         ) : null}
-        {edit && (
-          <StudentFormModal
-            student={student}
-            onClose={() => setEdit(false)}
-            onSaved={(save) => {
-              setEdit(false)
-              if (save.kind === 'updated') setNotice(save.result.message)
-            }}
-          />
-        )}
         {statusOpen && (
           <Modal onClose={statusPending ? () => undefined : () => setStatusOpen(false)} showClose={!statusPending}>
             <div className="eyebrow orange-text">Student status</div>
             <h2>Change student status?</h2>
             <p className="modal-muted">
-              Updates account status for {student.name} through the same persisted identity update path as Edit Student.
+              Choose the account status for {student.name}.
             </p>
             {statusError ? (
               <Notice tone="error" className="provision-form-notice">

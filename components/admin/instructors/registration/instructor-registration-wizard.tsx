@@ -47,8 +47,6 @@ const RELATIONSHIPS = ['Spouse', 'Parent', 'Sibling', 'Child', 'Relative', 'Frie
 const GENDER_LABELS: Record<string, string> = {
   male: 'Male',
   female: 'Female',
-  other: 'Other',
-  prefer_not_to_say: 'Prefer not to say',
 }
 
 type TextKey = {

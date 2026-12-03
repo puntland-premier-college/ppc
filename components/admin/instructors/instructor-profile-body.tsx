@@ -25,8 +25,6 @@ import type { Instructor } from '@/types'
 const GENDER: Record<string, string> = {
   male: 'Male',
   female: 'Female',
-  other: 'Other',
-  prefer_not_to_say: 'Prefer not to say',
 }
 const MARITAL: Record<string, string> = {
   single: 'Single',

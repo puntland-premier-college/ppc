@@ -184,7 +184,7 @@ describe("granular skeleton loading", () => {
 
     expect(admin).toMatch(/Suspense/)
     expect(admin).toMatch(/DashboardSkeleton/)
-    expect(admin).toMatch(/loadAdminOverview/)
+    expect(admin).toMatch(/loadAdminHome/)
 
     expect(instructorPage).toMatch(/InstructorDashboard/)
     expect(instructorPage).not.toMatch(/InstructorDashboardSkeleton/)

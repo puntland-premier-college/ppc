@@ -3,6 +3,7 @@
  *
  * assignments/attachments/{assignmentId}/{uuid}-{safeFilename}
  * assignments/submissions/{submissionId}/{studentId}/{uuid}-{safeFilename}
+ * assignments/feedback/{submissionId}/{uuid}-{safeFilename}
  */
 
 import { randomUUID } from "node:crypto"
@@ -10,6 +11,7 @@ import { randomUUID } from "node:crypto"
 import {
   ASSIGNMENTS_ROOT,
   ATTACHMENTS_SEGMENT,
+  FEEDBACK_SEGMENT,
   SUBMISSIONS_SEGMENT,
 } from "@/lib/assignments/storage-config"
 
@@ -67,6 +69,29 @@ export function buildSubmissionFilePath(input: {
   return `${ASSIGNMENTS_ROOT}/${SUBMISSIONS_SEGMENT}/${input.submissionId}/${input.studentId}/${objectId}-${safe}`
 }
 
+/** Instructor feedback file returned on a submission. */
+export function buildFeedbackFilePath(input: {
+  submissionId: string
+  originalFilename: string
+  objectId?: string
+}): string {
+  if (!isUuid(input.submissionId)) {
+    throw new Error("submissionId must be a UUID")
+  }
+  const objectId = input.objectId ?? randomUUID()
+  if (!isUuid(objectId)) {
+    throw new Error("objectId must be a UUID")
+  }
+  const safe = sanitizeStorageFilename(input.originalFilename)
+  return `${ASSIGNMENTS_ROOT}/${FEEDBACK_SEGMENT}/${input.submissionId}/${objectId}-${safe}`
+}
+
+export type ParsedFeedbackPath = {
+  kind: "feedback"
+  submissionId: string
+  objectFilename: string
+}
+
 export type ParsedAttachmentPath = {
   kind: "attachment"
   assignmentId: string
@@ -83,6 +108,7 @@ export type ParsedSubmissionPath = {
 export type ParsedAssignmentStoragePath =
   | ParsedAttachmentPath
   | ParsedSubmissionPath
+  | ParsedFeedbackPath
 
 /**
  * Parse and validate a server-owned object path. Rejects arbitrary / traversal paths.
@@ -103,6 +129,15 @@ export function parseAssignmentStoragePath(
       return null
     }
     return { kind: "attachment", assignmentId, objectFilename }
+  }
+
+  if (parts[1] === FEEDBACK_SEGMENT && parts.length === 4) {
+    const submissionId = parts[2]
+    const objectFilename = parts[3]
+    if (!isUuid(submissionId) || !objectFilename || objectFilename.includes("/")) {
+      return null
+    }
+    return { kind: "feedback", submissionId, objectFilename }
   }
 
   if (parts[1] === SUBMISSIONS_SEGMENT && parts.length === 5) {

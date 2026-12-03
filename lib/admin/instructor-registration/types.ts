@@ -104,7 +104,7 @@ export type InstructorFormState = {
   firstName: string
   middleName: string
   lastName: string
-  gender: "" | "male" | "female" | "other" | "prefer_not_to_say"
+  gender: "" | "male" | "female"
   dateOfBirth: string
   placeOfBirth: string
   nationality: string

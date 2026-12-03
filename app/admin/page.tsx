@@ -1,23 +1,23 @@
 import { Suspense } from "react"
 
-import { AdminDashboard } from "@/components/admin/dashboard"
+import { AdminHomeView } from "@/components/admin/home/admin-home"
 import { DashboardSkeleton } from "@/components/shared/skeletons"
+import { loadAdminHome } from "@/lib/admin/home"
 import { getPortalSession } from "@/lib/auth/access"
-import { loadAdminOverview } from "@/lib/admin/overview"
 
 export const dynamic = "force-dynamic"
 
-async function AdminDashboardLoader() {
+async function AdminHomeLoader() {
   const session = await getPortalSession()
-  const greetingName = session?.displayName.split(/\s+/)[0] || "there"
-  const overview = await loadAdminOverview()
-  return <AdminDashboard greetingName={greetingName} overview={overview} />
+  const name = session?.displayName.split(/\s+/)[0] || "there"
+  const data = await loadAdminHome()
+  return <AdminHomeView name={name} data={data} />
 }
 
 export default function Page() {
   return (
     <Suspense fallback={<DashboardSkeleton />}>
-      <AdminDashboardLoader />
+      <AdminHomeLoader />
     </Suspense>
   )
 }

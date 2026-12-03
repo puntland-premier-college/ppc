@@ -112,6 +112,8 @@ function magicMatchesExtension(
     case "doc":
       return kind === "ole"
     case "docx":
+    case "pptx":
+    case "xlsx":
     case "zip":
       return kind === "zip_family"
     default:

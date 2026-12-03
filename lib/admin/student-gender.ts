@@ -1,6 +1,6 @@
 /**
- * Student gender options. Values map to profiles.gender /
- * admission_records.gender (`male` | `female` | `other` | `prefer_not_to_say`).
+ * Gender options used across the platform: male or female only.
+ * Values map to profiles.gender / admission_records.gender (`male` | `female`).
  */
 
 export const STUDENT_GENDER_OPTIONS = ["Male", "Female"] as const
@@ -9,16 +9,12 @@ export type StudentGenderOption = (typeof STUDENT_GENDER_OPTIONS)[number]
 
 export function toDbGender(
   label: string | null | undefined,
-): "male" | "female" | "other" | "prefer_not_to_say" | null {
+): "male" | "female" | null {
   const n = String(label ?? "")
     .trim()
     .toLowerCase()
   if (n === "male") return "male"
   if (n === "female") return "female"
-  if (n === "other") return "other"
-  if (n === "prefer not to say" || n === "prefer_not_to_say") {
-    return "prefer_not_to_say"
-  }
   return null
 }
 

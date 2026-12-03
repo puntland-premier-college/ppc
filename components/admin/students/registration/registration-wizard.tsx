@@ -47,8 +47,6 @@ const DOCUMENT_LABELS: Record<string, string> = {
 const GENDER_LABELS: Record<string, string> = {
   male: 'Male',
   female: 'Female',
-  other: 'Other',
-  prefer_not_to_say: 'Prefer not to say',
 }
 
 const STUDY_LEVEL_LABELS: Record<string, string> = {
@@ -464,8 +462,6 @@ export function RegistrationWizard({
                 <option value="">Select gender</option>
                 <option value="male">Male</option>
                 <option value="female">Female</option>
-                <option value="other">Other</option>
-                <option value="prefer_not_to_say">Prefer not to say</option>
               </select>
             </label>
             <label>

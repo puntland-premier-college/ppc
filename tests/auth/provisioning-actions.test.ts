@@ -621,3 +621,15 @@ describe("admin UI wiring and client bundle hygiene", () => {
     expect(example).not.toMatch(/^NEXT_PUBLIC_.*SERVICE_ROLE/m)
   })
 })
+
+describe("gender is male or female only", () => {
+  it("accepts only male and female everywhere", async () => {
+    const { toDbGender } = await import("@/lib/admin/student-gender")
+    const { GENDER_VALUES } = await import("@/lib/admin/student-registration/types")
+    expect([...GENDER_VALUES]).toEqual(["male", "female"])
+    expect(toDbGender("Male")).toBe("male")
+    expect(toDbGender("female")).toBe("female")
+    expect(toDbGender("other")).toBeNull()
+    expect(toDbGender("Prefer not to say")).toBeNull()
+  })
+})

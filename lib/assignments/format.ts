@@ -25,6 +25,7 @@ export function mapSubmissionStatusLabel(
   status: SubmissionDbStatus | "missing" | "not_submitted",
 ): string {
   if (status === "not_submitted" || status === "missing") return "Not Submitted"
+  if (status === "returned") return "Returned for changes"
   return titleCaseStatus(status)
 }
 
@@ -32,11 +33,10 @@ export function studentAssignmentBucket(input: {
   dueDate: string | null
   latestStatus: SubmissionDbStatus | "not_submitted"
   now?: Date
-}): "upcoming" | "overdue" | "submitted" | "late" | "graded" {
+}): "upcoming" | "overdue" | "submitted" | "late" | "graded" | "returned" {
   const now = input.now ?? new Date()
-  if (input.latestStatus === "graded" || input.latestStatus === "returned") {
-    return "graded"
-  }
+  if (input.latestStatus === "returned") return "returned"
+  if (input.latestStatus === "graded") return "graded"
   if (input.latestStatus === "late") return "late"
   if (input.latestStatus === "submitted") return "submitted"
   if (input.dueDate && new Date(input.dueDate).getTime() < now.getTime()) {

@@ -30,7 +30,7 @@ export const MAX_INSTRUCTOR_AGE = 80
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const PHONE_RE = /^[+0-9][0-9\s()-]{6,24}$/
-const GENDERS = ["male", "female", "other", "prefer_not_to_say"]
+const GENDERS = ["male", "female"]
 const MARITAL = ["single", "married", "divorced", "widowed", "other"]
 
 function trim(value: string | null | undefined): string {

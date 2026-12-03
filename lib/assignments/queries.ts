@@ -328,8 +328,9 @@ async function loadAssignmentRoster(
     .select(
       `
       id, student_id, attempt_number, status, submitted_at, score, feedback,
-      text_content,
-      submission_files ( id, file_name, file_type, file_size, created_at )
+      text_content, graded_at,
+      submission_files ( id, file_name, file_type, file_size, created_at ),
+      submission_feedback_files ( id, file_name, file_type, file_size, created_at )
     `,
     )
     .eq("assignment_id", assignmentId)
@@ -378,6 +379,11 @@ async function loadAssignmentRoster(
       textContent:
         latest?.text_content == null ? null : String(latest.text_content),
       files: filesRaw.map((f) => mapSubmissionFile(f as Record<string, unknown>)),
+      feedbackFiles: (Array.isArray(latest?.submission_feedback_files)
+        ? latest.submission_feedback_files
+        : []
+      ).map((f) => mapSubmissionFile(f as Record<string, unknown>)),
+      gradedLabel: latest?.graded_at ? formatAssignmentDate(String(latest.graded_at)) : null,
     })
   }
 
@@ -514,8 +520,9 @@ export const getStudentAssignmentDetail = cache(
             .from("submissions")
             .select(
               `
-              id, attempt_number, status, submitted_at, score, feedback, text_content,
-              submission_files ( id, file_name, file_type, file_size, created_at )
+              id, attempt_number, status, submitted_at, score, feedback, text_content, graded_at,
+              submission_files ( id, file_name, file_type, file_size, created_at ),
+              submission_feedback_files ( id, file_name, file_type, file_size, created_at )
             `,
             )
             .eq("assignment_id", assignmentId)
@@ -538,11 +545,14 @@ export const getStudentAssignmentDetail = cache(
         ? String(data.available_from)
         : null
       const now = Date.now()
+      const returned = latestStatus === "returned"
       let canSubmit = true
       let cannotSubmitReason: string | null = null
       if (availableFrom && new Date(availableFrom).getTime() > now) {
         canSubmit = false
         cannotSubmitReason = "This assignment is not available yet."
+      } else if (returned) {
+        // Work sent back for changes can always be submitted again.
       } else if (
         dueDate &&
         new Date(dueDate).getTime() < now &&
@@ -607,6 +617,11 @@ export const getStudentAssignmentDetail = cache(
             files: filesRaw.map((f) =>
               mapSubmissionFile(f as Record<string, unknown>),
             ),
+            feedbackFiles: (Array.isArray(row.submission_feedback_files)
+              ? row.submission_feedback_files
+              : []
+            ).map((f) => mapSubmissionFile(f as Record<string, unknown>)),
+            gradedLabel: row.graded_at ? formatAssignmentDate(String(row.graded_at)) : null,
             isLatest: index === 0,
           }
         }),

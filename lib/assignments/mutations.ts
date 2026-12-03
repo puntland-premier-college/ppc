@@ -7,7 +7,9 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 
 import {
   deleteAssignmentAttachment,
+  deleteFeedbackFile,
   uploadAssignmentAttachment,
+  uploadFeedbackFile,
   uploadSubmissionFile,
   createAssignmentFileSignedUrl,
 } from "@/lib/assignments/storage"
@@ -461,7 +463,7 @@ export async function runCreateSignedDownload(
 > {
   const kind = str(formData, "kind").trim()
   const id = str(formData, "id").trim()
-  if (!id || (kind !== "attachment" && kind !== "submission_file")) {
+  if (!id || (kind !== "attachment" && kind !== "submission_file" && kind !== "feedback_file")) {
     return { ok: false, code: "validation", message: "Invalid download request." }
   }
 
@@ -475,7 +477,9 @@ export async function runCreateSignedDownload(
   const result = await createAssignmentFileSignedUrl(
     kind === "attachment"
       ? { kind: "attachment", attachmentId: id }
-      : { kind: "submission_file", submissionFileId: id },
+      : kind === "feedback_file"
+        ? { kind: "feedback_file", feedbackFileId: id }
+        : { kind: "submission_file", submissionFileId: id },
     { createSessionClient: deps?.createSessionClient },
   )
   if (!result.ok) {
@@ -490,4 +494,125 @@ export async function runCreateSignedDownload(
     signedUrl: result.data.signedUrl,
     expiresIn: result.data.expiresIn,
   }
+}
+
+/** Instructor sends the latest attempt back to the student for changes. */
+export async function runReturnSubmission(
+  formData: FormData,
+  deps?: AssignmentMutationDeps,
+): Promise<AssignmentMutationResult> {
+  const auth = await authorizeInstructorCaller(deps?.loadSession)
+  if (!auth.ok) return { ok: false, code: "forbidden", message: auth.message }
+
+  const submissionId = str(formData, "submissionId").trim()
+  const feedback = str(formData, "feedback").trim()
+  if (!submissionId) {
+    return { ok: false, code: "validation", message: "Submission id is required." }
+  }
+  if (!feedback) {
+    return {
+      ok: false,
+      code: "validation",
+      message: "Write feedback so the student knows what to change.",
+    }
+  }
+
+  const supabase = await resolveClient(deps)
+  const { error } = await supabase.rpc("return_assignment_submission", {
+    p_submission_id: submissionId,
+    p_feedback: feedback,
+  })
+  if (error) {
+    const msg = (error.message ?? "").toLowerCase()
+    if (msg.includes("latest attempt")) {
+      return { ok: false, code: "validation", message: "Only the latest attempt can be returned." }
+    }
+    if (msg.includes("authorized")) {
+      return { ok: false, code: "forbidden", message: "You are not authorized to return this work." }
+    }
+    return { ok: false, code: "db_error", message: "The work could not be returned." }
+  }
+  return { ok: true, message: "Returned to the student for changes.", id: submissionId }
+}
+
+/** Instructor attaches one or more files to a submission for the student. */
+export async function runUploadFeedbackFiles(
+  formData: FormData,
+  deps?: AssignmentMutationDeps,
+): Promise<AssignmentMutationResult> {
+  const auth = await authorizeInstructorCaller(deps?.loadSession)
+  if (!auth.ok) return { ok: false, code: "forbidden", message: auth.message }
+
+  const submissionId = str(formData, "submissionId").trim()
+  const files = formData
+    .getAll("files")
+    .filter((f): f is File => f instanceof File && f.size > 0)
+  if (!submissionId) {
+    return { ok: false, code: "validation", message: "Submission id is required." }
+  }
+  if (files.length === 0) {
+    return { ok: false, code: "validation", message: "Choose a file to send." }
+  }
+
+  for (const file of files) {
+    const result = await uploadFeedbackFile(
+      { submissionId, file, filename: file.name },
+      { createSessionClient: deps?.createSessionClient },
+    )
+    if (!result.ok) {
+      return { ok: false, code: mapStorageCode(result.code), message: result.message }
+    }
+  }
+  return {
+    ok: true,
+    message: files.length === 1 ? "File sent to the student." : `${files.length} files sent to the student.`,
+    id: submissionId,
+  }
+}
+
+export async function runDeleteFeedbackFile(
+  formData: FormData,
+  deps?: AssignmentMutationDeps,
+): Promise<AssignmentMutationResult> {
+  const auth = await authorizeInstructorCaller(deps?.loadSession)
+  if (!auth.ok) return { ok: false, code: "forbidden", message: auth.message }
+  const id = str(formData, "feedbackFileId").trim()
+  if (!id) return { ok: false, code: "validation", message: "File id is required." }
+  const result = await deleteFeedbackFile(id, { createSessionClient: deps?.createSessionClient })
+  if (!result.ok) {
+    return { ok: false, code: mapStorageCode(result.code), message: result.message }
+  }
+  return { ok: true, message: "File removed.", id }
+}
+
+const QUICK_STATUSES = ["draft", "published", "closed"] as const
+
+/** Instructor publishes, closes or reopens an assignment in one click. */
+export async function runSetAssignmentStatus(
+  formData: FormData,
+  deps?: AssignmentMutationDeps,
+): Promise<AssignmentMutationResult> {
+  const auth = await authorizeInstructorCaller(deps?.loadSession)
+  if (!auth.ok) return { ok: false, code: "forbidden", message: auth.message }
+  const assignmentId = str(formData, "assignmentId").trim()
+  const status = str(formData, "status").trim()
+  if (!assignmentId || !(QUICK_STATUSES as readonly string[]).includes(status)) {
+    return { ok: false, code: "validation", message: "Invalid status change." }
+  }
+  const supabase = await resolveClient(deps)
+  const { data, error } = await supabase
+    .from("assignments")
+    .update({ status })
+    .eq("id", assignmentId)
+    .select("id")
+    .maybeSingle()
+  if (error) return { ok: false, code: "db_error", message: "Status could not be changed." }
+  if (!data) return { ok: false, code: "not_found", message: "Assignment not found." }
+  const message =
+    status === "published"
+      ? "Published. Students can now see and submit it."
+      : status === "closed"
+        ? "Closed. Students can no longer submit."
+        : "Moved back to draft. Students can no longer see it."
+  return { ok: true, message, id: assignmentId }
 }

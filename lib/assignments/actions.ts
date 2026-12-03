@@ -10,7 +10,11 @@ import {
   runCreateSignedDownload,
   runCreateStudentSubmission,
   runDeleteAssignmentAttachment,
+  runDeleteFeedbackFile,
   runGradeSubmission,
+  runReturnSubmission,
+  runSetAssignmentStatus,
+  runUploadFeedbackFiles,
   runUpdateAssignment,
   runUploadAssignmentAttachment,
   type AssignmentMutationResult,
@@ -61,4 +65,28 @@ export async function createSignedDownloadAction(
   | AssignmentMutationResult
 > {
   return runCreateSignedDownload(formData)
+}
+
+export async function returnSubmissionAction(
+  formData: FormData,
+): Promise<AssignmentMutationResult> {
+  return runReturnSubmission(formData)
+}
+
+export async function uploadFeedbackFilesAction(
+  formData: FormData,
+): Promise<AssignmentMutationResult> {
+  return runUploadFeedbackFiles(formData)
+}
+
+export async function deleteFeedbackFileAction(
+  formData: FormData,
+): Promise<AssignmentMutationResult> {
+  return runDeleteFeedbackFile(formData)
+}
+
+export async function setAssignmentStatusAction(
+  formData: FormData,
+): Promise<AssignmentMutationResult> {
+  return runSetAssignmentStatus(formData)
 }

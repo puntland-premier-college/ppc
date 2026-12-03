@@ -24,7 +24,7 @@ export const ADMISSION_STEP_LABELS: Record<AdmissionStep, string> = {
   review: "Review & Confirmation",
 }
 
-export const GENDER_VALUES = ["male", "female", "other", "prefer_not_to_say"] as const
+export const GENDER_VALUES = ["male", "female"] as const
 export type GenderValue = (typeof GENDER_VALUES)[number]
 
 export const MARITAL_STATUS_VALUES = [

@@ -1,76 +1,84 @@
 'use client'
 
-import { FileText } from 'lucide-react'
+import { ArrowLeft, CalendarClock, CheckCircle2, Clock3, MessageSquareText, RotateCcw, Send, Target, XCircle } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition, type FormEvent } from 'react'
 
+import { FileList, FilePicker, StatusPill, dueHint } from '@/components/assignments/shared'
 import { Notice } from '@/components/shared/notice'
-import { PageHeader } from '@/components/shared/page-header'
-import { StatusBadge } from '@/components/shared/status-badge'
-import {
-  createSignedDownloadAction,
-  createStudentSubmissionAction,
-} from '@/lib/assignments/actions'
+import { createStudentSubmissionAction } from '@/lib/assignments/actions'
 import type { StudentAssignmentDetail } from '@/types/assignment-live'
 
-export function StudentAssignmentDetails({
-  assignment,
-}: {
-  assignment: StudentAssignmentDetail
-}) {
+type Banner = { tone: 'blue' | 'amber' | 'green' | 'orange' | 'red'; icon: React.ReactNode; title: string; text: string }
+
+function bannerFor(a: StudentAssignmentDetail): Banner {
+  const latest = a.attempts.find((x) => x.isLatest) ?? null
+  const due = dueHint(a.dueDate)
+  if (latest?.status === 'returned') {
+    return {
+      tone: 'orange',
+      icon: <RotateCcw size={22} />,
+      title: 'Your instructor sent this back for changes',
+      text: 'Read the feedback below, fix your work and submit it again.',
+    }
+  }
+  if (latest?.status === 'graded') {
+    return {
+      tone: 'green',
+      icon: <CheckCircle2 size={22} />,
+      title: `Marked: ${latest.score ?? '—'} / ${a.maxScore}`,
+      text: latest.gradedLabel ? `Marked on ${latest.gradedLabel}. See the feedback below.` : 'See the feedback below.',
+    }
+  }
+  if (latest && (latest.status === 'submitted' || latest.status === 'late')) {
+    return {
+      tone: 'amber',
+      icon: <Clock3 size={22} />,
+      title: latest.status === 'late' ? 'Submitted late — waiting to be marked' : 'Submitted — waiting to be marked',
+      text: `You submitted on ${latest.submittedLabel}. Your instructor will mark it soon.`,
+    }
+  }
+  if (!a.canSubmit) {
+    return { tone: 'red', icon: <XCircle size={22} />, title: 'Not submitted', text: a.cannotSubmitReason ?? 'Submissions are closed.' }
+  }
+  return {
+    tone: 'blue',
+    icon: <Send size={22} />,
+    title: 'Not submitted yet',
+    text: due ? `${due.text}. Submit your work using the form below.` : 'Submit your work using the form below.',
+  }
+}
+
+export function StudentAssignmentDetails({ assignment: a }: { assignment: StudentAssignmentDetail }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState<string | null>(null)
+  const [files, setFiles] = useState<File[]>([])
+  const [text, setText] = useState('')
 
-  const latest = assignment.attempts.find((a) => a.isLatest) ?? null
-  const showPendingGrade =
-    latest &&
-    latest.status !== 'graded' &&
-    latest.status !== 'returned' &&
-    latest.score == null
-
-  const downloadAttachment = (attachmentId: string) => {
-    const formData = new FormData()
-    formData.set('kind', 'attachment')
-    formData.set('id', attachmentId)
-    startTransition(async () => {
-      setError(null)
-      const result = await createSignedDownloadAction(formData)
-      if (!result.ok) {
-        setError(result.message)
-        return
-      }
-      if ('signedUrl' in result) {
-        window.open(result.signedUrl, '_blank', 'noopener,noreferrer')
-      }
-    })
-  }
-
-  const downloadSubmissionFile = (fileId: string) => {
-    const formData = new FormData()
-    formData.set('kind', 'submission_file')
-    formData.set('id', fileId)
-    startTransition(async () => {
-      setError(null)
-      const result = await createSignedDownloadAction(formData)
-      if (!result.ok) {
-        setError(result.message)
-        return
-      }
-      if ('signedUrl' in result) {
-        window.open(result.signedUrl, '_blank', 'noopener,noreferrer')
-      }
-    })
-  }
+  const latest = a.attempts.find((x) => x.isLatest) ?? null
+  const banner = bannerFor(a)
+  const due = dueHint(a.dueDate)
+  const needsText = a.submissionType === 'text' || a.submissionType === 'file_and_text'
+  const needsFile = a.submissionType === 'file' || a.submissionType === 'file_and_text'
+  const resubmit = a.attempts.length > 0
+  const what =
+    a.submissionType === 'text' ? 'a written answer' : a.submissionType === 'file' ? 'one or more files' : 'a written answer and files'
 
   const onSubmit = (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault()
-    if (!assignment.canSubmit || pending) return
-    const form = event.currentTarget
-    const formData = new FormData(form)
-    formData.set('assignmentId', assignment.id)
+    if (!a.canSubmit || pending) return
+    if (needsFile && files.length === 0) {
+      setError('Add at least one file.')
+      return
+    }
+    if (!confirm(resubmit ? 'Submit this new version? Your instructor will mark the newest one.' : 'Submit your work now?')) return
+    const formData = new FormData()
+    formData.set('assignmentId', a.id)
+    if (needsText) formData.set('textContent', text)
+    for (const f of files) formData.append('files', f)
     startTransition(async () => {
       setError(null)
       setSuccess(null)
@@ -79,213 +87,171 @@ export function StudentAssignmentDetails({
         setError(result.message)
         return
       }
-      setSuccess(result.message)
-      form.reset()
+      setSuccess('Your work was submitted. Your instructor has been sent your latest version.')
+      setFiles([])
+      setText('')
       router.refresh()
     })
   }
 
-  const needsText =
-    assignment.submissionType === 'text' ||
-    assignment.submissionType === 'file_and_text'
-  const needsFile =
-    assignment.submissionType === 'file' ||
-    assignment.submissionType === 'file_and_text'
-
   return (
-    <section className="dashboard-content assignment-details-page">
-      <Link className="back-course-link" href="/student/assignments">
-        ← Back to Assignments
+    <section className="dashboard-content asg-page">
+      <Link className="asg-back" href="/student/assignments">
+        <ArrowLeft size={16} aria-hidden /> All assignments
       </Link>
-      <PageHeader
-        className="assignments-header"
-        as="header"
-        eyebrow={`${assignment.courseCode} · Assignment`}
-        title={assignment.title}
-        description={`Due ${assignment.dueLabel} · Max ${assignment.maxScore} points`}
-      />
+
+      <header className="asg-head">
+        <div>
+          <p className="asg-eyebrow">
+            {a.courseCode} · {a.courseName}
+          </p>
+          <h1>{a.title}</h1>
+          <div className="asg-chips">
+            <span className={`asg-chip${due ? ` tone-${due.tone}` : ''}`}>
+              <CalendarClock size={15} aria-hidden /> {a.dueDate ? `Due ${a.dueLabel}` : 'No due date'}
+            </span>
+            <span className="asg-chip">
+              <Target size={15} aria-hidden /> {a.maxScore} points
+            </span>
+            <span className="asg-chip">
+              <RotateCcw size={15} aria-hidden />
+              {a.maxAttempts == null
+                ? 'Unlimited attempts'
+                : a.attemptCount > a.maxAttempts
+                  ? `${a.attemptCount} versions submitted`
+                  : `${a.attemptCount} of ${a.maxAttempts} attempts used`}
+            </span>
+          </div>
+        </div>
+        <StatusPill status={latest ? latest.status : a.canSubmit ? 'not_submitted' : 'overdue'} />
+      </header>
+
+      <div className={`asg-banner tone-${banner.tone}`} role="status">
+        <span className="asg-banner-icon" aria-hidden>
+          {banner.icon}
+        </span>
+        <div>
+          <strong>{banner.title}</strong>
+          <p>{banner.text}</p>
+        </div>
+      </div>
 
       {error ? <Notice tone="error">{error}</Notice> : null}
       {success ? <Notice tone="success">{success}</Notice> : null}
 
-      <div className="assignment-overview">
-        <div>
-          <span>Status</span>
-          <strong>
-            <StatusBadge
-              variant="submission-status"
-              status={assignment.latestStatusLabel}
-            />
-          </strong>
-        </div>
-        <div>
-          <span>Course</span>
-          <strong>
-            {assignment.courseCode} — {assignment.courseName}
-          </strong>
-        </div>
-        <div>
-          <span>Available from</span>
-          <strong>{assignment.availableFromLabel}</strong>
-        </div>
-        <div>
-          <span>Attempts</span>
-          <strong>
-            {assignment.attemptCount}
-            {assignment.maxAttempts == null
-              ? ' (unlimited)'
-              : ` / ${assignment.maxAttempts} (${assignment.remainingAttempts ?? 0} left)`}
-          </strong>
-        </div>
-      </div>
+      <div className="asg-layout">
+        <div className="asg-main">
+          <section className="asg-card">
+            <h2>Instructions</h2>
+            <p className="asg-prose">{a.description || 'Your instructor did not add written instructions.'}</p>
+            {a.attachments.length ? (
+              <>
+                <h3>Files from your instructor</h3>
+                <FileList files={a.attachments} kind="attachment" />
+              </>
+            ) : null}
+          </section>
 
-      <div className="assignment-detail-grid">
-        <div>
-          <section className="assignment-detail-panel">
-            <div className="eyebrow">Instructions</div>
-            <h2>Assignment details</h2>
-            <p>{assignment.description || 'No instructions provided.'}</p>
-            <div className="requirements">
-              <span>{assignment.submissionType.replaceAll('_', ' + ')}</span>
-              <span>
-                Late submissions:{' '}
-                {assignment.allowLateSubmissions ? 'Allowed' : 'Not allowed'}
-              </span>
-            </div>
-            {assignment.attachments.length > 0 ? (
-              <div style={{ marginTop: 12 }}>
-                <strong>Instructor attachments</strong>
-                <ul>
-                  {assignment.attachments.map((file) => (
-                    <li key={file.id}>
-                      {file.fileName}{' '}
-                      <button
-                        type="button"
-                        className="text-link"
-                        disabled={pending}
-                        onClick={() => downloadAttachment(file.id)}
-                      >
-                        Download
-                      </button>
-                    </li>
-                  ))}
-                </ul>
+          {latest && (latest.feedback || latest.feedbackFiles.length) ? (
+            <section className={`asg-card asg-feedback tone-${latest.status === 'returned' ? 'orange' : 'green'}`}>
+              <h2>
+                <MessageSquareText size={18} aria-hidden /> Feedback from your instructor
+              </h2>
+              {latest.feedback ? <p className="asg-prose">{latest.feedback}</p> : null}
+              {latest.feedbackFiles.length ? (
+                <>
+                  <h3>Files returned to you</h3>
+                  <FileList files={latest.feedbackFiles} kind="feedback_file" />
+                </>
+              ) : null}
+            </section>
+          ) : null}
+
+          {a.canSubmit ? (
+            <section className="asg-card">
+              <h2>{latest?.status === 'returned' ? 'Submit your corrected work' : resubmit ? 'Submit a new version' : 'Submit your work'}</h2>
+              <p className="asg-muted">
+                This assignment needs {what}.
+                {resubmit && latest?.status !== 'returned' ? ' A new version replaces the one your instructor marks.' : ''}
+              </p>
+              <form className="asg-form" onSubmit={onSubmit}>
+                {needsText ? (
+                  <label className="asg-field">
+                    <span>Your answer</span>
+                    <textarea
+                      value={text}
+                      onChange={(e) => setText(e.target.value)}
+                      rows={8}
+                      required
+                      placeholder="Write your answer here…"
+                    />
+                  </label>
+                ) : null}
+                {needsFile ? (
+                  <div className="asg-field">
+                    <span>Files</span>
+                    <FilePicker name="Files to submit" files={files} onChange={setFiles} required />
+                  </div>
+                ) : null}
+                <div className="asg-form-actions">
+                  <button type="submit" className="button" disabled={pending}>
+                    <Send size={16} aria-hidden /> {pending ? 'Submitting…' : 'Submit'}
+                  </button>
+                </div>
+              </form>
+            </section>
+          ) : null}
+        </div>
+
+        <aside className="asg-side">
+          <section className="asg-card asg-grade">
+            <span className="asg-muted">Your mark</span>
+            <strong>
+              {latest?.status === 'graded' && latest.score != null ? (
+                <>
+                  {latest.score}
+                  <small> / {a.maxScore}</small>
+                </>
+              ) : latest?.status === 'returned' ? (
+                'Needs changes'
+              ) : latest ? (
+                'Waiting'
+              ) : (
+                '—'
+              )}
+            </strong>
+            {latest?.status === 'graded' && latest.score != null && a.maxScore ? (
+              <div className="asg-meter" aria-hidden>
+                <span style={{ width: `${Math.min(100, (latest.score / a.maxScore) * 100)}%` }} />
               </div>
             ) : null}
           </section>
 
-          <section className="assignment-detail-panel">
-            <div className="eyebrow">Submit</div>
-            <h2>New attempt</h2>
-            {!assignment.canSubmit ? (
-              <Notice tone="error">
-                {assignment.cannotSubmitReason ?? 'Submissions are closed.'}
-              </Notice>
+          <section className="asg-card">
+            <h2>Your submissions</h2>
+            {a.attempts.length === 0 ? (
+              <p className="asg-muted">Nothing submitted yet.</p>
             ) : (
-              <form className="course-form-grid" onSubmit={onSubmit}>
-                {needsText ? (
-                  <label className="full-field">
-                    Written response
-                    <textarea name="textContent" rows={6} required={needsText} />
-                  </label>
-                ) : null}
-                {needsFile ? (
-                  <label className="full-field">
-                    Files
-                    <input
-                      type="file"
-                      name="files"
-                      multiple
-                      required={needsFile}
-                    />
-                  </label>
-                ) : null}
-                <div className="modal-actions full-field">
-                  <button type="submit" className="button" disabled={pending}>
-                    {pending ? 'Submitting…' : 'Submit attempt'}
-                  </button>
-                </div>
-              </form>
-            )}
-          </section>
-
-          <section className="assignment-detail-panel">
-            <div className="eyebrow">History</div>
-            <h2>Your attempts</h2>
-            {assignment.attempts.length === 0 ? (
-              <p className="modal-muted">No attempts yet.</p>
-            ) : (
-              <div className="submission-list">
-                {assignment.attempts.map((attempt) => (
-                  <div className="submission-row" key={attempt.id}>
-                    <span className="submission-avatar">
-                      <FileText />
-                    </span>
-                    <div>
-                      <strong>
-                        Attempt {attempt.attemptNumber}
-                        {attempt.isLatest ? ' (latest)' : ''}
-                      </strong>
-                      <span>{attempt.submittedLabel}</span>
-                      {attempt.textContent ? (
-                        <p style={{ marginTop: 6 }}>{attempt.textContent}</p>
-                      ) : null}
-                      {attempt.files.map((file) => (
-                        <div key={file.id}>
-                          {file.fileName}{' '}
-                          <button
-                            type="button"
-                            className="text-link"
-                            disabled={pending}
-                            onClick={() => downloadSubmissionFile(file.id)}
-                          >
-                            Download
-                          </button>
-                        </div>
-                      ))}
-                      {attempt.feedback ? (
-                        <p style={{ marginTop: 6 }}>
-                          <strong>Feedback:</strong> {attempt.feedback}
-                          {!attempt.isLatest ? ' (prior attempt)' : ''}
-                        </p>
-                      ) : null}
+              <ol className="asg-timeline">
+                {a.attempts.map((t) => (
+                  <li key={t.id} className={t.isLatest ? 'latest' : ''}>
+                    <div className="asg-timeline-head">
+                      <strong>Version {t.attemptNumber}</strong>
+                      <StatusPill status={t.status} />
                     </div>
-                    <StatusBadge
-                      variant="submission-status"
-                      status={attempt.statusLabel}
-                    />
-                    <b>
-                      {attempt.isLatest
-                        ? showPendingGrade
-                          ? 'Pending'
-                          : attempt.score == null
-                            ? '—'
-                            : `${attempt.score} / ${assignment.maxScore}`
-                        : attempt.score == null
-                          ? '—'
-                          : `${attempt.score} / ${assignment.maxScore}`}
-                    </b>
-                  </div>
+                    <small>{t.submittedLabel}</small>
+                    {t.textContent ? <p className="asg-quote">{t.textContent}</p> : null}
+                    <FileList files={t.files} kind="submission_file" />
+                    {!t.isLatest && t.feedback ? (
+                      <p className="asg-old-feedback">
+                        <b>Feedback:</b> {t.feedback}
+                      </p>
+                    ) : null}
+                    {!t.isLatest ? <FileList files={t.feedbackFiles} kind="feedback_file" /> : null}
+                  </li>
                 ))}
-              </div>
+              </ol>
             )}
-          </section>
-        </div>
-
-        <aside>
-          <section className="assignment-detail-panel submission-overview">
-            <div className="eyebrow">Latest grade</div>
-            <h2>
-              {showPendingGrade
-                ? 'Pending'
-                : latest?.score != null
-                  ? `${latest.score} / ${assignment.maxScore}`
-                  : '—'}
-            </h2>
-            <p className="modal-muted">
-              Only the latest attempt counts as your current grade. Earlier scores remain for
-              history.
-            </p>
           </section>
         </aside>
       </div>

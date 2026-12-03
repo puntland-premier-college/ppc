@@ -14,6 +14,7 @@ import {
 import {
   assertCanonicalStoragePath,
   buildAssignmentAttachmentPath,
+  buildFeedbackFilePath,
   buildSubmissionFilePath,
   parseAssignmentStoragePath,
 } from "@/lib/assignments/storage-paths"
@@ -326,12 +327,28 @@ export async function uploadSubmissionFile(
 export async function createAssignmentFileSignedUrl(
   input:
     | { kind: "attachment"; attachmentId: string }
-    | { kind: "submission_file"; submissionFileId: string },
+    | { kind: "submission_file"; submissionFileId: string }
+    | { kind: "feedback_file"; feedbackFileId: string },
   deps?: AssignmentStorageDeps,
 ): Promise<AssignmentStorageResult<SignedDownload>> {
   const supabase = await resolveClient(deps)
   const user = await requireUserId(supabase)
   if (!user.ok) return user
+
+  if (input.kind === "feedback_file") {
+    const { data: row, error } = await supabase
+      .from("submission_feedback_files")
+      .select("id, submission_id, storage_path")
+      .eq("id", input.feedbackFileId)
+      .maybeSingle()
+    if (error) return fail("db_error", "Feedback file could not be loaded.")
+    if (!row) return fail("not_found", "Feedback file not found.")
+    const parsed = parseAssignmentStoragePath(row.storage_path as string)
+    if (!parsed || parsed.kind !== "feedback" || parsed.submissionId !== row.submission_id) {
+      return fail("validation", "Stored feedback file path is invalid.")
+    }
+    return signPath(supabase, row.storage_path as string)
+  }
 
   if (input.kind === "attachment") {
     const { data: row, error } = await supabase
@@ -513,6 +530,121 @@ export async function deleteSubmissionFile(
   }
 
   return { ok: true, data: { id: submissionFileId } }
+}
+
+export type UploadedFeedbackFile = {
+  id: string
+  submissionId: string
+  fileName: string
+  fileType: string
+  fileSize: number
+}
+
+/**
+ * Instructor uploads a file back to the student on a submission (RLS: can manage offering).
+ */
+export async function uploadFeedbackFile(
+  input: { submissionId: string; file: File | Blob; filename: string },
+  deps?: AssignmentStorageDeps,
+): Promise<AssignmentStorageResult<UploadedFeedbackFile>> {
+  const supabase = await resolveClient(deps)
+  const user = await requireUserId(supabase)
+  if (!user.ok) return user
+
+  const { data: submission, error: submissionError } = await supabase
+    .from("submissions")
+    .select("id, assignment_id, assignments ( course_offering_id )")
+    .eq("id", input.submissionId)
+    .maybeSingle()
+  if (submissionError) return fail("db_error", "Submission could not be loaded.")
+  if (!submission) return fail("not_found", "Submission not found.")
+
+  const assignment = Array.isArray(submission.assignments)
+    ? submission.assignments[0]
+    : submission.assignments
+  const { data: canManage } = await supabase.rpc("instructor_can_manage_offering", {
+    p_offering_id: (assignment as { course_offering_id?: string } | null)?.course_offering_id,
+  })
+  if (!canManage) {
+    return fail("forbidden", "You are not authorized to send files on this submission.")
+  }
+
+  const buffer = new Uint8Array(await input.file.arrayBuffer())
+  const validated = await validateAssignmentUploadFile({
+    filename: input.filename,
+    mimeType: input.file.type || "",
+    size: buffer.byteLength,
+    bytes: buffer,
+  })
+  if (!validated.ok) return fail("validation", validated.message)
+
+  const storagePath = buildFeedbackFilePath({
+    submissionId: input.submissionId,
+    originalFilename: validated.safeOriginalName,
+  })
+  assertCanonicalStoragePath(storagePath)
+
+  const { error: uploadError } = await supabase.storage
+    .from(PPC_STORAGE_BUCKET)
+    .upload(storagePath, buffer, { contentType: validated.normalizedMime, upsert: false })
+  if (uploadError) return fail("storage_error", "File upload failed. Please try again.")
+
+  const { data: row, error: insertError } = await supabase
+    .from("submission_feedback_files")
+    .insert({
+      submission_id: input.submissionId,
+      file_name: validated.safeOriginalName,
+      storage_path: storagePath,
+      file_type: validated.normalizedMime,
+      file_size: validated.size,
+    })
+    .select("id, submission_id, file_name, file_type, file_size")
+    .maybeSingle()
+  if (insertError || !row) {
+    await removeObjectBestEffort(supabase, storagePath)
+    return fail("db_error", "Feedback file could not be saved. The upload was removed.")
+  }
+
+  return {
+    ok: true,
+    data: {
+      id: row.id as string,
+      submissionId: row.submission_id as string,
+      fileName: row.file_name as string,
+      fileType: row.file_type as string,
+      fileSize: Number(row.file_size),
+    },
+  }
+}
+
+/** Instructor removes a feedback file (object first, then metadata). */
+export async function deleteFeedbackFile(
+  feedbackFileId: string,
+  deps?: AssignmentStorageDeps,
+): Promise<AssignmentStorageResult<{ id: string }>> {
+  const supabase = await resolveClient(deps)
+  const user = await requireUserId(supabase)
+  if (!user.ok) return user
+
+  const { data: row, error } = await supabase
+    .from("submission_feedback_files")
+    .select("id, storage_path")
+    .eq("id", feedbackFileId)
+    .maybeSingle()
+  if (error) return fail("db_error", "Feedback file could not be loaded.")
+  if (!row) return fail("not_found", "Feedback file not found.")
+
+  const storagePath = row.storage_path as string
+  assertCanonicalStoragePath(storagePath)
+  const { error: removeError } = await supabase.storage.from(PPC_STORAGE_BUCKET).remove([storagePath])
+  if (removeError) return fail("storage_error", "File could not be deleted from storage.")
+
+  const { error: deleteError } = await supabase
+    .from("submission_feedback_files")
+    .delete()
+    .eq("id", feedbackFileId)
+  if (deleteError) return fail("db_error", "File was removed but its record could not be deleted.")
+  return { ok: true, data: { id: feedbackFileId } }
 }
 
 export {

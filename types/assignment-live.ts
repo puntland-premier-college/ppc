@@ -26,6 +26,8 @@ export type SubmissionFileView = {
   createdAt: string
 }
 
+export type FeedbackFileView = SubmissionFileView
+
 export type AssignmentListItem = {
   id: string
   title: string
@@ -67,7 +69,9 @@ export type StudentRosterSubmission = {
   feedback: string | null
   isLate: boolean
   files: SubmissionFileView[]
+  feedbackFiles: FeedbackFileView[]
   textContent: string | null
+  gradedLabel: string | null
 }
 
 export type StudentAssignmentListItem = {
@@ -85,7 +89,7 @@ export type StudentAssignmentListItem = {
   latestStatus: SubmissionDbStatus | "not_submitted"
   latestStatusLabel: string
   latestScore: number | null
-  bucket: "upcoming" | "overdue" | "submitted" | "late" | "graded"
+  bucket: "upcoming" | "overdue" | "submitted" | "late" | "graded" | "returned"
 }
 
 export type StudentAssignmentDetail = StudentAssignmentListItem & {
@@ -105,6 +109,8 @@ export type StudentAssignmentDetail = StudentAssignmentListItem & {
     feedback: string | null
     textContent: string | null
     files: SubmissionFileView[]
+    feedbackFiles: FeedbackFileView[]
+    gradedLabel: string | null
     isLatest: boolean
   }>
   canSubmit: boolean

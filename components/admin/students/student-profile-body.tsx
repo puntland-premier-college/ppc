@@ -21,8 +21,6 @@ import type { Student } from '@/types'
 const GENDER: Record<string, string> = {
   male: 'Male',
   female: 'Female',
-  other: 'Other',
-  prefer_not_to_say: 'Prefer not to say',
 }
 const MARITAL: Record<string, string> = {
   single: 'Single',
@@ -112,7 +110,14 @@ export function StudentProfileBody({
   const dateOfBirth = student.dateOfBirth || a?.dateOfBirth || ""
   const phone = student.phone || a?.phone || ""
   const age = dateOfBirth ? ageOn(dateOfBirth) : null
-  const location = a ? [a.city, a.stateRegion, a.country].filter(Boolean).join(', ') : student.location
+  const l = profile.live
+  const pick = (live: string | undefined, snapshot: string | undefined) => live || snapshot || ''
+  const gender = pick(l?.gender, a?.gender)
+  const marital = pick(l?.maritalStatus, a?.maritalStatus)
+  const whatsapp = pick(l?.whatsappPhone, a?.whatsappPhone)
+  const location =
+    [pick(l?.city, a?.city), pick(l?.stateRegion, a?.stateRegion), pick(l?.country, a?.country)].filter(Boolean).join(', ') ||
+    student.location
 
   return (
     <>
@@ -141,8 +146,8 @@ export function StudentProfileBody({
 
       {!a ? (
         <p className="student-profile-note student-profile-legacy">
-          This student was created before the admission form existed, so only basic account details are on
-          record.
+          This student was added before the full registration form, so guardian, emergency contact and education
+          details are not on record.
         </p>
       ) : null}
 
@@ -155,7 +160,7 @@ export function StudentProfileBody({
                 value={a ? [a.firstName, a.middleName, a.lastName].filter(Boolean).join(' ') : student.name}
                 wide
               />
-              <Field label="Gender" value={a ? GENDER[a.gender] : undefined} />
+              <Field label="Gender" value={gender ? GENDER[gender] ?? gender : undefined} />
               <Field
                 label="Date of birth"
                 value={
@@ -164,24 +169,24 @@ export function StudentProfileBody({
                     : undefined
                 }
               />
-              <Field label="Place of birth" value={a?.placeOfBirth} />
-              <Field label="Nationality" value={a?.nationality} />
-              <Field label="National ID / Passport" value={a?.nationalId} />
-              <Field label="Marital status" value={a ? MARITAL[a.maritalStatus] : undefined} />
+              <Field label="Place of birth" value={pick(l?.placeOfBirth, a?.placeOfBirth)} />
+              <Field label="Nationality" value={pick(l?.nationality, a?.nationality)} />
+              <Field label="National ID / Passport" value={pick(l?.nationalId, a?.nationalId)} />
+              <Field label="Marital status" value={marital ? MARITAL[marital] ?? marital : undefined} />
             </dl>
           </Section>
 
           <Section icon={<MapPin />} title="Contact & address">
             <dl className="student-profile-fields">
               <Field label="Phone" value={phone ? <Phone value={phone} /> : undefined} />
-              <Field label="WhatsApp" value={a?.whatsappPhone ? <Phone value={a.whatsappPhone} /> : undefined} />
+              <Field label="WhatsApp" value={whatsapp ? <Phone value={whatsapp} /> : undefined} />
               <Field
                 label="Email"
                 value={student.email ? <a href={`mailto:${student.email}`}>{student.email}</a> : undefined}
                 wide
               />
               <Field label="Location" value={location} wide />
-              <Field label="Residential address" value={a?.residentialAddress} wide />
+              <Field label="Residential address" value={pick(l?.residentialAddress, a?.residentialAddress)} wide />
             </dl>
           </Section>
 

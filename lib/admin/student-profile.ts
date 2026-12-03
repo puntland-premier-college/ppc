@@ -26,6 +26,19 @@ export type StudentDocument = {
 
 export type StudentFullProfile = {
   userId: string
+  /** Current values from profiles (kept up to date by Edit Student). */
+  live: {
+    gender: string
+    placeOfBirth: string
+    nationality: string
+    nationalId: string
+    maritalStatus: string
+    whatsappPhone: string
+    stateRegion: string
+    city: string
+    country: string
+    residentialAddress: string
+  }
   /** Null for students created before the admission wizard (no admission record). */
   admission: {
     id: string
@@ -166,6 +179,13 @@ export async function getAdminStudentProfile(
     if (!studentRow) return { ok: false, notFound: true }
     const userId = s(studentRow as Row, "user_id")
 
+    const { data: liveRow } = await supabase
+      .from("profiles")
+      .select("gender, place_of_birth, nationality, national_id, marital_status, whatsapp_phone, state_region, city, country, residential_address")
+      .eq("id", userId)
+      .maybeSingle()
+    const lr = (liveRow as Row | null) ?? null
+
     const { data: admissionRows } = await supabase
       .from("admission_records")
       .select("*")
@@ -284,6 +304,18 @@ export async function getAdminStudentProfile(
       ok: true,
       profile: {
         userId,
+        live: {
+          gender: s(lr, "gender"),
+          placeOfBirth: s(lr, "place_of_birth"),
+          nationality: s(lr, "nationality"),
+          nationalId: s(lr, "national_id"),
+          maritalStatus: s(lr, "marital_status"),
+          whatsappPhone: s(lr, "whatsapp_phone"),
+          stateRegion: s(lr, "state_region"),
+          city: s(lr, "city"),
+          country: s(lr, "country"),
+          residentialAddress: s(lr, "residential_address"),
+        },
         admission: a
           ? {
               id: s(a, "id"),
