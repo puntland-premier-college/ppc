@@ -19,7 +19,7 @@ const s = (fd: FormData, k: string) => {
 }
 
 export async function runGrantDiscount(formData: FormData, deps: Deps = {}): Promise<DiscountResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) return { ok: false, message: authz.message }
 
   const studentUserId = s(formData, "studentUserId")
@@ -56,7 +56,7 @@ export async function runGrantDiscount(formData: FormData, deps: Deps = {}): Pro
 }
 
 export async function runRevokeDiscount(formData: FormData, deps: Deps = {}): Promise<DiscountResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) return { ok: false, message: authz.message }
   const discountId = s(formData, "discountId")
   const reason = s(formData, "reason")

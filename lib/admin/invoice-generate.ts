@@ -169,7 +169,7 @@ export async function runPreviewInvoiceGeneration(
   formData: FormData,
   deps: InvoiceGenerateDeps = {},
 ): Promise<InvoicePreviewResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -477,7 +477,7 @@ export async function runGenerateInvoices(
   formData: FormData,
   deps: InvoiceGenerateDeps = {},
 ): Promise<InvoiceGenerateActionResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

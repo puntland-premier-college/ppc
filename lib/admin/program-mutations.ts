@@ -195,7 +195,7 @@ export async function runCreateProgram(
   formData: FormData,
   deps: ProgramMutationDeps = {},
 ): Promise<ProgramMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "academics", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -281,7 +281,7 @@ export async function runUpdateProgram(
   formData: FormData,
   deps: ProgramMutationDeps = {},
 ): Promise<ProgramMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "academics", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

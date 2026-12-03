@@ -91,7 +91,7 @@ export async function runUpdateStudentIdentity(
   formData: FormData,
   deps: IdentityUpdateDeps = {},
 ): Promise<IdentityUpdateResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "students", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -183,7 +183,7 @@ export async function runUpdateInstructorIdentity(
   formData: FormData,
   deps: IdentityUpdateDeps = {},
 ): Promise<IdentityUpdateResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "instructors", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

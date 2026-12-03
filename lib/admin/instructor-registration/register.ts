@@ -45,7 +45,7 @@ export async function runRegisterInstructor(
     if (!writeGate.ok) return { ok: false, code: "misconfigured", message: writeGate.message }
   }
 
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "instructors", level: "manage" })
   if (!authz.ok) return { ok: false, code: "forbidden", message: authz.message }
 
   const options = await loadInstructorFormOptions()

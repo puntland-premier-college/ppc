@@ -3,9 +3,10 @@ import type { Metadata } from 'next'
 import { StatementInvoices, StatementPayments, StatementTotals, discountLabel } from '@/components/finance/statement-view'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
-import { PAYMENT_CHANNELS, PAYMENT_STEPS, isChannelConfigured } from '@/config/finance'
 import { getPortalSession } from '@/lib/auth/access'
 import { getStudentStatement } from '@/lib/finance/statement'
+import { visibleChannels } from '@/lib/settings/schema'
+import { getPaymentSettings } from '@/lib/settings/settings'
 
 export const metadata: Metadata = { title: 'Finance' }
 export const dynamic = 'force-dynamic'
@@ -13,8 +14,11 @@ export const dynamic = 'force-dynamic'
 export default async function Page() {
   // The student layout already requires a student session; this only reads the id.
   const session = await getPortalSession()
-  const result = session ? await getStudentStatement(session.userId) : null
-  const channels = PAYMENT_CHANNELS.filter(isChannelConfigured)
+  const [result, payments] = await Promise.all([
+    session ? getStudentStatement(session.userId) : Promise.resolve(null),
+    getPaymentSettings(),
+  ])
+  const channels = visibleChannels(payments)
 
   return (
     <section className="dashboard-content student-finance-page">
@@ -63,7 +67,7 @@ export default async function Page() {
                 <p className="finance-empty">Contact the finance office for payment details.</p>
               )}
               <ol className="finance-steps">
-                {PAYMENT_STEPS.map((step) => (
+                {payments.instructions.map((step) => (
                   <li key={step}>{step}</li>
                 ))}
               </ol>

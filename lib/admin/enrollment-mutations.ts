@@ -274,7 +274,7 @@ export async function runCreateEnrollment(
   formData: FormData,
   deps: EnrollmentMutationDeps = {},
 ): Promise<EnrollmentMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "students", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -340,7 +340,7 @@ export async function runUpdateEnrollment(
   formData: FormData,
   deps: EnrollmentMutationDeps = {},
 ): Promise<EnrollmentMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "students", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -472,7 +472,7 @@ export async function runSetEnrollmentStatus(
   formData: FormData,
   deps: EnrollmentMutationDeps = {},
 ): Promise<EnrollmentMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "students", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

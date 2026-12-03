@@ -59,10 +59,13 @@ async function resolveUserId(
   return typeof id === "string" ? id : null
 }
 
-async function sessionFor(deps: Deps): Promise<
+async function sessionFor(deps: Deps, kind: AccountKind): Promise<
   { ok: true; supabase: SupabaseClient } | { ok: false; message: string }
 > {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, {
+    section: kind === "student" ? "students" : "instructors",
+    level: "manage",
+  })
   if (!authz.ok) return { ok: false, message: authz.message }
   return { ok: true, supabase: await (deps.createSessionClient ?? createClient)() }
 }
@@ -73,7 +76,7 @@ export async function setAccountArchived(
   archived: boolean,
   deps: Deps = {},
 ): Promise<LifecycleResult> {
-  const session = await sessionFor(deps)
+  const session = await sessionFor(deps, kind)
   if (!session.ok) return session
   const userId = await resolveUserId(session.supabase, kind, number)
   if (!userId) return { ok: false, message: "Account not found." }
@@ -99,7 +102,7 @@ export async function getDeleteBlockers(
   number: string,
   deps: Deps = {},
 ): Promise<DeleteBlockersResult> {
-  const session = await sessionFor(deps)
+  const session = await sessionFor(deps, kind)
   if (!session.ok) return session
   const userId = await resolveUserId(session.supabase, kind, number)
   if (!userId) return { ok: false, message: "Account not found." }
@@ -128,7 +131,7 @@ export async function deleteAccountPermanently(
     return { ok: false, message: "Type the exact account ID to confirm." }
   }
 
-  const session = await sessionFor(deps)
+  const session = await sessionFor(deps, kind)
   if (!session.ok) return session
   const userId = await resolveUserId(session.supabase, kind, number)
   if (!userId) return { ok: false, message: "Account not found." }

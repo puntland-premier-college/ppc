@@ -40,7 +40,7 @@ async function requireAdminClient(): Promise<
   | { ok: true; supabase: SupabaseClient; adminUserId: string }
   | { ok: false; result: DraftMutationResult }
 > {
-  const authz = await authorizeAdminCaller()
+  const authz = await authorizeAdminCaller(undefined, { section: "students", level: "manage" })
   if (!authz.ok) {
     return {
       ok: false,

@@ -8,6 +8,7 @@ import {
   ClipboardCheck,
   GraduationCap,
   LayoutDashboard,
+  ListChecks,
   LogOut,
   Settings,
   UserRound,
@@ -48,6 +49,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'Assignments', icon: ClipboardCheck, href: '/student/assignments' },
       { label: 'Exams', icon: ClipboardCheck, href: '/student/exams' },
       { label: 'Calendar', icon: CalendarDays, href: '/student/calendar' },
+      { label: 'Attendance', icon: ListChecks, href: '/student/attendance' },
       { label: 'Results', icon: Check, href: '/student/results' },
       { label: 'Finance', icon: Wallet, href: '/student/finance' },
       { label: 'Certificates', icon: GraduationCap, href: '/student/certificates' },
@@ -66,6 +68,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'My courses', icon: BookOpen, href: '/instructor/courses' },
       { label: 'Assignments', icon: ClipboardCheck, href: '/instructor/assignments' },
       { label: 'Exams', icon: ClipboardCheck, href: '/instructor/exams' },
+      { label: 'Attendance', icon: ListChecks, href: '/instructor/attendance' },
       { label: 'Live classes', icon: Video, href: '/instructor/live-classes' },
       { label: 'Students', icon: Users, href: '/instructor/students' },
       { label: 'Profile', icon: UserRound, href: '/instructor/profile' },
@@ -96,13 +99,14 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       },
       { label: 'Courses', icon: BookOpen, href: '/admin/courses' },
       { label: 'Exams & Results', icon: ClipboardCheck, href: '/admin/exams' },
+      { label: 'Attendance', icon: ListChecks, href: '/admin/attendance' },
       { label: 'Finance', icon: Wallet, href: '/admin/finance' },
       { label: 'Certificates', icon: GraduationCap, href: '/admin/certificates' },
       { label: 'Reports', icon: BarChart3, href: '/admin/reports' },
     ],
     footer: [
-      { label: 'Settings', icon: Settings },
-      { label: 'Profile', icon: UserRound },
+      { label: 'Settings', icon: Settings, href: '/admin/settings' },
+      { label: 'Profile', icon: UserRound, href: '/admin/settings/account' },
       { label: 'Logout', icon: LogOut, action: 'signOut' },
     ],
   },
@@ -111,6 +115,10 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
 export function isNavItemActive(pathname: string, href: string, root: string) {
   if (href === root) return pathname === root
   if (href === '/admin/finance') return pathname.startsWith('/admin/finance')
+  // "Profile" opens Settings → My account; keep only one sidebar item highlighted.
+  if (href === '/admin/settings') {
+    return pathname.startsWith('/admin/settings') && !pathname.startsWith('/admin/settings/account')
+  }
   if (href === '/admin/academics/programs') {
     return (
       pathname === href ||

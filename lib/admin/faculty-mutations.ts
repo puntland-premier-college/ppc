@@ -134,7 +134,7 @@ export async function runCreateFaculty(
   formData: FormData,
   deps: FacultyMutationDeps = {},
 ): Promise<FacultyMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "academics", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -162,7 +162,7 @@ export async function runUpdateFaculty(
   formData: FormData,
   deps: FacultyMutationDeps = {},
 ): Promise<FacultyMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "academics", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

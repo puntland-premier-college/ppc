@@ -14,6 +14,7 @@ import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
+import type { CollegeSettings } from '@/lib/settings/schema'
 import {
   ADMIN_CONFIRMED_LABEL,
   isAdminConfirmedPaymentReference,
@@ -24,9 +25,11 @@ import type { Receipt } from '@/types'
 export function AdminReceipts({
   receipts,
   loadError,
+  college,
 }: {
   receipts: Receipt[]
   loadError?: string | null
+  college?: CollegeSettings
 }) {
   const [query, setQuery] = useState('')
   const [method, setMethod] = useState('All')
@@ -207,7 +210,7 @@ export function AdminReceipts({
           <h2 id="receipt-print-title" className="sr-only">
             Print receipt
           </h2>
-          <ReceiptPrintView receipt={viewReceipt} />
+          <ReceiptPrintView receipt={viewReceipt} college={college} />
           <div className="modal-actions no-print">
             <button
               type="button"
@@ -229,9 +232,11 @@ export function AdminReceipts({
 export function AdminReceiptDetails({
   receipt,
   loadError,
+  college,
 }: {
   receipt: Receipt
   loadError?: string | null
+  college?: CollegeSettings
 }) {
   const number = receipt.receiptNumber || receipt.id
   const paymentRef =
@@ -271,7 +276,7 @@ export function AdminReceiptDetails({
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
       <div className="exam-detail-grid">
         <section className="admin-panel">
-          <ReceiptPrintView receipt={receipt} />
+          <ReceiptPrintView receipt={receipt} college={college} />
           <p className="modal-muted no-print" style={{ marginTop: 14 }}>
             Receipts are issued only for settled successful payments. Amount matches
             the payment (including partial payments). Browser print is supported;

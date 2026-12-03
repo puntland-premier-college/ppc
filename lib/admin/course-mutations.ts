@@ -310,7 +310,7 @@ export async function runCreateCourse(
   formData: FormData,
   deps: CourseMutationDeps = {},
 ): Promise<CourseMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "courses", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -469,7 +469,7 @@ export async function runUpdateCourse(
   formData: FormData,
   deps: CourseMutationDeps = {},
 ): Promise<CourseMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "courses", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -580,7 +580,7 @@ export async function runAssignCourseInstructor(
   formData: FormData,
   deps: CourseMutationDeps = {},
 ): Promise<CourseMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "courses", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

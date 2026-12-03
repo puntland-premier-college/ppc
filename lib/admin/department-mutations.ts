@@ -176,7 +176,7 @@ export async function runCreateDepartment(
   formData: FormData,
   deps: DepartmentMutationDeps = {},
 ): Promise<DepartmentMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "academics", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -208,7 +208,7 @@ export async function runUpdateDepartment(
   formData: FormData,
   deps: DepartmentMutationDeps = {},
 ): Promise<DepartmentMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "academics", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

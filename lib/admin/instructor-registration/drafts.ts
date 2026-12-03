@@ -83,7 +83,7 @@ async function gate(
   | { ok: true; supabase: SupabaseClient; adminUserId: string }
   | { ok: false; result: { ok: false; code: string; message: string } }
 > {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "instructors", level: "manage" })
   if (!authz.ok) return { ok: false, result: { ok: false, code: "forbidden", message: authz.message } }
   const supabase = await (deps.createSessionClient ?? createClient)()
   return { ok: true, supabase, adminUserId: authz.actor.userId }

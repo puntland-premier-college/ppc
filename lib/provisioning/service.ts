@@ -287,7 +287,11 @@ export async function provisionAccount(
     })
   const createAdminClient = deps?.createAdminClient ?? createPrivilegedClient
 
-  const authz = await authorizeAdminCaller(loadSession)
+  const requestedRole = (rawInput as { role?: unknown } | null)?.role
+  const authz = await authorizeAdminCaller(loadSession, {
+    section: requestedRole === "instructor" ? "instructors" : "students",
+    level: "manage",
+  })
   if (!authz.ok) {
     return failure("authorize", "forbidden", authz.message)
   }

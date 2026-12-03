@@ -5,10 +5,22 @@ import {
   isAdminConfirmedPaymentReference,
 } from '@/lib/admin/payment-shared'
 import { formatMoney } from '@/lib/format'
+import { DEFAULT_COLLEGE, type CollegeSettings } from '@/lib/settings/schema'
 import type { Receipt } from '@/types'
 
 /** Printable receipt body — used in detail modal / print window. */
-export function ReceiptPrintView({ receipt }: { receipt: Receipt }) {
+export function ReceiptPrintView({
+  receipt,
+  college = DEFAULT_COLLEGE,
+}: {
+  receipt: Receipt
+  college?: CollegeSettings
+}) {
+  const contact = [
+    [college.address, college.city, college.country].filter(Boolean).join(', '),
+    college.phone,
+    college.email,
+  ].filter(Boolean)
   const number = receipt.receiptNumber || receipt.id
   const paymentRef = receipt.paymentReference || receipt.transactionReference || '—'
   const adminConfirmed =
@@ -17,7 +29,8 @@ export function ReceiptPrintView({ receipt }: { receipt: Receipt }) {
 
   return (
     <div className="receipt-print-sheet" id="receipt-print-root">
-      <div className="eyebrow orange-text">Puntland Premier College</div>
+      <div className="eyebrow orange-text">{college.name}</div>
+      {contact.length ? <p className="receipt-college-contact">{contact.join(' · ')}</p> : null}
       <h1 className="receipt-print-title">Payment Receipt</h1>
       {receipt.voided ? (
         <p className="receipt-voided-stamp" role="status">

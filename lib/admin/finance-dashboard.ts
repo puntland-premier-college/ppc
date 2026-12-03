@@ -148,7 +148,7 @@ export function buildDashboard(invoices: Row[], payments: Row[], today = eatToda
 export async function getFinanceDashboard(
   deps: { loadSession?: SessionLoader; createSessionClient?: () => Promise<SupabaseClient> } = {},
 ): Promise<DashboardResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "view" })
   if (!authz.ok) return { ok: false, message: authz.message }
   try {
     const supabase = await (deps.createSessionClient ?? createClient)()

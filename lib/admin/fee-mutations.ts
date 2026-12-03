@@ -257,7 +257,7 @@ export async function runCreateFeeStructure(
   formData: FormData,
   deps: FeeMutationDeps = {},
 ): Promise<FeeMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -318,7 +318,7 @@ export async function runUpdateFeeStructure(
   formData: FormData,
   deps: FeeMutationDeps = {},
 ): Promise<FeeMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -398,7 +398,7 @@ export async function runSetFeeStructureStatus(
   formData: FormData,
   deps: FeeMutationDeps = {},
 ): Promise<FeeMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

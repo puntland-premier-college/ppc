@@ -1,12 +1,26 @@
 'use client'
 
-import { BookOpen, ChevronDown, ChevronUp, FileText, Link2, Video } from 'lucide-react'
+import {
+  ArrowDown,
+  ArrowUp,
+  BookOpen,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleDashed,
+  FileText,
+  Layers,
+  Link2,
+  ListChecks,
+  Pencil,
+  Plus,
+  Video,
+} from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useState, useTransition, type FormEvent } from 'react'
+import { useMemo, useState, useTransition, type FormEvent, type ReactNode } from 'react'
 
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
-import { StatusBadge } from '@/components/shared/status-badge'
 import {
   createLesson,
   createMaterial,
@@ -19,109 +33,162 @@ import {
   updateMaterial,
   updateModule,
 } from '@/lib/learning/content-actions'
-import {
-  CONTENT_TYPE_OPTIONS,
-  DB_LESSON_TYPES,
-  lessonTypeLabel,
-  materialSourceMode,
-  materialTypeLabel,
-} from '@/lib/learning/content-shared'
-import type {
-  DbLessonType,
-  DbMaterialType,
-  LearningLesson,
-  LearningMaterial,
-  LearningModule,
-} from '@/types'
+import { resolveExternalVideoEmbed } from '@/lib/learning/external-video'
+import type { DbMaterialType, LearningLesson, LearningMaterial, LearningModule } from '@/types'
 
-function MaterialContentFields({
-  pending,
-  initial,
-}: {
-  pending: boolean
-  initial?: LearningMaterial
-}) {
-  const [contentType, setContentType] = useState<DbMaterialType>(
-    initial?.materialType ?? 'video',
-  )
-  const mode = materialSourceMode(contentType)
+/* ------------------------------------------------------------------ */
+/* Content kinds shown to authors (plain words, one choice per item)    */
+/* ------------------------------------------------------------------ */
+
+type ContentKind = 'video' | 'text' | 'pdf' | 'external_link'
+
+const CONTENT_KINDS: Array<{ kind: ContentKind; label: string; hint: string; icon: ReactNode }> = [
+  { kind: 'video', label: 'Video', hint: 'YouTube or Vimeo link', icon: <Video aria-hidden /> },
+  { kind: 'text', label: 'Reading', hint: 'Notes students read on the page', icon: <BookOpen aria-hidden /> },
+  { kind: 'pdf', label: 'PDF or document', hint: 'Link to a PDF, Word or slides file', icon: <FileText aria-hidden /> },
+  { kind: 'external_link', label: 'Web link', hint: 'A website or online resource', icon: <Link2 aria-hidden /> },
+]
+
+function kindOf(type: DbMaterialType): ContentKind {
+  if (type === 'video' || type === 'text' || type === 'external_link') return type
+  return 'pdf'
+}
+
+function kindLabel(type: DbMaterialType): string {
+  return CONTENT_KINDS.find((k) => k.kind === kindOf(type))?.label ?? type
+}
+
+function KindIcon({ type }: { type: DbMaterialType }) {
+  const kind = kindOf(type)
+  if (kind === 'video') return <Video aria-hidden />
+  if (kind === 'text') return <BookOpen aria-hidden />
+  if (kind === 'external_link') return <Link2 aria-hidden />
+  return <FileText aria-hidden />
+}
+
+function plural(n: number, word: string) {
+  return `${n} ${word}${n === 1 ? '' : 's'}`
+}
+
+/* ------------------------------------------------------------------ */
+/* Content form (type picker + only the fields that type needs)        */
+/* ------------------------------------------------------------------ */
+
+function ContentFields({ pending, initial }: { pending: boolean; initial?: LearningMaterial }) {
+  // Keep document/file types when editing older items; new "PDF or document" items are saved as pdf.
+  const [kind, setKind] = useState<ContentKind>(initial ? kindOf(initial.materialType) : 'video')
+  const storedType: DbMaterialType =
+    kind === 'pdf' && initial && kindOf(initial.materialType) === 'pdf' ? initial.materialType : kind
+  const [videoUrl, setVideoUrl] = useState(initial?.externalUrl ?? '')
+  const [showDirectFile, setShowDirectFile] = useState(Boolean(initial?.fileUrl && kind === 'video'))
+  const preview = useMemo(() => resolveExternalVideoEmbed(videoUrl), [videoUrl])
 
   return (
     <>
-      <label>
-        Content type
-        <select
-          name="materialType"
-          disabled={pending}
-          value={contentType}
-          onChange={(event) => setContentType(event.target.value as DbMaterialType)}
-        >
-          {CONTENT_TYPE_OPTIONS.map((type) => (
-            <option key={type} value={type}>
-              {materialTypeLabel(type)}
-            </option>
-          ))}
-        </select>
-      </label>
-      {mode === 'video' ? (
-        <>
-          <label key="video-external" className="full-field">
-            Video URL (YouTube or Vimeo)
-            <input
-              name="externalUrl"
-              disabled={pending}
-              defaultValue={initial?.externalUrl ?? ''}
-              placeholder="https://www.youtube.com/watch?v=… or https://vimeo.com/…"
-            />
+      <input type="hidden" name="materialType" value={storedType} />
+      <fieldset className="cce-kind-picker" disabled={pending}>
+        <legend>What are you adding?</legend>
+        {CONTENT_KINDS.map((k) => (
+          <label key={k.kind} className={kind === k.kind ? 'is-selected' : undefined}>
+            <input type="radio" name="contentKind" checked={kind === k.kind} onChange={() => setKind(k.kind)} />
+            <span className="cce-kind-icon">{k.icon}</span>
+            <strong>{k.label}</strong>
+            <small>{k.hint}</small>
           </label>
-          <label key="video-file" className="full-field">
-            Direct video file URL (optional)
-            <input
-              name="fileUrl"
-              disabled={pending}
-              defaultValue={initial?.fileUrl ?? ''}
-              placeholder="https://…/lecture.mp4"
-            />
-            <span className="provision-password-hint">
-              Use only when you already have a public https video file link. PPC file upload /
-              Storage is not configured in this form.
-            </span>
-          </label>
-        </>
+        ))}
+      </fieldset>
+
+      {kind === 'video' ? (
+        <div className="cce-field" key="video">
+          <label htmlFor="cce-video-url">Video link</label>
+          <input
+            id="cce-video-url"
+            name="externalUrl"
+            disabled={pending}
+            value={videoUrl}
+            onChange={(e) => setVideoUrl(e.target.value)}
+            placeholder="https://www.youtube.com/watch?v=…"
+            required={!showDirectFile}
+            autoComplete="off"
+          />
+          <p className="cce-help">Copy the address of the video from YouTube or Vimeo and paste it here.</p>
+          {preview.ok ? (
+            <div className="cce-video-preview">
+              <iframe
+                src={preview.embedUrl}
+                title="Video preview"
+                allow="encrypted-media; picture-in-picture; fullscreen"
+                allowFullScreen
+                loading="lazy"
+              />
+              <span>
+                <CheckCircle2 aria-hidden /> Video found. This is what students will see.
+              </span>
+            </div>
+          ) : videoUrl.trim() ? (
+            <p className="cce-field-error">
+              {preview.reason === 'unsupported'
+                ? 'Only YouTube and Vimeo links can be played inside the lesson. For other sites, choose "Web link".'
+                : 'This does not look like a video link. Open the video, copy the address bar, and paste it again.'}
+            </p>
+          ) : null}
+          {showDirectFile ? (
+            <>
+              <label htmlFor="cce-video-file">Direct video file link (.mp4)</label>
+              <input
+                id="cce-video-file"
+                name="fileUrl"
+                disabled={pending}
+                defaultValue={initial?.fileUrl ?? ''}
+                placeholder="https://…/lecture.mp4"
+              />
+            </>
+          ) : (
+            <button type="button" className="cce-link-button" onClick={() => setShowDirectFile(true)}>
+              I have a direct .mp4 file link instead
+            </button>
+          )}
+        </div>
       ) : null}
-      {mode === 'text' ? (
-        <label key="text-fields" className="full-field">
-          Reading content
+
+      {kind === 'text' ? (
+        <div className="cce-field" key="text">
+          <label htmlFor="cce-text">Reading</label>
           <textarea
+            id="cce-text"
             name="content"
             required
             disabled={pending}
             defaultValue={initial?.content ?? ''}
-            placeholder="Write the lesson reading or notes students should see."
-            rows={8}
+            placeholder="Write the notes students should read. Leave an empty line between paragraphs."
+            rows={10}
           />
-        </label>
+        </div>
       ) : null}
-      {mode === 'file' ? (
-        <label key="file-fields" className="full-field">
-          File URL
+
+      {kind === 'pdf' ? (
+        <div className="cce-field" key="pdf">
+          <label htmlFor="cce-file">File link</label>
           <input
+            id="cce-file"
             name="fileUrl"
+            type="url"
             required
             disabled={pending}
             defaultValue={initial?.fileUrl ?? ''}
-            placeholder="https://…/document.pdf"
+            placeholder="https://drive.google.com/… or https://…/notes.pdf"
           />
-          <span className="provision-password-hint">
-            Paste a real https link to the PDF or document. Upload to Supabase Storage is not
-            available here yet — do not enter a fake path.
-          </span>
-        </label>
+          <p className="cce-help">
+            Paste a link that students can open, for example a Google Drive file shared as “Anyone with the link”.
+          </p>
+        </div>
       ) : null}
-      {mode === 'external_link' ? (
-        <label key="link-fields" className="full-field">
-          Link URL
+
+      {kind === 'external_link' ? (
+        <div className="cce-field" key="link">
+          <label htmlFor="cce-link">Web address</label>
           <input
+            id="cce-link"
             name="externalUrl"
             type="url"
             required
@@ -129,23 +196,23 @@ function MaterialContentFields({
             defaultValue={initial?.externalUrl ?? ''}
             placeholder="https://…"
           />
-        </label>
+        </div>
       ) : null}
     </>
   )
 }
 
+/* ------------------------------------------------------------------ */
+/* Editor                                                             */
+/* ------------------------------------------------------------------ */
+
 type ModalState =
   | { kind: 'module'; module?: LearningModule }
   | { kind: 'lesson'; moduleId: string; lesson?: LearningLesson }
-  | { kind: 'material'; lessonId: string; material?: LearningMaterial }
+  | { kind: 'material'; lessonId: string; lessonTitle: string; material?: LearningMaterial; fresh?: boolean }
   | null
 
-function LessonIcon({ type }: { type: DbLessonType }) {
-  if (type === 'video') return <Video aria-hidden />
-  if (type === 'pdf') return <FileText aria-hidden />
-  return <BookOpen aria-hidden />
-}
+type ActionResult = { ok: boolean; message: string; id?: string }
 
 export function CourseContentEditor({
   courseId,
@@ -162,379 +229,374 @@ export function CourseContentEditor({
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const [openModules, setOpenModules] = useState<string[]>(() =>
-    initialModules.slice(0, 2).map((m) => m.id),
-  )
-  const [openLessons, setOpenLessons] = useState<string[]>([])
+  const modules = initialModules
+  const [collapsed, setCollapsed] = useState<string[]>([])
   const [modal, setModal] = useState<ModalState>(null)
-  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(
-    null,
-  )
+  const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
   const [formError, setFormError] = useState('')
 
-  const modules = initialModules
+  const lessons = modules.flatMap((m) => m.lessons)
+  const published = lessons.filter((l) => l.isPublished).length
+  const empty = lessons.filter((l) => l.materials.length === 0).length
+  const [guideOpen, setGuideOpen] = useState(modules.length === 0)
 
-  function toggleModule(id: string) {
-    setOpenModules((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    )
+  function open(next: ModalState) {
+    setFormError('')
+    setModal(next)
   }
 
-  function toggleLessonMaterials(id: string) {
-    setOpenLessons((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    )
-  }
-
-  function runAction(
-    action: (formData: FormData) => Promise<{ ok: boolean; message: string }>,
-    formData: FormData,
-    closeModal = true,
+  function run(
+    action: (fd: FormData) => Promise<ActionResult>,
+    fd: FormData,
+    after?: (result: ActionResult) => void,
   ) {
     setFormError('')
     setNotice(null)
     startTransition(async () => {
-      const result = await action(formData)
+      const result = await action(fd)
       if (!result.ok) {
-        if (closeModal && modal) setFormError(result.message)
+        if (modal) setFormError(result.message)
         else setNotice({ tone: 'error', text: result.message })
         return
       }
-      if (closeModal) setModal(null)
-      setNotice({ tone: 'success', text: result.message })
+      if (after) after(result)
+      else {
+        setModal(null)
+        setNotice({ tone: 'success', text: result.message })
+      }
       router.refresh()
     })
   }
 
-  function handleModuleSubmit(event: FormEvent<HTMLFormElement>, existing?: LearningModule) {
+  function submitModule(event: FormEvent<HTMLFormElement>, existing?: LearningModule) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    formData.set('courseId', courseId)
-    if (existing) formData.set('moduleId', existing.id)
-    runAction(existing ? updateModule : createModule, formData)
+    const fd = new FormData(event.currentTarget)
+    fd.set('courseId', courseId)
+    if (existing) fd.set('moduleId', existing.id)
+    run(existing ? updateModule : createModule, fd)
   }
 
-  function handleLessonSubmit(
-    event: FormEvent<HTMLFormElement>,
-    moduleId: string,
-    existing?: LearningLesson,
-  ) {
+  function submitLesson(event: FormEvent<HTMLFormElement>, moduleId: string, existing?: LearningLesson) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    formData.set('moduleId', moduleId)
-    if (existing) formData.set('lessonId', existing.id)
-    runAction(existing ? updateLesson : createLesson, formData)
+    const fd = new FormData(event.currentTarget)
+    fd.set('moduleId', moduleId)
+    if (existing) {
+      fd.set('lessonId', existing.id)
+      run(updateLesson, fd)
+      return
+    }
+    const title = String(fd.get('title') ?? '')
+    // New lesson: go straight to adding its first piece of content.
+    run(createLesson, fd, (result) => {
+      if (result.id) {
+        setFormError('')
+        setModal({ kind: 'material', lessonId: result.id, lessonTitle: title, fresh: true })
+        setNotice({ tone: 'success', text: `Lesson “${title}” created as a draft. Now add its content.` })
+      } else {
+        setModal(null)
+        setNotice({ tone: 'success', text: result.message })
+      }
+    })
   }
 
-  function handleMaterialSubmit(
-    event: FormEvent<HTMLFormElement>,
-    lessonId: string,
-    existing?: LearningMaterial,
-  ) {
+  function submitMaterial(event: FormEvent<HTMLFormElement>, lessonId: string, existing?: LearningMaterial) {
     event.preventDefault()
-    const formData = new FormData(event.currentTarget)
-    formData.set('lessonId', lessonId)
-    if (existing) formData.set('materialId', existing.id)
-    const required = event.currentTarget.querySelector<HTMLInputElement>('input[name="isRequired"]')
-    formData.set('isRequired', required?.checked ? 'true' : 'false')
-    runAction(existing ? updateMaterial : createMaterial, formData)
+    const form = event.currentTarget
+    const fd = new FormData(form)
+    fd.delete('contentKind')
+    fd.set('lessonId', lessonId)
+    if (existing) fd.set('materialId', existing.id)
+    const required = form.querySelector<HTMLInputElement>('input[name="isRequired"]')
+    fd.set('isRequired', required?.checked ? 'true' : 'false')
+    run(existing ? updateMaterial : createMaterial, fd, () => {
+      setModal(null)
+      setNotice({
+        tone: 'success',
+        text: existing
+          ? 'Content updated.'
+          : 'Content added. When the lesson is ready, click Publish so students can see it.',
+      })
+    })
   }
 
-  function moveModule(moduleId: string, direction: 'up' | 'down') {
-    const formData = new FormData()
-    formData.set('moduleId', moduleId)
-    formData.set('direction', direction)
-    runAction(reorderModule, formData, false)
-  }
-
-  function moveLesson(lessonId: string, direction: 'up' | 'down') {
-    const formData = new FormData()
-    formData.set('lessonId', lessonId)
-    formData.set('direction', direction)
-    runAction(reorderLesson, formData, false)
-  }
-
-  function moveMaterial(materialId: string, direction: 'up' | 'down') {
-    const formData = new FormData()
-    formData.set('materialId', materialId)
-    formData.set('direction', direction)
-    runAction(reorderMaterial, formData, false)
+  function move(action: (fd: FormData) => Promise<ActionResult>, key: string, id: string, direction: 'up' | 'down') {
+    const fd = new FormData()
+    fd.set(key, id)
+    fd.set('direction', direction)
+    run(action, fd, () => undefined)
   }
 
   function togglePublish(lesson: LearningLesson) {
-    const formData = new FormData()
-    formData.set('lessonId', lesson.id)
-    formData.set('isPublished', lesson.isPublished ? 'false' : 'true')
-    runAction(setLessonPublished, formData, false)
+    const fd = new FormData()
+    fd.set('lessonId', lesson.id)
+    fd.set('isPublished', lesson.isPublished ? 'false' : 'true')
+    run(setLessonPublished, fd, (result) => setNotice({ tone: 'success', text: result.message }))
   }
 
+  const isCollapsed = (id: string) => collapsed.includes(id)
+  const toggle = (id: string) =>
+    setCollapsed((c) => (c.includes(id) ? c.filter((x) => x !== id) : [...c, id]))
+
   return (
-    <section className={`course-content-panel ${variant === 'admin' ? 'admin-content-editor' : ''}`}>
-      <div className="course-content-heading">
+    <section className={`cce ${variant === 'admin' ? 'cce-admin' : 'cce-instructor'}`} aria-labelledby="cce-title">
+      <header className="cce-head">
         <div>
-          <div className="eyebrow">Course structure</div>
-          <h2>Course Content</h2>
-          <p>
-            {courseCode}: Modules → Lessons → Content. Add video, reading, PDF, or links to each
-            lesson. Publish a lesson when students should see it.
-          </p>
+          <p className="eyebrow orange-text">{courseCode}</p>
+          <h2 id="cce-title">Course content</h2>
+          <ul className="cce-summary">
+            <li>
+              <Layers aria-hidden /> {plural(modules.length, 'module')}
+            </li>
+            <li>
+              <ListChecks aria-hidden /> {plural(lessons.length, 'lesson')}
+            </li>
+            <li className="is-good">
+              <CheckCircle2 aria-hidden /> {published} published
+            </li>
+            <li>
+              <CircleDashed aria-hidden /> {lessons.length - published} draft
+            </li>
+          </ul>
         </div>
-        <button
-          className="button"
-          type="button"
-          disabled={pending || Boolean(loadError)}
-          onClick={() => {
-            setFormError('')
-            setModal({ kind: 'module' })
-          }}
-        >
-          + Add Module
-        </button>
-      </div>
+        <div className="cce-head-actions">
+          <button type="button" className="cce-link-button" onClick={() => setGuideOpen((v) => !v)}>
+            {guideOpen ? 'Hide guide' : 'How it works'}
+          </button>
+          <button
+            className="button cce-icon-button"
+            type="button"
+            disabled={pending || Boolean(loadError)}
+            onClick={() => open({ kind: 'module' })}
+          >
+            <Plus aria-hidden /> Add module
+          </button>
+        </div>
+      </header>
+
+      {guideOpen ? (
+        <ol className="cce-guide">
+          <li>
+            <strong>Add a module</strong>
+            <span>A module is a chapter or week, e.g. “Week 1: Introduction”.</span>
+          </li>
+          <li>
+            <strong>Add lessons to the module</strong>
+            <span>Each lesson is one topic students study.</span>
+          </li>
+          <li>
+            <strong>Add content to each lesson</strong>
+            <span>A video, reading, PDF or web link. A lesson can have more than one.</span>
+          </li>
+          <li>
+            <strong>Publish the lesson</strong>
+            <span>Students only see published lessons. Drafts stay hidden until you are ready.</span>
+          </li>
+        </ol>
+      ) : null}
 
       {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
       {loadError ? <Notice tone="error">{loadError}</Notice> : null}
+      {!loadError && empty > 0 ? (
+        <p className="cce-warning">
+          {plural(empty, 'lesson')} {empty === 1 ? 'has' : 'have'} no content yet. Add content before publishing.
+        </p>
+      ) : null}
 
       {!loadError && modules.length === 0 ? (
-        <div className="lesson-empty content-editor-empty">
-          <strong>No modules yet</strong>
-          <span>Add the first module to start building this course.</span>
+        <div className="cce-empty">
+          <Layers aria-hidden />
+          <h3>Start by adding the first module</h3>
+          <p>Modules organise the course into chapters or weeks. You will add lessons inside each module.</p>
+          <button className="button" type="button" disabled={pending} onClick={() => open({ kind: 'module' })}>
+            Add the first module
+          </button>
         </div>
       ) : null}
 
       {!loadError ? (
-        <div className="module-list">
-          {modules.map((module, moduleIndex) => (
-            <article className="module-card" key={module.id}>
-              <div className="module-heading-row">
-                <button
-                  className="module-heading"
-                  type="button"
-                  onClick={() => toggleModule(module.id)}
-                  aria-expanded={openModules.includes(module.id)}
-                >
-                  <span className="module-chevron">
-                    {openModules.includes(module.id) ? '⌄' : '›'}
+        <div className="cce-modules">
+          {modules.map((module, mi) => {
+            const moduleNumber = mi + 1
+            const pub = module.lessons.filter((l) => l.isPublished).length
+            const closed = isCollapsed(module.id)
+            return (
+              <article className="cce-module" key={module.id}>
+                <div className="cce-module-head">
+                  <button
+                    type="button"
+                    className="cce-module-toggle"
+                    aria-expanded={!closed}
+                    onClick={() => toggle(module.id)}
+                  >
+                    {closed ? <ChevronRight aria-hidden /> : <ChevronDown aria-hidden />}
+                    <span className="cce-module-number">Module {moduleNumber}</span>
+                    <span className="cce-module-title">{module.title}</span>
+                  </button>
+                  <span className="cce-module-meta">
+                    {plural(module.lessons.length, 'lesson')} · {pub} published
                   </span>
-                  <span className="module-number">Module {module.sortOrder}</span>
-                  <span className="module-title">{module.title}</span>
-                  <span className="module-count">{module.lessons.length} lessons</span>
-                  <span className="module-status">
-                    {module.lessons.length ? 'Active' : 'Empty'}
-                  </span>
-                </button>
-                <div className="module-heading-actions">
-                  <button
-                    className="outline-button compact-icon-button"
-                    type="button"
-                    disabled={pending || moduleIndex === 0}
-                    aria-label={`Move ${module.title} up`}
-                    onClick={() => moveModule(module.id, 'up')}
-                  >
-                    <ChevronUp />
-                  </button>
-                  <button
-                    className="outline-button compact-icon-button"
-                    type="button"
-                    disabled={pending || moduleIndex === modules.length - 1}
-                    aria-label={`Move ${module.title} down`}
-                    onClick={() => moveModule(module.id, 'down')}
-                  >
-                    <ChevronDown />
-                  </button>
-                  <button
-                    className="text-link"
-                    type="button"
-                    disabled={pending}
-                    onClick={() => {
-                      setFormError('')
-                      setModal({ kind: 'module', module })
-                    }}
-                  >
-                    Edit
-                  </button>
+                  <div className="cce-row-actions">
+                    <IconButton
+                      label={`Move ${module.title} up`}
+                      disabled={pending || mi === 0}
+                      onClick={() => move(reorderModule, 'moduleId', module.id, 'up')}
+                    >
+                      <ArrowUp />
+                    </IconButton>
+                    <IconButton
+                      label={`Move ${module.title} down`}
+                      disabled={pending || mi === modules.length - 1}
+                      onClick={() => move(reorderModule, 'moduleId', module.id, 'down')}
+                    >
+                      <ArrowDown />
+                    </IconButton>
+                    <IconButton label={`Edit ${module.title}`} disabled={pending} onClick={() => open({ kind: 'module', module })}>
+                      <Pencil />
+                    </IconButton>
+                  </div>
                 </div>
-              </div>
-              {openModules.includes(module.id) ? (
-                <div className="lesson-list">
-                  {module.description ? (
-                    <p className="panel-muted content-module-description">{module.description}</p>
-                  ) : null}
-                  {module.lessons.length ? (
-                    module.lessons.map((lesson, lessonIndex) => (
-                      <div key={lesson.id}>
-                        <div className="lesson-row">
-                          <span className="lesson-type-icon">
-                            <LessonIcon type={lesson.lessonType} />
-                          </span>
-                          <div className="lesson-copy">
-                            <strong>{lesson.title}</strong>
-                            <span>
-                              {lessonTypeLabel(lesson.lessonType)} · Order {lesson.sortOrder} ·{' '}
-                              {lesson.materials.length} content item
-                              {lesson.materials.length === 1 ? '' : 's'}
-                            </span>
-                          </div>
-                          <StatusBadge
-                            variant="lesson-status"
-                            status={lesson.isPublished ? 'Published' : 'Draft'}
-                          />
-                          <button
-                            className="text-link"
-                            type="button"
-                            disabled={pending}
-                            onClick={() => {
-                              setFormError('')
-                              setModal({ kind: 'lesson', moduleId: module.id, lesson })
-                            }}
-                          >
-                            Edit
-                          </button>
-                          <button
-                            className="more-button"
-                            type="button"
-                            aria-label={`More options for ${lesson.title}`}
-                            disabled={pending}
-                            onClick={() => toggleLessonMaterials(lesson.id)}
-                          >
-                            {openLessons.includes(lesson.id) ? '−' : '+'}
-                          </button>
-                        </div>
-                        <div className="lesson-inline-actions">
-                          <button
-                            className="outline-button compact-icon-button"
-                            type="button"
-                            disabled={pending || lessonIndex === 0}
-                            aria-label={`Move ${lesson.title} up`}
-                            onClick={() => moveLesson(lesson.id, 'up')}
-                          >
-                            <ChevronUp />
-                          </button>
-                          <button
-                            className="outline-button compact-icon-button"
-                            type="button"
-                            disabled={pending || lessonIndex === module.lessons.length - 1}
-                            aria-label={`Move ${lesson.title} down`}
-                            onClick={() => moveLesson(lesson.id, 'down')}
-                          >
-                            <ChevronDown />
-                          </button>
-                          <button
-                            className="outline-button"
-                            type="button"
-                            disabled={pending}
-                            onClick={() => togglePublish(lesson)}
-                          >
-                            {lesson.isPublished ? 'Unpublish' : 'Publish'}
-                          </button>
-                          <button
-                            className="outline-button"
-                            type="button"
-                            disabled={pending}
-                            onClick={() => {
-                              setFormError('')
-                              setModal({ kind: 'material', lessonId: lesson.id })
-                              setOpenLessons((current) =>
-                                current.includes(lesson.id) ? current : [...current, lesson.id],
-                              )
-                            }}
-                          >
-                            + Add Content
-                          </button>
-                        </div>
-                        {openLessons.includes(lesson.id) ? (
-                          <div className="material-list">
-                            {lesson.materials.length === 0 ? (
-                              <div className="lesson-empty">
-                                <strong>No content yet</strong>
-                                <span>
-                                  Add a video, reading, PDF/document, or external link. One item is
-                                  enough.
+
+                {!closed ? (
+                  <div className="cce-module-body">
+                    {module.description ? <p className="cce-module-description">{module.description}</p> : null}
+
+                    {module.lessons.length === 0 ? (
+                      <p className="cce-muted">No lessons in this module yet.</p>
+                    ) : (
+                      <ol className="cce-lessons">
+                        {module.lessons.map((lesson, li) => {
+                          const hasContent = lesson.materials.length > 0
+                          return (
+                            <li key={lesson.id} className={`cce-lesson ${lesson.isPublished ? 'is-published' : 'is-draft'}`}>
+                              <div className="cce-lesson-head">
+                                <span className="cce-lesson-number">
+                                  {moduleNumber}.{li + 1}
                                 </span>
-                              </div>
-                            ) : (
-                              lesson.materials.map((material, materialIndex) => (
-                                <div className="material-row" key={material.id}>
-                                  <span className="lesson-type-icon">
-                                    {material.materialType === 'external_link' ? (
-                                      <Link2 aria-hidden />
-                                    ) : material.materialType === 'video' ? (
-                                      <Video aria-hidden />
-                                    ) : (
-                                      <FileText aria-hidden />
-                                    )}
-                                  </span>
-                                  <div className="lesson-copy">
-                                    <strong>{material.title}</strong>
-                                    <span>
-                                      {materialTypeLabel(material.materialType)} · Order{' '}
-                                      {material.sortOrder}
-                                      {material.isRequired ? ' · Required' : ''}
-                                    </span>
-                                  </div>
-                                  <button
-                                    className="outline-button compact-icon-button"
-                                    type="button"
-                                    disabled={pending || materialIndex === 0}
-                                    aria-label={`Move ${material.title} up`}
-                                    onClick={() => moveMaterial(material.id, 'up')}
+                                <div className="cce-lesson-copy">
+                                  <strong>{lesson.title}</strong>
+                                  {lesson.description ? <small>{lesson.description}</small> : null}
+                                </div>
+                                <span className={`cce-status ${lesson.isPublished ? 'is-published' : 'is-draft'}`}>
+                                  {lesson.isPublished ? (
+                                    <>
+                                      <CheckCircle2 aria-hidden /> Published
+                                    </>
+                                  ) : (
+                                    <>
+                                      <CircleDashed aria-hidden /> Draft
+                                    </>
+                                  )}
+                                </span>
+                                <div className="cce-row-actions">
+                                  <IconButton
+                                    label={`Move ${lesson.title} up`}
+                                    disabled={pending || li === 0}
+                                    onClick={() => move(reorderLesson, 'lessonId', lesson.id, 'up')}
                                   >
-                                    <ChevronUp />
-                                  </button>
-                                  <button
-                                    className="outline-button compact-icon-button"
-                                    type="button"
-                                    disabled={
-                                      pending || materialIndex === lesson.materials.length - 1
-                                    }
-                                    aria-label={`Move ${material.title} down`}
-                                    onClick={() => moveMaterial(material.id, 'down')}
+                                    <ArrowUp />
+                                  </IconButton>
+                                  <IconButton
+                                    label={`Move ${lesson.title} down`}
+                                    disabled={pending || li === module.lessons.length - 1}
+                                    onClick={() => move(reorderLesson, 'lessonId', lesson.id, 'down')}
                                   >
-                                    <ChevronDown />
-                                  </button>
-                                  <button
-                                    className="text-link"
-                                    type="button"
+                                    <ArrowDown />
+                                  </IconButton>
+                                  <IconButton
+                                    label={`Edit ${lesson.title}`}
                                     disabled={pending}
-                                    onClick={() => {
-                                      setFormError('')
-                                      setModal({
-                                        kind: 'material',
-                                        lessonId: lesson.id,
-                                        material,
-                                      })
-                                    }}
+                                    onClick={() => open({ kind: 'lesson', moduleId: module.id, lesson })}
                                   >
-                                    Edit
+                                    <Pencil />
+                                  </IconButton>
+                                </div>
+                              </div>
+
+                              <div className="cce-materials">
+                                {hasContent ? (
+                                  <ul>
+                                    {lesson.materials.map((material, ci) => (
+                                      <li key={material.id} className="cce-material">
+                                        <span className={`cce-material-icon kind-${kindOf(material.materialType)}`}>
+                                          <KindIcon type={material.materialType} />
+                                        </span>
+                                        <span className="cce-material-copy">
+                                          <strong>{material.title}</strong>
+                                          <small>
+                                            {kindLabel(material.materialType)}
+                                            {material.isRequired ? ' · Required' : ''}
+                                          </small>
+                                        </span>
+                                        <div className="cce-row-actions">
+                                          <IconButton
+                                            label={`Move ${material.title} up`}
+                                            disabled={pending || ci === 0}
+                                            onClick={() => move(reorderMaterial, 'materialId', material.id, 'up')}
+                                          >
+                                            <ArrowUp />
+                                          </IconButton>
+                                          <IconButton
+                                            label={`Move ${material.title} down`}
+                                            disabled={pending || ci === lesson.materials.length - 1}
+                                            onClick={() => move(reorderMaterial, 'materialId', material.id, 'down')}
+                                          >
+                                            <ArrowDown />
+                                          </IconButton>
+                                          <IconButton
+                                            label={`Edit ${material.title}`}
+                                            disabled={pending}
+                                            onClick={() =>
+                                              open({ kind: 'material', lessonId: lesson.id, lessonTitle: lesson.title, material })
+                                            }
+                                          >
+                                            <Pencil />
+                                          </IconButton>
+                                        </div>
+                                      </li>
+                                    ))}
+                                  </ul>
+                                ) : (
+                                  <p className="cce-no-content">No content yet. Add a video, reading, PDF or link.</p>
+                                )}
+                                <div className="cce-lesson-actions">
+                                  <button
+                                    type="button"
+                                    className="outline-button cce-icon-button"
+                                    disabled={pending}
+                                    onClick={() => open({ kind: 'material', lessonId: lesson.id, lessonTitle: lesson.title })}
+                                  >
+                                    <Plus aria-hidden /> Add content
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className={lesson.isPublished ? 'outline-button' : 'button'}
+                                    disabled={pending || (!lesson.isPublished && !hasContent)}
+                                    title={!lesson.isPublished && !hasContent ? 'Add content first' : undefined}
+                                    onClick={() => togglePublish(lesson)}
+                                  >
+                                    {lesson.isPublished ? 'Unpublish' : 'Publish'}
                                   </button>
                                 </div>
-                              ))
-                            )}
-                          </div>
-                        ) : null}
-                      </div>
-                    ))
-                  ) : (
-                    <div className="lesson-empty">
-                      <strong>No lessons yet</strong>
-                      <span>Add your first lesson to this module.</span>
-                    </div>
-                  )}
-                  <button
-                    className="add-lesson-button"
-                    type="button"
-                    disabled={pending}
-                    onClick={() => {
-                      setFormError('')
-                      setModal({ kind: 'lesson', moduleId: module.id })
-                    }}
-                  >
-                    + Add Lesson
-                  </button>
-                </div>
-              ) : null}
-            </article>
-          ))}
+                              </div>
+                            </li>
+                          )
+                        })}
+                      </ol>
+                    )}
+
+                    <button
+                      className="cce-add-lesson"
+                      type="button"
+                      disabled={pending}
+                      onClick={() => open({ kind: 'lesson', moduleId: module.id })}
+                    >
+                      <Plus aria-hidden /> Add a lesson to {module.title}
+                    </button>
+                  </div>
+                ) : null}
+              </article>
+            )
+          })}
         </div>
       ) : null}
 
@@ -542,259 +604,185 @@ export function CourseContentEditor({
         <Modal
           onClose={pending ? () => undefined : () => setModal(null)}
           showClose={!pending}
-          closeOnBackdrop={!pending}
-          labelledBy="content-modal-title"
+          closeOnBackdrop={false}
+          labelledBy="cce-modal-title"
+          className="cce-modal"
         >
           {modal.kind === 'module' ? (
             <>
-              <div className="eyebrow orange-text">Course content</div>
-              <h2 id="content-modal-title">
-                {modal.module ? 'Edit Module' : 'Add Module'}
-              </h2>
-              {formError ? (
-                <Notice tone="error" className="provision-form-notice">
-                  {formError}
-                </Notice>
-              ) : null}
-              <form onSubmit={(event) => handleModuleSubmit(event, modal.module)}>
-                <div className="course-form-grid">
-                  <label className="full-field">
-                    Module title
-                    <input
-                      name="title"
-                      required
-                      disabled={pending}
-                      defaultValue={modal.module?.title ?? ''}
-                      placeholder="e.g. Introduction"
-                    />
-                  </label>
-                  <label>
-                    Order
-                    <input
-                      name="sortOrder"
-                      type="number"
-                      min={1}
-                      disabled={pending}
-                      defaultValue={
-                        modal.module?.sortOrder ??
-                        (modules.length ? Math.max(...modules.map((m) => m.sortOrder)) + 1 : 1)
-                      }
-                    />
-                  </label>
-                  <label className="full-field">
-                    Description
-                    <textarea
-                      name="description"
-                      disabled={pending}
-                      defaultValue={modal.module?.description ?? ''}
-                      placeholder="Optional module summary"
-                    />
-                  </label>
-                </div>
-                <div className="modal-actions">
-                  <button
-                    className="outline-button"
-                    type="button"
+              <div className="eyebrow orange-text">{modal.module ? 'Edit module' : 'Step 1 · Module'}</div>
+              <h2 id="cce-modal-title">{modal.module ? 'Edit module' : 'Add a module'}</h2>
+              <p className="modal-muted">A module groups related lessons, such as a chapter or a week of the course.</p>
+              {formError ? <Notice tone="error">{formError}</Notice> : null}
+              <form onSubmit={(e) => submitModule(e, modal.module)} className="cce-form">
+                <div className="cce-field">
+                  <label htmlFor="cce-module-title">Module name</label>
+                  <input
+                    id="cce-module-title"
+                    name="title"
+                    required
+                    minLength={2}
+                    autoFocus
                     disabled={pending}
-                    onClick={() => setModal(null)}
-                  >
-                    Cancel
-                  </button>
-                  <button className="button" type="submit" disabled={pending}>
-                    {pending ? 'Saving…' : modal.module ? 'Save Module' : 'Create Module'}
-                  </button>
+                    defaultValue={modal.module?.title ?? ''}
+                    placeholder="e.g. Week 1: Introduction to computers"
+                  />
                 </div>
+                <div className="cce-field">
+                  <label htmlFor="cce-module-desc">
+                    Short description <span className="cce-optional">optional</span>
+                  </label>
+                  <textarea
+                    id="cce-module-desc"
+                    name="description"
+                    rows={3}
+                    disabled={pending}
+                    defaultValue={modal.module?.description ?? ''}
+                    placeholder="What students will learn in this module"
+                  />
+                </div>
+                <FormActions pending={pending} onCancel={() => setModal(null)} label={modal.module ? 'Save changes' : 'Add module'} />
               </form>
             </>
           ) : null}
 
           {modal.kind === 'lesson' ? (
             <>
-              <div className="eyebrow orange-text">Course content</div>
-              <h2 id="content-modal-title">
-                {modal.lesson ? 'Edit Lesson' : 'Add Lesson'}
-              </h2>
+              <div className="eyebrow orange-text">{modal.lesson ? 'Edit lesson' : 'Step 2 · Lesson'}</div>
+              <h2 id="cce-modal-title">{modal.lesson ? 'Edit lesson' : 'Add a lesson'}</h2>
               <p className="modal-muted">
-                A lesson holds one or more content items (video, reading, PDF, or links). Save as
-                draft until the content is ready, then publish.
+                {modal.lesson
+                  ? 'Change the lesson name or description. Content and publishing are managed on the course page.'
+                  : 'Give the lesson a name. Next you will add its video, reading or files. It stays a draft until you publish it.'}
               </p>
-              {formError ? (
-                <Notice tone="error" className="provision-form-notice">
-                  {formError}
-                </Notice>
-              ) : null}
-              <form
-                onSubmit={(event) => handleLessonSubmit(event, modal.moduleId, modal.lesson)}
-              >
-                <div className="course-form-grid">
-                  <label className="full-field">
-                    Lesson title
-                    <input
-                      name="title"
-                      required
-                      disabled={pending}
-                      defaultValue={modal.lesson?.title ?? ''}
-                      placeholder="e.g. What Is Pharmacy?"
-                    />
-                  </label>
-                  <label>
-                    Catalog label
-                    <select
-                      name="lessonType"
-                      disabled={pending}
-                      defaultValue={modal.lesson?.lessonType ?? 'mixed'}
-                    >
-                      {DB_LESSON_TYPES.map((type) => (
-                        <option key={type} value={type}>
-                          {lessonTypeLabel(type)}
-                        </option>
-                      ))}
-                    </select>
-                    <span className="provision-password-hint">
-                      Outline hint only. Actual learning content is added with + Add Content.
-                      Prefer Mixed when a lesson will include more than one content type.
-                    </span>
-                  </label>
-                  <label>
-                    Order
-                    <input
-                      name="sortOrder"
-                      type="number"
-                      min={1}
-                      disabled={pending}
-                      defaultValue={
-                        modal.lesson?.sortOrder ??
-                        (() => {
-                          const parent = modules.find((m) => m.id === modal.moduleId)
-                          const max = parent?.lessons.reduce(
-                            (n, lesson) => Math.max(n, lesson.sortOrder),
-                            0,
-                          )
-                          return (max ?? 0) + 1
-                        })()
-                      }
-                    />
-                  </label>
-                  <label>
-                    Status
-                    <select
-                      name="isPublished"
-                      disabled={pending}
-                      defaultValue={modal.lesson?.isPublished ? 'published' : 'draft'}
-                    >
-                      <option value="draft">Draft</option>
-                      <option value="published">Published</option>
-                    </select>
-                  </label>
-                  <label className="full-field">
-                    Description
-                    <textarea
-                      name="description"
-                      disabled={pending}
-                      defaultValue={modal.lesson?.description ?? ''}
-                      placeholder="Optional short description for students"
-                    />
-                  </label>
-                </div>
-                <div className="modal-actions">
-                  <button
-                    className="outline-button"
-                    type="button"
+              {formError ? <Notice tone="error">{formError}</Notice> : null}
+              <form onSubmit={(e) => submitLesson(e, modal.moduleId, modal.lesson)} className="cce-form">
+                <div className="cce-field">
+                  <label htmlFor="cce-lesson-title">Lesson name</label>
+                  <input
+                    id="cce-lesson-title"
+                    name="title"
+                    required
+                    minLength={2}
+                    autoFocus
                     disabled={pending}
-                    onClick={() => setModal(null)}
-                  >
-                    Cancel
-                  </button>
-                  <button className="button" type="submit" disabled={pending}>
-                    {pending ? 'Saving…' : modal.lesson ? 'Save Lesson' : 'Create Lesson'}
-                  </button>
+                    defaultValue={modal.lesson?.title ?? ''}
+                    placeholder="e.g. Inside the computer: hardware"
+                  />
                 </div>
+                <div className="cce-field">
+                  <label htmlFor="cce-lesson-desc">
+                    Short description <span className="cce-optional">optional</span>
+                  </label>
+                  <textarea
+                    id="cce-lesson-desc"
+                    name="description"
+                    rows={3}
+                    disabled={pending}
+                    defaultValue={modal.lesson?.description ?? ''}
+                    placeholder="One or two sentences students see before they open the lesson"
+                  />
+                </div>
+                <FormActions
+                  pending={pending}
+                  onCancel={() => setModal(null)}
+                  label={modal.lesson ? 'Save changes' : 'Create lesson and add content'}
+                />
               </form>
             </>
           ) : null}
 
           {modal.kind === 'material' ? (
             <>
-              <div className="eyebrow orange-text">Lesson content</div>
-              <h2 id="content-modal-title">
-                {modal.material ? 'Edit Content' : 'Add Content'}
-              </h2>
+              <div className="eyebrow orange-text">{modal.material ? 'Edit content' : 'Step 3 · Content'}</div>
+              <h2 id="cce-modal-title">{modal.material ? 'Edit content' : 'Add content'}</h2>
               <p className="modal-muted">
-                Choose one content type. Only the fields for that type are required. You can add
-                more items later (for example video + reading).
+                Lesson: <strong>{modal.lessonTitle}</strong>
+                {modal.fresh ? '. Add the first piece of content for this lesson.' : ''}
               </p>
-              {formError ? (
-                <Notice tone="error" className="provision-form-notice">
-                  {formError}
-                </Notice>
-              ) : null}
+              {formError ? <Notice tone="error">{formError}</Notice> : null}
               <form
-                onSubmit={(event) =>
-                  handleMaterialSubmit(event, modal.lessonId, modal.material)
-                }
+                onSubmit={(e) => submitMaterial(e, modal.lessonId, modal.material)}
+                className="cce-form"
+                key={modal.material?.id ?? `new-${modal.lessonId}`}
               >
-                <div className="course-form-grid">
-                  <label className="full-field">
-                    Title
-                    <input
-                      name="title"
-                      required
-                      disabled={pending}
-                      defaultValue={modal.material?.title ?? ''}
-                      placeholder="e.g. Lecture video"
-                    />
-                  </label>
-                  <MaterialContentFields pending={pending} initial={modal.material} />
-                  <label>
-                    Order
-                    <input
-                      name="sortOrder"
-                      type="number"
-                      min={1}
-                      disabled={pending}
-                      defaultValue={
-                        modal.material?.sortOrder ??
-                        (() => {
-                          const lesson = modules
-                            .flatMap((m) => m.lessons)
-                            .find((l) => l.id === modal.lessonId)
-                          const max = lesson?.materials.reduce(
-                            (n, material) => Math.max(n, material.sortOrder),
-                            0,
-                          )
-                          return (max ?? 0) + 1
-                        })()
-                      }
-                    />
-                  </label>
-                  <label className="full-field content-checkbox-field">
-                    <input
-                      name="isRequired"
-                      type="checkbox"
-                      disabled={pending}
-                      defaultChecked={modal.material?.isRequired ?? false}
-                    />
-                    Required content
-                  </label>
-                </div>
-                <div className="modal-actions">
-                  <button
-                    className="outline-button"
-                    type="button"
+                <ContentFields pending={pending} initial={modal.material} />
+                <div className="cce-field">
+                  <label htmlFor="cce-material-title">Title shown to students</label>
+                  <input
+                    id="cce-material-title"
+                    name="title"
+                    required
+                    minLength={2}
                     disabled={pending}
-                    onClick={() => setModal(null)}
-                  >
-                    Cancel
-                  </button>
-                  <button className="button" type="submit" disabled={pending}>
-                    {pending ? 'Saving…' : modal.material ? 'Save Content' : 'Add Content'}
-                  </button>
+                    defaultValue={modal.material?.title ?? ''}
+                    placeholder="e.g. Lecture video, Chapter 1 notes"
+                  />
                 </div>
+                <label className="cce-check">
+                  <input
+                    name="isRequired"
+                    type="checkbox"
+                    disabled={pending}
+                    defaultChecked={modal.material?.isRequired ?? true}
+                  />
+                  <span>
+                    <strong>Required</strong>
+                    <small>Students should go through this to finish the lesson.</small>
+                  </span>
+                </label>
+                <FormActions
+                  pending={pending}
+                  onCancel={() => setModal(null)}
+                  label={modal.material ? 'Save changes' : 'Add content'}
+                  cancelLabel={modal.fresh ? 'Add content later' : 'Cancel'}
+                />
               </form>
             </>
           ) : null}
         </Modal>
       ) : null}
     </section>
+  )
+}
+
+function IconButton({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string
+  disabled?: boolean
+  onClick: () => void
+  children: ReactNode
+}) {
+  return (
+    <button type="button" className="cce-icon" aria-label={label} title={label} disabled={disabled} onClick={onClick}>
+      {children}
+    </button>
+  )
+}
+
+function FormActions({
+  pending,
+  onCancel,
+  label,
+  cancelLabel = 'Cancel',
+}: {
+  pending: boolean
+  onCancel: () => void
+  label: string
+  cancelLabel?: string
+}) {
+  return (
+    <div className="modal-actions">
+      <button className="outline-button" type="button" disabled={pending} onClick={onCancel}>
+        {cancelLabel}
+      </button>
+      <button className="button" type="submit" disabled={pending} aria-busy={pending}>
+        {pending ? 'Saving…' : label}
+      </button>
+    </div>
   )
 }

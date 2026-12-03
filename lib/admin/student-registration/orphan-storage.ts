@@ -49,7 +49,7 @@ export async function reconcileAdmissionOrphanStorage(input: {
   /** When true, delete orphans that the policy allows (never registered). */
   deleteAllowed?: boolean
 }): Promise<OrphanReconcileResult> {
-  const authz = await authorizeAdminCaller()
+  const authz = await authorizeAdminCaller(undefined, { section: "students", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

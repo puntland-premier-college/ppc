@@ -7,6 +7,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import {
+  deriveLessonTypeFromMaterialTypes,
   normalizeMaterialSources,
   parseDbLessonType,
   parseDbMaterialType,
@@ -20,6 +21,43 @@ import {
   type SessionLoader,
 } from "@/lib/provisioning/authorize"
 import { createClient } from "@/lib/supabase/server"
+
+/** Empty means "not sent": keep the stored value (or use the default on create). */
+function optionalOrder(raw: string): { sent: false } | { sent: true; value: number | null } {
+  if (!raw.trim()) return { sent: false }
+  return { sent: true, value: parsePositiveInt(raw) }
+}
+
+/**
+ * Keeps lessons.lesson_type in step with the content actually attached, so authors
+ * never pick a label by hand. Best effort: a failure here never fails the save.
+ */
+async function syncLessonType(client: SupabaseClient, lessonId: string): Promise<void> {
+  try {
+    const { data } = await client.from("lesson_materials").select("material_type").eq("lesson_id", lessonId)
+    if (!data) return
+    const type = deriveLessonTypeFromMaterialTypes(
+      data.map((row) => String((row as Record<string, unknown>).material_type)) as Parameters<
+        typeof deriveLessonTypeFromMaterialTypes
+      >[0],
+    )
+    await client.from("lessons").update({ lesson_type: type }).eq("id", lessonId)
+  } catch {
+    // ignore
+  }
+}
+
+async function lessonContentCount(client: SupabaseClient, lessonId: string): Promise<number | null> {
+  const { count, error } = await client
+    .from("lesson_materials")
+    .select("id", { count: "exact", head: true })
+    .eq("lesson_id", lessonId)
+  if (error) return null
+  return count ?? 0
+}
+
+const PUBLISH_EMPTY_MESSAGE =
+  "Add at least one piece of content (video, reading, PDF or link) before publishing this lesson."
 
 export type ContentMutationCode =
   | "forbidden"
@@ -214,7 +252,7 @@ export async function runUpdateModule(
   const moduleId = str(formData, "moduleId").trim()
   const title = str(formData, "title").trim()
   const description = trimOrNull(str(formData, "description"))
-  const sortOrder = parsePositiveInt(str(formData, "sortOrder"))
+  const order = optionalOrder(str(formData, "sortOrder"))
 
   if (!moduleId) {
     return { ok: false, code: "validation", message: "Module id is required." }
@@ -222,7 +260,7 @@ export async function runUpdateModule(
   if (title.length < 2) {
     return { ok: false, code: "validation", message: "Module title is required." }
   }
-  if (sortOrder == null) {
+  if (order.sent && order.value == null) {
     return {
       ok: false,
       code: "validation",
@@ -237,7 +275,7 @@ export async function runUpdateModule(
       {
         title,
         description,
-        sort_order: sortOrder,
+        ...(order.sent ? { sort_order: order.value } : {}),
       },
       { count: "exact" },
     )
@@ -323,7 +361,9 @@ export async function runCreateLesson(
   const moduleId = str(formData, "moduleId").trim()
   const title = str(formData, "title").trim()
   const description = trimOrNull(str(formData, "description"))
-  const lessonType = parseDbLessonType(str(formData, "lessonType"))
+  // Not sent: start as "mixed"; it follows the attached content from then on.
+  const lessonTypeRaw = str(formData, "lessonType").trim()
+  const lessonType = lessonTypeRaw ? parseDbLessonType(lessonTypeRaw) : "mixed"
   const publishedRaw = str(formData, "isPublished").trim().toLowerCase()
   const isPublished =
     publishedRaw === "true" ||
@@ -332,6 +372,10 @@ export async function runCreateLesson(
 
   if (!moduleId) {
     return { ok: false, code: "validation", message: "Module is required." }
+  }
+  if (isPublished) {
+    // A new lesson has no content yet; publishing it would show students an empty page.
+    return { ok: false, code: "validation", message: PUBLISH_EMPTY_MESSAGE }
   }
   if (title.length < 2) {
     return { ok: false, code: "validation", message: "Lesson title is required." }
@@ -384,8 +428,10 @@ export async function runUpdateLesson(
   const lessonId = str(formData, "lessonId").trim()
   const title = str(formData, "title").trim()
   const description = trimOrNull(str(formData, "description"))
-  const lessonType = parseDbLessonType(str(formData, "lessonType"))
-  const sortOrder = parsePositiveInt(str(formData, "sortOrder"))
+  const lessonTypeRaw = str(formData, "lessonType").trim()
+  const lessonType = lessonTypeRaw ? parseDbLessonType(lessonTypeRaw) : undefined
+  const order = optionalOrder(str(formData, "sortOrder"))
+  const publishSent = formData.has("isPublished")
   const publishedRaw = str(formData, "isPublished").trim().toLowerCase()
   const isPublished =
     publishedRaw === "true" ||
@@ -398,14 +444,14 @@ export async function runUpdateLesson(
   if (title.length < 2) {
     return { ok: false, code: "validation", message: "Lesson title is required." }
   }
-  if (!lessonType) {
+  if (lessonType === null) {
     return {
       ok: false,
       code: "validation",
       message: "Lesson type must be video, pdf, written, or mixed.",
     }
   }
-  if (sortOrder == null) {
+  if (order.sent && order.value == null) {
     return {
       ok: false,
       code: "validation",
@@ -419,9 +465,9 @@ export async function runUpdateLesson(
     .update({
       title,
       description,
-      lesson_type: lessonType,
-      sort_order: sortOrder,
-      is_published: isPublished,
+      ...(lessonType ? { lesson_type: lessonType } : {}),
+      ...(order.sent ? { sort_order: order.value } : {}),
+      ...(publishSent ? { is_published: isPublished } : {}),
     })
     .eq("id", lessonId)
     .select("id")
@@ -456,6 +502,9 @@ export async function runSetLessonPublished(
   }
 
   const client = await resolveClient(deps)
+  if (isPublished && (await lessonContentCount(client, lessonId)) === 0) {
+    return { ok: false, code: "validation", message: PUBLISH_EMPTY_MESSAGE }
+  }
   const { data, error } = await client
     .from("lessons")
     .update({ is_published: isPublished })
@@ -607,7 +656,8 @@ export async function runCreateMaterial(
         "The content was not created. You may not be authorized to manage this course.",
     }
   }
-  return { ok: true, message: "Content created.", id: String(data.id) }
+  await syncLessonType(client, lessonId)
+  return { ok: true, message: "Content added.", id: String(data.id) }
 }
 
 export async function runUpdateMaterial(
@@ -620,7 +670,7 @@ export async function runUpdateMaterial(
   const materialId = str(formData, "materialId").trim()
   const title = str(formData, "title").trim()
   const materialType = parseDbMaterialType(str(formData, "materialType"))
-  const sortOrder = parsePositiveInt(str(formData, "sortOrder"))
+  const order = optionalOrder(str(formData, "sortOrder"))
   const isRequired =
     str(formData, "isRequired").trim().toLowerCase() === "true" ||
     str(formData, "isRequired").trim() === "1" ||
@@ -643,7 +693,7 @@ export async function runUpdateMaterial(
       message: "Select a valid content type.",
     }
   }
-  if (sortOrder == null) {
+  if (order.sent && order.value == null) {
     return {
       ok: false,
       code: "validation",
@@ -673,11 +723,11 @@ export async function runUpdateMaterial(
       file_url: sources.fileUrl,
       external_url: sources.externalUrl,
       content: sources.content,
-      sort_order: sortOrder,
+      ...(order.sent ? { sort_order: order.value } : {}),
       is_required: isRequired,
     })
     .eq("id", materialId)
-    .select("id")
+    .select("id, lesson_id")
 
   if (error) return mapWriteError(error, "material")
   if (!data?.length) {
@@ -687,6 +737,8 @@ export async function runUpdateMaterial(
       message: "Content not found or you are not authorized to edit it.",
     }
   }
+  const parentLessonId = String((data[0] as Record<string, unknown>).lesson_id ?? "")
+  if (parentLessonId) await syncLessonType(client, parentLessonId)
   return { ok: true, message: "Content updated.", id: materialId }
 }
 

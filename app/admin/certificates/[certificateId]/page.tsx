@@ -8,6 +8,7 @@ import { Notice } from '@/components/shared/notice'
 import { getCertificate } from '@/lib/certificates/certificates'
 import { formatLongDate } from '@/lib/certificates/shared'
 import { verifyUrlFor } from '@/lib/certificates/site-origin'
+import { getCertificateSettings, getCollegeSettings } from '@/lib/settings/settings'
 import { formatInstantInEat } from '@/lib/timezone/somalia'
 
 export const dynamic = 'force-dynamic'
@@ -36,7 +37,11 @@ export default async function Page({ params, searchParams }: Props) {
     )
   }
   const c = result.certificate
-  const verifyUrl = await verifyUrlFor(c.verificationCode)
+  const [verifyUrl, college, certificateSettings] = await Promise.all([
+    verifyUrlFor(c.verificationCode),
+    getCollegeSettings(),
+    getCertificateSettings(),
+  ])
 
   return (
     <section className="dashboard-content certificate-view-page">
@@ -50,7 +55,12 @@ export default async function Page({ params, searchParams }: Props) {
       ) : null}
 
       <div className="certificate-view-layout">
-        <CertificateDocument certificate={c} verifyUrl={verifyUrl} />
+        <CertificateDocument
+          certificate={c}
+          verifyUrl={verifyUrl}
+          collegeName={college.name}
+          settings={certificateSettings}
+        />
 
         <aside className="certificate-side no-print">
           <h2>{c.number}</h2>

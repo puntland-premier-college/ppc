@@ -37,7 +37,7 @@ async function loadReport<R>(
   const empty = { filters: emptyReportFilters(), context: emptyFilterContext(), report: null }
 
   // The admin layout already gates the portal; this keeps report reads admin-only on their own.
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "reports", level: "view" })
   if (!authz.ok) return { ...empty, error: authz.message }
 
   try {

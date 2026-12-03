@@ -2,6 +2,7 @@ import { cache } from "react"
 import { headers } from "next/headers"
 import { redirect } from "next/navigation"
 
+import { parsePermissions, NO_PERMISSIONS, type AdminPermissions } from "@/lib/admin/permissions"
 import { readPublicSupabaseEnv } from "@/lib/auth/env"
 import {
   decidePortalAccess,
@@ -21,6 +22,11 @@ export type PortalSession = {
   initials: string
   /** Server-trusted flag from profiles.must_change_password. */
   mustChangePassword: boolean
+  /**
+   * Admin staff permissions per section (admins only). Always set by getPortalSession
+   * for admins; a load error gives no access (fail closed).
+   */
+  adminPermissions?: AdminPermissions
 }
 
 /**
@@ -76,6 +82,12 @@ export const getPortalSession = cache(async (): Promise<PortalSession | null> =>
       mustChangePassword = true
     }
 
+    let adminPermissions: AdminPermissions | undefined
+    if (roles.includes("admin")) {
+      const perms = await supabase.rpc("my_admin_permissions")
+      adminPermissions = perms.error ? { ...NO_PERMISSIONS } : parsePermissions(perms.data)
+    }
+
     return {
       userId,
       email,
@@ -83,6 +95,7 @@ export const getPortalSession = cache(async (): Promise<PortalSession | null> =>
       displayName,
       initials: displayInitials(displayName),
       mustChangePassword,
+      ...(adminPermissions ? { adminPermissions } : {}),
     }
   } catch {
     return null
@@ -100,11 +113,9 @@ export async function requirePortal(portal: AppRole): Promise<PortalSession> {
   const decision = decidePortalAccess(session.roles, portal)
   if (!decision.allow) redirect(decision.redirectTo)
 
-  // Students and instructors with a server-side first-login flag cannot enter
-  // their portal until they update their password. Admins are unaffected.
-  // Only accounts created by the registration wizards get the flag.
+  // Accounts with a server-side first-login flag (created by the registration wizards
+  // or by Settings → Staff) cannot enter their portal until they update their password.
   if (
-    (portal === "student" || portal === "instructor") &&
     session.mustChangePassword &&
     session.roles.includes(portal)
   ) {

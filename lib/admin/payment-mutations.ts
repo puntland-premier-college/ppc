@@ -65,7 +65,7 @@ export async function runRecordManualPayment(
   formData: FormData,
   deps: PaymentMutationDeps = {},
 ): Promise<PaymentMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -283,7 +283,7 @@ export async function runVoidPayment(
   formData: FormData,
   deps: PaymentMutationDeps = {},
 ): Promise<PaymentMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "finance", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

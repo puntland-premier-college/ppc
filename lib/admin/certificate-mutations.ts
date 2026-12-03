@@ -40,7 +40,7 @@ export async function runIssueCertificate(
   formData: FormData,
   deps: CertificateMutationDeps = {},
 ): Promise<IssueCertificateResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "certificates", level: "manage" })
   if (!authz.ok) return { ok: false, message: authz.message }
 
   const enrollmentId = str(formData, "enrollmentId")
@@ -78,7 +78,7 @@ export async function runRevokeCertificate(
   formData: FormData,
   deps: CertificateMutationDeps = {},
 ): Promise<RevokeCertificateResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "certificates", level: "manage" })
   if (!authz.ok) return { ok: false, message: authz.message }
 
   const certificateId = str(formData, "certificateId")

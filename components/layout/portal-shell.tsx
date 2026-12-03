@@ -14,6 +14,7 @@ import {
   type NavItem,
   type Portal,
 } from '@/config/navigation'
+import { canOpenAdminPath, type AdminPermissions } from '@/lib/admin/permissions'
 import { cn } from '@/lib/utils'
 
 export interface PortalUser {
@@ -28,7 +29,22 @@ interface PortalShellProps {
   portal: Portal
   user: PortalUser
   className?: string
+  /** Admin staff permissions: hides sections the person cannot open. */
+  adminPermissions?: AdminPermissions
   children: ReactNode
+}
+
+/** Keeps only the links this person may open; drops groups left empty. */
+function visibleItems(items: NavItem[], permissions?: AdminPermissions): NavItem[] {
+  if (!permissions) return items
+  const ok = (href?: string) => !href || canOpenAdminPath(href, permissions)
+  return items.flatMap((item) => {
+    if (item.children?.length) {
+      const children = item.children.filter((child) => ok(child.href))
+      return children.length ? [{ ...item, children }] : []
+    }
+    return ok(item.href) ? [item] : []
+  })
 }
 
 function SidebarLink({
@@ -126,7 +142,7 @@ function SidebarGroup({
   )
 }
 
-export function PortalShell({ portal, user, className, children }: PortalShellProps) {
+export function PortalShell({ portal, user, className, adminPermissions, children }: PortalShellProps) {
   const pathname = usePathname()
   const navigation = portalNavigation[portal]
   const isAvatarAccented = portal !== 'student'
@@ -196,7 +212,7 @@ export function PortalShell({ portal, user, className, children }: PortalShellPr
         </div>
         <div className="sidebar-label">{navigation.label}</div>
         <nav aria-label={navigation.label} className="sidebar-nav">
-          {navigation.main.map((item) =>
+          {visibleItems(navigation.main, adminPermissions).map((item) =>
             item.children?.length ? (
               <SidebarGroup
                 key={item.label}
@@ -216,8 +232,13 @@ export function PortalShell({ portal, user, className, children }: PortalShellPr
           )}
         </nav>
         <div className="sidebar-bottom">
-          {navigation.footer.map((item) => (
-            <SidebarLink key={item.label} item={item} active={false} onNavigate={closeNav} />
+          {visibleItems(navigation.footer, adminPermissions).map((item) => (
+            <SidebarLink
+              key={item.label}
+              item={item}
+              active={!!item.href && isNavItemActive(pathname, item.href, navigation.root)}
+              onNavigate={closeNav}
+            />
           ))}
         </div>
       </aside>

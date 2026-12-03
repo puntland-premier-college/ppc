@@ -1,3 +1,4 @@
+import { getCollegeSettings } from '@/lib/settings/settings'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { Suspense } from 'react'
@@ -25,7 +26,7 @@ async function AdminReceiptDetailLoader({ receiptId }: { receiptId: string }) {
     if ('notFound' in result && result.notFound) notFound()
     notFound()
   }
-  return <AdminReceiptDetails receipt={result.receipt} />
+  return <AdminReceiptDetails receipt={result.receipt} college={await getCollegeSettings()} />
 }
 
 export default async function Page({ params }: Props) {

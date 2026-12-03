@@ -280,7 +280,7 @@ export async function runCreateExam(
   formData: FormData,
   deps: ExamMutationDeps = {},
 ): Promise<ExamMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "exams", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -334,7 +334,7 @@ export async function runUpdateExam(
   formData: FormData,
   deps: ExamMutationDeps = {},
 ): Promise<ExamMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "exams", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -409,7 +409,7 @@ export async function runUpsertExamResult(
   formData: FormData,
   deps: ExamMutationDeps = {},
 ): Promise<ExamMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "exams", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

@@ -243,7 +243,7 @@ export async function listAdmissionDrafts(
   query: Partial<DraftListQuery> = {},
   deps: DraftsDeps = {},
 ): Promise<ListDraftsResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "students", level: "manage" })
   if (!authz.ok) return { ok: false, message: authz.message }
 
   try {
@@ -323,7 +323,7 @@ export async function deleteAdmissionDraft(
   admissionId: string,
   deps: DraftsDeps = {},
 ): Promise<DeleteDraftResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "students", level: "manage" })
   if (!authz.ok) return { ok: false, code: "forbidden", message: authz.message }
 
   try {
@@ -340,7 +340,7 @@ export async function deleteAdmissionDraft(
 
 /** Deletes every draft untouched for STALE_DRAFT_DAYS or more. Runs only when an admin asks. */
 export async function deleteStaleAdmissionDrafts(deps: DraftsDeps = {}): Promise<DeleteStaleResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "students", level: "manage" })
   if (!authz.ok) return { ok: false, message: authz.message }
 
   try {

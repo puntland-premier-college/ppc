@@ -8,6 +8,7 @@ import { Notice } from '@/components/shared/notice'
 import { getPortalSession } from '@/lib/auth/access'
 import { getCertificate } from '@/lib/certificates/certificates'
 import { verifyUrlFor } from '@/lib/certificates/site-origin'
+import { getCertificateSettings, getCollegeSettings } from '@/lib/settings/settings'
 
 export const metadata: Metadata = { title: 'Certificate' }
 export const dynamic = 'force-dynamic'
@@ -29,7 +30,11 @@ export default async function Page({ params }: Props) {
     )
   }
   const c = result.certificate
-  const verifyUrl = await verifyUrlFor(c.verificationCode)
+  const [verifyUrl, college, certificateSettings] = await Promise.all([
+    verifyUrlFor(c.verificationCode),
+    getCollegeSettings(),
+    getCertificateSettings(),
+  ])
 
   return (
     <section className="dashboard-content certificate-view-page">
@@ -42,7 +47,12 @@ export default async function Page({ params }: Props) {
         </div>
       ) : null}
       <div className="certificate-view-layout is-single">
-        <CertificateDocument certificate={c} verifyUrl={verifyUrl} />
+        <CertificateDocument
+          certificate={c}
+          verifyUrl={verifyUrl}
+          collegeName={college.name}
+          settings={certificateSettings}
+        />
         <div className="certificate-student-actions no-print">
           {c.status === 'issued' ? <PrintCertificateButton /> : null}
           <p className="reports-muted">

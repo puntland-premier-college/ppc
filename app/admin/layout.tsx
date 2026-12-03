@@ -16,6 +16,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       portal="admin"
       className="admin-shell"
       user={{ name: session.displayName, initials: session.initials, href: '/admin', label: 'Admin overview' }}
+      adminPermissions={session.adminPermissions}
     >
       {children}
     </PortalShell>

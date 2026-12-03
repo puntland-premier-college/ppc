@@ -1,3 +1,4 @@
+import { getCollegeSettings } from '@/lib/settings/settings'
 import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 
@@ -15,5 +16,5 @@ export default async function Page({ params }: Props) {
   // so another student's receipt id resolves to "not found".
   const result = await getAdminReceiptById(receiptId)
   if (!result.ok) notFound()
-  return <StudentReceipt receipt={result.receipt} />
+  return <StudentReceipt receipt={result.receipt} college={await getCollegeSettings()} />
 }

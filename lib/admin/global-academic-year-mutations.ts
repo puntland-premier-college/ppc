@@ -208,7 +208,7 @@ export async function runCreateGlobalAcademicYear(
   formData: FormData,
   deps: GlobalYearMutationDeps = {},
 ): Promise<GlobalYearMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "academics", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }
@@ -241,7 +241,7 @@ export async function runUpdateGlobalAcademicYear(
   formData: FormData,
   deps: GlobalYearMutationDeps = {},
 ): Promise<GlobalYearMutationResult> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "academics", level: "manage" })
   if (!authz.ok) {
     return { ok: false, code: "forbidden", message: authz.message }
   }

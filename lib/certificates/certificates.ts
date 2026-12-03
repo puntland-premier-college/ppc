@@ -143,7 +143,7 @@ export type AdminCertificatesData = {
 export async function getAdminCertificatesData(
   deps: { loadSession?: SessionLoader; createSessionClient?: ClientFactory } = {},
 ): Promise<{ ok: true; data: AdminCertificatesData } | { ok: false; message: string }> {
-  const authz = await authorizeAdminCaller(deps.loadSession)
+  const authz = await authorizeAdminCaller(deps.loadSession, { section: "certificates", level: "view" })
   if (!authz.ok) return { ok: false, message: authz.message }
   try {
     const supabase = await (deps.createSessionClient ?? createClient)()

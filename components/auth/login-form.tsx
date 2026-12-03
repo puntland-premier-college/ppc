@@ -1,7 +1,7 @@
 "use client"
 
 import { Eye, EyeOff } from "lucide-react"
-import { useActionState, useState, type FormEvent } from "react"
+import { useActionState, useEffect, useState, type FormEvent } from "react"
 
 import { requestPasswordReset, signOut, type AuthActionState } from "@/lib/auth/actions"
 import { signInErrorMessage } from "@/lib/auth/errors"
@@ -29,6 +29,9 @@ export function LoginForm({
   const [signInError, setSignInError] = useState<string | null>(null)
   const [pendingSignIn, setPendingSignIn] = useState(false)
   const [showPassword, setShowPassword] = useState(false)
+  // Until React is ready, a submit would fall back to a native form post; keep sign-in disabled.
+  const [hydrated, setHydrated] = useState(false)
+  useEffect(() => setHydrated(true), [])
   const [resetState, resetAction, resetPending] = useActionState(requestPasswordReset, initialState)
   const destination = safeNextPath(next)
 
@@ -97,7 +100,7 @@ export function LoginForm({
         </p>
       ) : null}
       {mode === "sign-in" ? (
-        <form className="auth-form" onSubmit={onSignIn}>
+        <form className="auth-form" method="post" onSubmit={onSignIn}>
           <label>
             Email
             <input name="email" type="email" autoComplete="email" required disabled={!configured || pendingSignIn} />
@@ -124,7 +127,7 @@ export function LoginForm({
               </button>
             </span>
           </label>
-          <button className="button" type="submit" disabled={!configured || pendingSignIn}>
+          <button className="button" type="submit" disabled={!configured || pendingSignIn || !hydrated}>
             {pendingSignIn ? "Signing in…" : "Sign in"}
           </button>
         </form>
