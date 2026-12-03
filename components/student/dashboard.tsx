@@ -2,12 +2,12 @@ import { ArrowRight, BookOpen, CalendarDays, Clock3 } from 'lucide-react'
 import Link from 'next/link'
 
 import { Notice } from '@/components/shared/notice'
-import { calendarEvents } from '@/data/schedule'
+import { listStudentAssignments } from '@/lib/assignments/queries'
 import { getPortalSession } from '@/lib/auth/access'
+import { listStudentScheduleEvents } from '@/lib/live-classes/queries'
 import { listStudentPrograms } from '@/lib/student/programs'
 import {
   eatGreetingPeriod,
-  eatTodayLocalDate,
   formatEatGreetingDate,
 } from '@/lib/timezone/somalia'
 
@@ -26,13 +26,10 @@ const MONTHS = [
   'December',
 ]
 
-function parseEventDate(value: string) {
-  const [dayText, monthName, yearText] = value.trim().split(/\s+/)
-  const day = Number(dayText)
-  const monthIndex = MONTHS.findIndex((name) => name === monthName)
-  const year = Number(yearText)
-  if (!day || monthIndex < 0 || !year) return null
-  return new Date(year, monthIndex, day)
+/** "YYYY-MM-DD" → day number and short month, without timezone shifts. */
+function dayParts(iso: string) {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number)
+  return { day: d || 1, month: MONTHS[(m || 1) - 1].slice(0, 3), year: y }
 }
 
 function greetingLabel(now: Date) {
@@ -48,25 +45,23 @@ export async function StudentDashboard() {
   const programs = programsResult.ok ? programsResult.programs : []
   const programsInProgress = programs.filter((program) => program.filterStatus === 'In progress')
   const now = new Date()
-  const today = eatTodayLocalDate(now)
   const firstName = session?.displayName.split(/\s+/)[0] || 'there'
   const nextProgram = programsInProgress[0] ?? null
 
-  const datedEvents = calendarEvents
-    .map((event) => ({ event, date: parseEventDate(event.date) }))
-    .filter((item): item is { event: (typeof calendarEvents)[number]; date: Date } => item.date != null)
-    .sort((a, b) => a.date.getTime() - b.date.getTime())
+  const todayIso = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(now)
 
-  const upcomingEvents = datedEvents.filter((item) => item.date >= today)
-  const classPool = (upcomingEvents.length ? upcomingEvents : [...datedEvents].reverse()).filter(
-    (item) => item.event.type === 'Live Class',
-  )
-  const deadlinePool = (upcomingEvents.length ? upcomingEvents : [...datedEvents].reverse()).filter(
-    (item) => item.event.type === 'Assignment' || item.event.type === 'Quiz' || item.event.type === 'Exam',
-  )
-  const upcomingClasses = classPool.slice(0, 3)
-  const upcomingDeadlines = deadlinePool.slice(0, 3)
-  const showingPastSchedule = upcomingEvents.length === 0
+  const [scheduleResult, assignmentsResult] = await Promise.all([
+    listStudentScheduleEvents(),
+    listStudentAssignments(),
+  ])
+  const upcomingClasses = (scheduleResult.ok ? scheduleResult.events : [])
+    .filter((e) => e.type === 'Live Class' && e.date >= todayIso && e.statusLabel !== 'Completed')
+    .slice(0, 3)
+  // Work still to do: not submitted yet (and not past due), or sent back for changes.
+  const upcomingDeadlines = (assignmentsResult.ok ? assignmentsResult.items : [])
+    .filter((a) => a.bucket === 'upcoming' || a.bucket === 'returned')
+    .sort((a, b) => (a.dueDate ?? '9999').localeCompare(b.dueDate ?? '9999'))
+    .slice(0, 4)
 
   return (
     <section className="dashboard-content student-dashboard">
@@ -205,41 +200,43 @@ export async function StudentDashboard() {
           <div className="section-heading">
             <div>
               <div className="eyebrow">Schedule</div>
-              <h2>{showingPastSchedule ? 'Recent classes' : 'Upcoming classes'}</h2>
+              <h2>Upcoming live classes</h2>
             </div>
             <Link className="text-link" href="/student/calendar">
               Calendar <ArrowRight />
             </Link>
           </div>
-          <p className="panel-muted student-sample-note">
-            Sample schedule — not live database events
-            {showingPastSchedule ? '. Showing recent past items because none are upcoming.' : '.'}
-          </p>
-          {upcomingClasses.length ? (
+          {!scheduleResult.ok ? (
+            <p className="panel-muted">Your schedule could not be loaded right now.</p>
+          ) : upcomingClasses.length ? (
             <div className="class-list">
-              {upcomingClasses.map(({ event, date }) => {
-                const isPast = date < today
+              {upcomingClasses.map((event) => {
+                const d = dayParts(event.date)
                 return (
-                  <div className="class-item" key={`${event.title}-${event.date}`}>
+                  <div className="class-item" key={event.id}>
                     <div className="date-box">
-                      <strong>{date.getDate()}</strong>
-                      <span>{MONTHS[date.getMonth()].slice(0, 3).toUpperCase()}</span>
+                      <strong>{d.day}</strong>
+                      <span>{d.month.toUpperCase()}</span>
                     </div>
                     <div>
-                      <strong>{event.title.replace(/^Live Class — /, '')}</strong>
+                      <strong>{event.title}</strong>
                       <span>
-                        {isPast ? 'Past · ' : ''}Live class · {event.time}
+                        {event.label} · {event.timeLabel}
                       </span>
                     </div>
-                    <span className="outline-button student-action-unavailable" title="Join is not available yet">
-                      Unavailable
-                    </span>
+                    {event.meetUrl ? (
+                      <a className="outline-button" href={event.meetUrl} target="_blank" rel="noopener noreferrer">
+                        Join
+                      </a>
+                    ) : (
+                      <span className="outline-button student-action-unavailable">{event.statusLabel}</span>
+                    )}
                   </div>
                 )
               })}
             </div>
           ) : (
-            <p className="panel-muted">No sample live classes are listed.</p>
+            <p className="panel-muted">No live classes scheduled yet.</p>
           )}
         </section>
 
@@ -247,36 +244,30 @@ export async function StudentDashboard() {
           <div className="section-heading">
             <div>
               <div className="eyebrow">Deadlines</div>
-              <h2>{showingPastSchedule ? 'Recent deadlines' : 'Coming up'}</h2>
+              <h2>Assignments to do</h2>
             </div>
-            <Link className="text-link" href="/student/results">
-              See results <ArrowRight />
+            <Link className="text-link" href="/student/assignments">
+              All assignments <ArrowRight />
             </Link>
           </div>
-          <p className="panel-muted student-sample-note">
-            Deadlines below are sample calendar items. Published exam scores appear only on Results.
-          </p>
-          {upcomingDeadlines.length ? (
+          {!assignmentsResult.ok ? (
+            <p className="panel-muted">Your assignments could not be loaded right now.</p>
+          ) : upcomingDeadlines.length ? (
             <div className="assignment-list">
-              {upcomingDeadlines.map(({ event, date }) => {
-                const isPast = date < today
-                return (
-                  <div className="assignment" key={`${event.title}-${event.date}`}>
-                    <span className="assignment-status pending">
-                      {isPast ? <CalendarDays /> : <Clock3 />}
+              {upcomingDeadlines.map((item) => (
+                <Link className="assignment" key={item.id} href={`/student/assignments/${item.id}`}>
+                  <span className="assignment-status pending">
+                    {item.bucket === 'returned' ? <CalendarDays /> : <Clock3 />}
+                  </span>
+                  <div>
+                    <strong>{item.title}</strong>
+                    <span>
+                      {item.courseCode} · {item.dueDate ? `Due ${item.dueLabel}` : 'No due date'}
                     </span>
-                    <div>
-                      <strong>{event.title}</strong>
-                      <span>
-                        {isPast ? 'Past · ' : ''}
-                        {date.getDate()} {MONTHS[date.getMonth()].slice(0, 3)} {date.getFullYear()} ·{' '}
-                        {event.time}
-                      </span>
-                    </div>
-                    <b className="muted">{event.type}</b>
                   </div>
-                )
-              })}
+                  <b className="muted">{item.bucket === 'returned' ? 'Needs changes' : 'To do'}</b>
+                </Link>
+              ))}
             </div>
           ) : (
             <div className="assignment-list">
@@ -285,8 +276,8 @@ export async function StudentDashboard() {
                   <CalendarDays />
                 </span>
                 <div>
-                  <strong>No sample deadlines listed</strong>
-                  <span>Check Calendar for the full sample schedule, or Results for published scores.</span>
+                  <strong>You’re all caught up</strong>
+                  <span>New assignments from your instructors will appear here.</span>
                 </div>
               </div>
             </div>

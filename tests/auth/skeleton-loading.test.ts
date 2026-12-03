@@ -194,9 +194,10 @@ describe("granular skeleton loading", () => {
     expect(instructorDashboard).toMatch(/InstructorCourseCardsSkeleton/)
     expect(instructorDashboard).toMatch(/StatValueSkeleton/)
     expect(instructorDashboard).toMatch(/Teaching activity/)
-    expect(instructorDashboard).toMatch(/Pending Work/)
+    expect(instructorDashboard).toMatch(/Work to mark/)
     expect(instructorDashboard).toMatch(/Upcoming Classes/)
-    expect(instructorDashboard).toMatch(/Sample — not live/)
+    expect(instructorDashboard).toMatch(/listInstructorMarkingQueue/)
+    expect(instructorDashboard).not.toMatch(/Sample — not live/)
     expect(instructorDashboard).not.toMatch(/InstructorDashboardSkeleton/)
 
     expect(instructorCoursesPage).toMatch(/InstructorCoursesShell/)

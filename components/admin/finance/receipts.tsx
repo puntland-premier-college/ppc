@@ -125,9 +125,9 @@ export function AdminReceipts({
                 <tr>
                   <td colSpan={9}>
                     {loadError
-                      ? 'Live receipts could not be loaded. Mock/demo receipts are not shown.'
+                      ? 'Receipts could not be loaded. Please refresh the page.'
                       : receipts.length === 0
-                        ? 'No receipts in Supabase yet. Receipts are issued automatically when a payment settles — this is not demo data.'
+                        ? 'No receipts yet. A receipt is issued automatically when a payment is recorded.'
                         : 'No receipts match the current filters.'}
                   </td>
                 </tr>

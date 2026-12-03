@@ -8,7 +8,7 @@ import { getCollegeSettings } from '@/lib/settings/settings'
 
 export const metadata: Metadata = { title: 'Receipts' }
 
-/** Always load live Supabase rows — never statically cache mock/demo receipts. */
+/** Always load live Supabase rows — receipts are never statically cached. */
 export const dynamic = 'force-dynamic'
 
 async function AdminReceiptsLoader() {

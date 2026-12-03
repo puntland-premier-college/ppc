@@ -36,6 +36,19 @@ export type InstructorCourseAssignment = {
 
 export type InstructorFullProfile = {
   userId: string
+  /** Current values from profiles (kept up to date by Edit Instructor). */
+  live: {
+    gender: string
+    placeOfBirth: string
+    nationality: string
+    nationalId: string
+    maritalStatus: string
+    whatsappPhone: string
+    stateRegion: string
+    city: string
+    country: string
+    residentialAddress: string
+  }
   employment: {
     academicTitle: string
     employmentType: string
@@ -128,6 +141,13 @@ export async function getAdminInstructorProfile(
     const row = ip as Row
     const userId = s(row, "user_id")
 
+    const { data: liveRow } = await supabase
+      .from("profiles")
+      .select("gender, place_of_birth, nationality, national_id, marital_status, whatsapp_phone, state_region, city, country, residential_address")
+      .eq("id", userId)
+      .maybeSingle()
+    const lr = (liveRow as Row | null) ?? null
+
     const [regRes, offeringsRes, faculty, department] = await Promise.all([
       supabase
         .from("instructor_admission_records")
@@ -195,6 +215,18 @@ export async function getAdminInstructorProfile(
       ok: true,
       profile: {
         userId,
+        live: {
+          gender: s(lr, "gender"),
+          placeOfBirth: s(lr, "place_of_birth"),
+          nationality: s(lr, "nationality"),
+          nationalId: s(lr, "national_id"),
+          maritalStatus: s(lr, "marital_status"),
+          whatsappPhone: s(lr, "whatsapp_phone"),
+          stateRegion: s(lr, "state_region"),
+          city: s(lr, "city"),
+          country: s(lr, "country"),
+          residentialAddress: s(lr, "residential_address"),
+        },
         employment: {
           academicTitle: s(row, "academic_title"),
           employmentType: s(row, "employment_type"),

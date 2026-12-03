@@ -6,11 +6,12 @@ import { NavButton } from '@/components/shared/nav-button'
 import { Notice } from '@/components/shared/notice'
 import { Skeleton, StatValueSkeleton } from '@/components/shared/skeleton'
 import { InstructorCourseCardsSkeleton } from '@/components/shared/skeletons'
-import { pendingGrading } from '@/data/assessments'
-import { resolveCourseName } from '@/data/resolve'
-import { instructorUpcomingClasses } from '@/data/schedule'
+import { listTeachingAttendance } from '@/lib/attendance/attendance'
+import { ATTENDANCE_THRESHOLD } from '@/lib/attendance/shared'
 import { getPortalSession } from '@/lib/auth/access'
 import { listInstructorCourses } from '@/lib/instructor/courses'
+import { listInstructorMarkingQueue } from '@/lib/instructor/work-queue'
+import { listInstructorLiveClasses } from '@/lib/live-classes/queries'
 import {
   eatGreetingPeriod,
   formatEatGreetingDate,
@@ -174,10 +175,160 @@ function coursesStatFallback(label: string) {
   )
 }
 
-/** Shell renders immediately; only live course-backed slots suspend. */
+function todayInEat(): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Mogadishu' }).format(new Date())
+}
+
+async function upcomingLiveClasses() {
+  const result = await listInstructorLiveClasses()
+  if (!result.ok) return { ok: false as const, items: [] }
+  const today = todayInEat()
+  return {
+    ok: true as const,
+    items: result.items.filter(
+      (c) => c.scheduledDate >= today && (c.status === 'scheduled' || c.status === 'live'),
+    ),
+  }
+}
+
+async function MarkingStatFields() {
+  const queue = await listInstructorMarkingQueue()
+  const total = queue.ok ? queue.items.reduce((t, i) => t + i.pending, 0) : null
+  return (
+    <div>
+      <strong>{total ?? '—'}</strong>
+      <span>Waiting to be marked</span>
+    </div>
+  )
+}
+
+async function ClassesStatFields() {
+  const classes = await upcomingLiveClasses()
+  return (
+    <div>
+      <strong>{classes.ok ? classes.items.length : '—'}</strong>
+      <span>Upcoming live classes</span>
+    </div>
+  )
+}
+
+async function MarkingQueueSection() {
+  const queue = await listInstructorMarkingQueue()
+  const total = queue.ok ? queue.items.reduce((t, i) => t + i.pending, 0) : 0
+  return (
+    <>
+      <div className="section-heading">
+        <div>
+          <div className="eyebrow">Requires attention</div>
+          <h2>Work to mark</h2>
+        </div>
+        <span className="results-count">{total} waiting</span>
+      </div>
+      {!queue.ok ? (
+        <p className="panel-muted">{queue.message}</p>
+      ) : queue.items.length === 0 ? (
+        <p className="panel-muted">You’re all caught up — nothing is waiting to be marked.</p>
+      ) : (
+        <div className="pending-list">
+          {queue.items.slice(0, 6).map((item) => (
+            <div className="pending-item" key={item.key}>
+              <span className="pending-mark">
+                <ClipboardCheck />
+              </span>
+              <div>
+                <strong>{item.title}</strong>
+                <span>
+                  {item.kind} · {item.courseCode} · {item.detail}
+                </span>
+              </div>
+              <b>{item.pending}</b>
+              <Link className="text-link" href={item.href}>
+                Mark <ArrowRight />
+              </Link>
+            </div>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+async function UpcomingClassesList() {
+  const classes = await upcomingLiveClasses()
+  if (!classes.ok) return <p className="panel-muted">Your live classes could not be loaded.</p>
+  if (classes.items.length === 0) {
+    return (
+      <p className="panel-muted">
+        No live classes scheduled. <Link href="/instructor/live-classes">Schedule one</Link>
+      </p>
+    )
+  }
+  return (
+    <div className="class-list">
+      {classes.items.slice(0, 4).map((item) => (
+        <div className="instructor-class" key={item.id}>
+          <div className="class-time">
+            <strong>{item.scheduledDateLabel}</strong>
+            <span>{item.timeLabel}</span>
+          </div>
+          <div>
+            <strong>{item.title}</strong>
+            <span>{item.courseCode}</span>
+            <small>
+              <Users /> {item.studentCount} students
+            </small>
+          </div>
+          <NavButton className="outline-button" href={`/instructor/live-classes/${item.id}`}>
+            Open
+          </NavButton>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+async function AttendanceSummary() {
+  const result = await listTeachingAttendance()
+  if (!result.ok) return <p className="panel-muted">{result.message}</p>
+  const courses = result.data.filter((c) => c.sessionsHeld > 0)
+  if (courses.length === 0) {
+    return <p className="panel-muted">Attendance appears here once you take the register for a class.</p>
+  }
+  const below = courses.reduce((t, c) => t + c.belowThreshold, 0)
+  const unmarked = courses.reduce((t, c) => t + c.unmarked, 0)
+  return (
+    <>
+      {courses.slice(0, 4).map((c) => (
+        <div className="progress-metric" key={c.id}>
+          <div>
+            <span>
+              {c.courseCode} attendance · {c.sessionsHeld} class{c.sessionsHeld === 1 ? '' : 'es'}
+            </span>
+            <strong>{c.averagePercent == null ? '—' : `${c.averagePercent}%`}</strong>
+          </div>
+          <div className="progress">
+            <span style={{ width: `${Math.min(100, c.averagePercent ?? 0)}%` }} />
+          </div>
+        </div>
+      ))}
+      <div className="student-callout">
+        <strong>
+          {below} student{below === 1 ? '' : 's'}
+        </strong>
+        <span>
+          below {ATTENDANCE_THRESHOLD}% attendance{unmarked ? ` · ${unmarked} marks missing` : ''}.
+        </span>
+        <Link className="text-link" href="/instructor/attendance">
+          Open attendance <ArrowRight />
+        </Link>
+      </div>
+    </>
+  )
+}
+
+/** Shell renders immediately; only live data slots suspend. */
 export function InstructorDashboard() {
   const now = new Date()
-  const samplePendingCount = pendingGrading.reduce((sum, item) => sum + item.pending, 0)
 
   return (
     <section className="dashboard-content instructor-content">
@@ -238,22 +389,18 @@ export function InstructorDashboard() {
           <span className="stat-icon orange">
             <ClipboardCheck />
           </span>
-          <div>
-            <strong>{samplePendingCount}</strong>
-            <span>Pending assignments</span>
-          </div>
-          <small>Sample — not live</small>
+          <Suspense fallback={coursesStatFallback('Waiting to be marked')}>
+            <MarkingStatFields />
+          </Suspense>
         </div>
 
         <div className="instructor-stat">
           <span className="stat-icon gold">
             <Video />
           </span>
-          <div>
-            <strong>{instructorUpcomingClasses.length}</strong>
-            <span>Upcoming classes</span>
-          </div>
-          <small>Sample — not live</small>
+          <Suspense fallback={coursesStatFallback('Upcoming live classes')}>
+            <ClassesStatFields />
+          </Suspense>
         </div>
       </div>
 
@@ -279,35 +426,9 @@ export function InstructorDashboard() {
           </section>
 
           <section className="dashboard-section instructor-section">
-            <div className="section-heading">
-              <div>
-                <div className="eyebrow">Requires attention</div>
-                <h2>Pending Work</h2>
-              </div>
-              <span className="results-count">{samplePendingCount} submissions</span>
-            </div>
-            <p className="panel-muted student-sample-note">
-              Sample grading queue — not live database submissions.
-            </p>
-            <div className="pending-list">
-              {pendingGrading.map((item) => (
-                <div className="pending-item" key={item.assignmentId}>
-                  <span className="pending-mark">
-                    <ClipboardCheck />
-                  </span>
-                  <div>
-                    <strong>{item.activity}</strong>
-                    <span>
-                      {resolveCourseName(item.courseCode)} · {item.due}
-                    </span>
-                  </div>
-                  <b>{item.pending}</b>
-                  <Link className="text-link" href={`/instructor/assignments/${item.assignmentId}`}>
-                    Review <ArrowRight />
-                  </Link>
-                </div>
-              ))}
-            </div>
+            <Suspense fallback={<p className="panel-muted">Loading your marking queue…</p>}>
+              <MarkingQueueSection />
+            </Suspense>
           </section>
         </div>
 
@@ -320,67 +441,23 @@ export function InstructorDashboard() {
               </div>
               <CalendarDays />
             </div>
-            <p className="panel-muted student-sample-note">
-              Sample schedule — not live database events.
-            </p>
-            <div className="class-list">
-              {instructorUpcomingClasses.map((item) => (
-                <div className="instructor-class" key={item.liveClassId}>
-                  <div className="class-time">
-                    <strong>{item.date.split(' · ')[0]}</strong>
-                    <span>{item.date.split(' · ')[1]}</span>
-                  </div>
-                  <div>
-                    <strong>{item.title}</strong>
-                    <span>{resolveCourseName(item.courseCode)}</span>
-                    <small>
-                      <Users /> {item.students} students
-                    </small>
-                  </div>
-                  <NavButton className="outline-button" href={`/instructor/live-classes/${item.liveClassId}`}>
-                    {item.action}
-                  </NavButton>
-                </div>
-              ))}
-            </div>
+
+            <Suspense fallback={<p className="panel-muted">Loading classes…</p>}>
+              <UpcomingClassesList />
+            </Suspense>
           </section>
 
           <section className="dashboard-section instructor-section progress-section">
             <div className="section-heading">
               <div>
                 <div className="eyebrow">Student activity</div>
-                <h2>Student Progress</h2>
+                <h2>Class attendance</h2>
               </div>
               <Users />
             </div>
-            <p className="panel-muted student-sample-note">
-              Sample metrics — live progress is not connected yet.
-            </p>
-            <div className="progress-metric">
-              <div>
-                <span>Average course completion</span>
-                <strong>72%</strong>
-              </div>
-              <div className="progress">
-                <span style={{ width: '72%' }} />
-              </div>
-            </div>
-            <div className="progress-metric">
-              <div>
-                <span>Active students this week</span>
-                <strong>164 / 197</strong>
-              </div>
-              <div className="progress">
-                <span style={{ width: '83%' }} />
-              </div>
-            </div>
-            <div className="student-callout">
-              <strong>18 students</strong>
-              <span>may be falling behind across 3 courses.</span>
-              <Link className="text-link" href="/instructor/students">
-                View students <ArrowRight />
-              </Link>
-            </div>
+            <Suspense fallback={<p className="panel-muted">Loading attendance…</p>}>
+              <AttendanceSummary />
+            </Suspense>
           </section>
         </aside>
       </div>

@@ -4,7 +4,6 @@ import { Users } from 'lucide-react'
 import Link from 'next/link'
 import { useMemo, useState, type ReactNode } from 'react'
 
-import { StudentFormModal } from '@/components/admin/students/student-form-modal'
 import { Notice } from '@/components/shared/notice'
 import { PageHeader } from '@/components/shared/page-header'
 import { SearchInput } from '@/components/shared/search-input'
@@ -28,7 +27,6 @@ export function AdminStudents({
 }) {
   const [query, setQuery] = useState('')
   const [status, setStatus] = useState('All')
-  const [modal, setModal] = useState<{ student?: Student } | null>(null)
   const [notice, setNotice] = useState<{ text: string; tone: "success" | "error" } | null>(
     deletedNumber ? { tone: "success", text: `${deletedNumber} was permanently deleted.` } : null,
   )
@@ -128,15 +126,9 @@ export function AdminStudents({
                         <Link className="text-link" href={`/admin/students/${encodeURIComponent(item.id)}`}>
                           View
                         </Link>
-                        <button
-                          className="text-link"
-                          onClick={() => {
-                            setModal({ student: item })
-                            setNotice(null)
-                          }}
-                        >
+                        <Link className="text-link" href={`/admin/students/${encodeURIComponent(item.id)}/edit`}>
                           Edit
-                        </button>
+                        </Link>
                       </td>
                     </tr>
                   ))}
@@ -162,15 +154,9 @@ export function AdminStudents({
                     <Link className="text-link" href={`/admin/students/${encodeURIComponent(item.id)}`}>
                       View
                     </Link>
-                    <button
-                      className="text-link"
-                      onClick={() => {
-                        setModal({ student: item })
-                        setNotice(null)
-                      }}
-                    >
+                    <Link className="text-link" href={`/admin/students/${encodeURIComponent(item.id)}/edit`}>
                       Edit
-                    </button>
+                    </Link>
                   </div>
                 </article>
               ))}
@@ -192,16 +178,6 @@ export function AdminStudents({
             ) : null}
           </div>
         ) : null}
-        {modal && (
-          <StudentFormModal
-            student={modal.student}
-            onClose={() => setModal(null)}
-            onSaved={(save) => {
-              setModal(null)
-              setNotice({ tone: 'success', text: save.result.message })
-            }}
-          />
-        )}
       </section>
     </>
   )

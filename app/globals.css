@@ -5948,3 +5948,14 @@ a.home-stat:hover { border-color: #b9c7d6; box-shadow: 0 10px 24px -18px rgba(6,
 @media (max-width: 1100px) { .sed-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 860px) { .sed-layout { grid-template-columns: 1fr; } .sed-nav { position: static; display: flex; flex-wrap: wrap; } .sed-locked { width: 100%; } }
 @media (max-width: 560px) { .sed-grid { grid-template-columns: 1fr; } }
+
+/* Student profile (live data) */
+.profile-page .profile-empty { color: #9aa7b6; font-weight: 500; }
+.profile-help { display: flex; align-items: center; gap: 8px; margin: 18px 0 0; padding: 12px 14px; border-radius: 10px; background: #f1f5fa; color: #44556b; font-size: 14px; }
+.sed-field textarea { width: 100%; border: 1px solid #cfd8e2; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 14.5px; resize: vertical; }
+.sed-field textarea:focus { outline: 2px solid #9cc3f0; outline-offset: 0; border-color: #6fa5e6; }
+fieldset.sed-field { border: 0; margin: 0; padding: 0; min-width: 0; }
+.sed-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sed-chip { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border: 1px solid #cfd8e2; border-radius: 99px; font-size: 13.5px; font-weight: 600; color: #44556b; cursor: pointer; background: #fff; }
+.sed-chip input { width: 15px; height: 15px; }
+.sed-chip.on { border-color: #6fa5e6; background: #eef5fd; color: #1d64b8; }

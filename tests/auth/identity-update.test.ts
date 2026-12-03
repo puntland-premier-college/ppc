@@ -215,12 +215,13 @@ describe("admin identity updates", () => {
   })
 
   it("edit forms and status shortcuts never claim mock success without persistence", () => {
+    // Students are edited on the full Edit Student page (atomic RPC).
     const studentFormSource = readFileSync(
-      join(ROOT, "components/admin/students/student-form-modal.tsx"),
+      join(ROOT, "components/admin/students/student-edit-form.tsx"),
       "utf8",
     )
     const instructorFormSource = readFileSync(
-      join(ROOT, "components/admin/instructors/instructor-form-modal.tsx"),
+      join(ROOT, "components/admin/instructors/instructor-edit-form.tsx"),
       "utf8",
     )
     const instructorDetails = readFileSync(
@@ -231,8 +232,8 @@ describe("admin identity updates", () => {
       join(ROOT, "components/admin/students/student-details.tsx"),
       "utf8",
     )
-    expect(studentFormSource).toMatch(/updateStudentIdentity/)
-    expect(instructorFormSource).toMatch(/updateInstructorIdentity/)
+    expect(studentFormSource).toMatch(/updateStudentDetailsAction/)
+    expect(instructorFormSource).toMatch(/updateInstructorDetailsAction/)
     expect(studentFormSource).not.toMatch(/edit-mock/)
     expect(instructorFormSource).not.toMatch(/edit-mock/)
     expect(instructorDetails).not.toMatch(/updated in prototype/)

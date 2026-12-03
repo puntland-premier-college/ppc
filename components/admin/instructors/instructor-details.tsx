@@ -1,11 +1,10 @@
 'use client'
 
 import Link from 'next/link'
-import { useRouter } from 'next/navigation'
+import { useRouter, useSearchParams } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
 import { AccountLifecycleActions } from '@/components/admin/account-lifecycle-actions'
-import { InstructorFormModal } from '@/components/admin/instructors/instructor-form-modal'
 import { InstructorProfileBody } from '@/components/admin/instructors/instructor-profile-body'
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
@@ -27,7 +26,6 @@ export function AdminInstructorDetails({
   profileError?: string | null
 }) {
   const router = useRouter()
-  const [edit, setEdit] = useState(false)
   const archived = instructor.status === 'Archived'
   const title = profile?.employment.academicTitle
     ? ACADEMIC_TITLE_LABELS[profile.employment.academicTitle as keyof typeof ACADEMIC_TITLE_LABELS]
@@ -36,7 +34,8 @@ export function AdminInstructorDetails({
   const [statusOpen, setStatusOpen] = useState(false)
   const [statusValue, setStatusValue] = useState(instructor.status)
   const [statusError, setStatusError] = useState('')
-  const [notice, setNotice] = useState('')
+  const saved = useSearchParams().get('saved') === '1'
+  const [notice, setNotice] = useState(saved ? 'Instructor details saved.' : '')
   const [statusPending, startStatusTransition] = useTransition()
 
   function confirmStatusChange() {
@@ -90,9 +89,15 @@ export function AdminInstructorDetails({
           </div>
           <div className="lifecycle-header-actions">
             {/* Archived accounts can only be restored; editing status here would un-archive them. */}
-            <button className="outline-button" onClick={() => setEdit(true)} disabled={archived}>
-              Edit Instructor
-            </button>
+            {archived ? (
+              <button className="outline-button" disabled>
+                Edit Instructor
+              </button>
+            ) : (
+              <Link className="outline-button" href={`/admin/instructors/${encodeURIComponent(instructor.id)}/edit`}>
+                Edit Instructor
+              </Link>
+            )}
             <button
               className="outline-button"
               disabled={archived}
@@ -131,23 +136,12 @@ export function AdminInstructorDetails({
         ) : (
           <Notice tone="error">{profileError ?? 'Instructor details could not be loaded.'}</Notice>
         )}
-        {edit && (
-          <InstructorFormModal
-            instructor={instructor}
-            onClose={() => setEdit(false)}
-            onSaved={(save) => {
-              setEdit(false)
-              if (save.kind === 'updated') setNotice(save.result.message)
-            }}
-          />
-        )}
         {statusOpen && (
           <Modal onClose={statusPending ? () => undefined : () => setStatusOpen(false)} showClose={!statusPending}>
             <div className="eyebrow orange-text">Instructor status</div>
             <h2>Change instructor status?</h2>
             <p className="modal-muted">
-              Updates account status for {instructor.name} through the same persisted identity update path as Edit
-              Instructor.
+              Choose the account status for {instructor.name}.
             </p>
             {statusError ? (
               <Notice tone="error" className="provision-form-notice">

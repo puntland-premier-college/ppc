@@ -537,37 +537,23 @@ describe("admin UI wiring and client bundle hygiene", () => {
     return acc
   }
 
-  it("Add Student / Add Instructor forms call Server Actions and require temporary password", () => {
+  it("students and instructors are created by the registration wizards and edited on full pages", () => {
+    // Accounts are created only through the registration wizards (/admin/*/new).
     const studentSrc = readFileSync(
-      join(ROOT, "components/admin/students/student-form-modal.tsx"),
+      join(ROOT, "components/admin/students/students-list.tsx"),
       "utf8",
     )
     const instructorSrc = readFileSync(
-      join(ROOT, "components/admin/instructors/instructor-form-modal.tsx"),
+      join(ROOT, "components/admin/instructors/instructors-list.tsx"),
       "utf8",
     )
-    expect(studentSrc).toMatch(/createStudentAccount/)
-    expect(instructorSrc).toMatch(/createInstructorAccount/)
-    expect(studentSrc).toMatch(/temporaryPassword/)
-    expect(instructorSrc).toMatch(/temporaryPassword/)
-    expect(studentSrc).toMatch(/tone="error"/)
-    expect(instructorSrc).toMatch(/tone="error"/)
-    expect(studentSrc).toMatch(/Creating account/)
-    expect(instructorSrc).toMatch(/Creating account/)
-    expect(studentSrc).toMatch(/Assigned automatically/)
-    expect(studentSrc).toMatch(/STUDENT_GENDER_OPTIONS/)
-    expect(studentSrc).not.toMatch(/Prefer not to say/)
-    expect(studentSrc).not.toMatch(/name=["']studentNumber["'][^>]*required/)
-    expect(studentSrc).toMatch(/router\.refresh/)
-    expect(studentSrc).toMatch(/name=["']admissionDate["']/)
-    // Enrollment happens in the registration wizard now (the Enrollments page was removed).
+    expect(instructorSrc).toMatch(/\/admin\/instructors\/new/)
+    expect(instructorSrc).toMatch(/\/edit/)
     expect(studentSrc).toMatch(/\/admin\/students\/new/)
+    expect(studentSrc).toMatch(/\/edit/)
     expect(studentSrc).not.toMatch(/\/admin\/enrollments/)
     expect(studentSrc).not.toMatch(/programDisplay|academicYearDisplay|enrollmentDisplay/)
     expect(studentSrc).not.toMatch(/from ['"]@\/data\/programs['"]/)
-    expect(instructorSrc).toMatch(/Assigned automatically/)
-    expect(instructorSrc).not.toMatch(/name=["']instructorNumber["'][^>]*required/)
-    expect(instructorSrc).toMatch(/router\.refresh/)
     expect(studentSrc).not.toMatch(/lib\/supabase\/admin|createPrivilegedClient|SERVICE_ROLE/)
     expect(instructorSrc).not.toMatch(/lib\/supabase\/admin|createPrivilegedClient|SERVICE_ROLE/)
     expect(studentSrc).not.toMatch(/from ['"]@\/lib\/provisioning\/service['"]/)
@@ -583,11 +569,11 @@ describe("admin UI wiring and client bundle hygiene", () => {
       join(ROOT, "components/admin/instructors/instructors-list.tsx"),
       "utf8",
     )
-    expect(studentsList).toMatch(/save\.result\.message/)
+    expect(studentsList).toMatch(/\/admin\/students\/\$\{encodeURIComponent\(item\.id\)\}\/edit/)
     expect(studentsList).not.toMatch(/Refresh the page/)
     expect(studentsList).not.toMatch(/edit-mock/)
     expect(studentsList).not.toMatch(/Student added successfully\./)
-    expect(instructorsList).toMatch(/save\.result\.message/)
+    expect(instructorsList).toMatch(/\/admin\/instructors\/\$\{encodeURIComponent\(item\.id\)\}\/edit/)
     expect(instructorsList).not.toMatch(/Refresh the page/)
     expect(instructorsList).not.toMatch(/edit-mock/)
     expect(instructorsList).not.toMatch(/Instructor added successfully\./)

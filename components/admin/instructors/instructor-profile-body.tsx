@@ -50,6 +50,14 @@ export function InstructorProfileBody({
   // Live profile values first: "Edit Instructor" updates the profile; the registration record is a snapshot.
   const dateOfBirth = instructor.dateOfBirth || r?.dateOfBirth || ''
   const phone = instructor.phone || r?.phone || ''
+  const l = profile.live
+  const pick = (live: string | undefined, snapshot: string | undefined) => live || snapshot || ''
+  const gender = pick(l?.gender, r?.gender)
+  const marital = pick(l?.maritalStatus, r?.maritalStatus)
+  const whatsapp = pick(l?.whatsappPhone, r?.whatsappPhone)
+  const location =
+    [pick(l?.city, r?.city), pick(l?.stateRegion, r?.stateRegion), pick(l?.country, r?.country)].filter(Boolean).join(', ') ||
+    instructor.city
   const age = dateOfBirth ? ageOn(dateOfBirth) : null
 
   return (
@@ -93,22 +101,22 @@ export function InstructorProfileBody({
                 value={r ? [r.firstName, r.middleName, r.lastName].filter(Boolean).join(' ') : instructor.name}
                 wide
               />
-              <Field label="Gender" value={r ? GENDER[r.gender] : undefined} />
+              <Field label="Gender" value={gender ? GENDER[gender] ?? gender : undefined} />
               <Field
                 label="Date of birth"
                 value={dateOfBirth ? `${formatCalendarDate(dateOfBirth)}${age !== null ? ` · ${age} yrs` : ''}` : undefined}
               />
-              <Field label="Place of birth" value={r?.placeOfBirth} />
-              <Field label="Nationality" value={r?.nationality} />
-              <Field label="National ID / Passport" value={r?.nationalId} />
-              <Field label="Marital status" value={r ? MARITAL[r.maritalStatus] : undefined} />
+              <Field label="Place of birth" value={pick(l?.placeOfBirth, r?.placeOfBirth)} />
+              <Field label="Nationality" value={pick(l?.nationality, r?.nationality)} />
+              <Field label="National ID / Passport" value={pick(l?.nationalId, r?.nationalId)} />
+              <Field label="Marital status" value={marital ? MARITAL[marital] ?? marital : undefined} />
             </dl>
           </Section>
 
           <Section icon={<MapPin />} title="Contact & address">
             <dl className="student-profile-fields">
               <Field label="Phone" value={phone ? <Phone value={phone} /> : undefined} />
-              <Field label="WhatsApp" value={r?.whatsappPhone ? <Phone value={r.whatsappPhone} /> : undefined} />
+              <Field label="WhatsApp" value={whatsapp ? <Phone value={whatsapp} /> : undefined} />
               <Field
                 label="Email"
                 value={instructor.email ? <a href={`mailto:${instructor.email}`}>{instructor.email}</a> : undefined}
@@ -116,10 +124,10 @@ export function InstructorProfileBody({
               />
               <Field
                 label="Location"
-                value={r ? [r.city, r.stateRegion, r.country].filter(Boolean).join(', ') : instructor.city}
+                value={location}
                 wide
               />
-              <Field label="Residential address" value={r?.residentialAddress} wide />
+              <Field label="Residential address" value={pick(l?.residentialAddress, r?.residentialAddress)} wide />
             </dl>
           </Section>
 
