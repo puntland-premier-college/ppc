@@ -119,6 +119,9 @@ export async function loadAdminHome(createSessionClient: () => Promise<SupabaseC
     : Promise.resolve(null)
 
   const attendancePromise = can.students || can.courses ? safe(async () => (await sb.rpc("admin_attendance_overview")).data as Row[] | null) : Promise.resolve(null)
+  const applicationsPromise = can.students
+    ? safe(async () => (await sb.from("admission_records").select("id", { count: "exact", head: true }).eq("source", "online").eq("status", "submitted").not("submitted_at", "is", null)).count ?? 0)
+    : Promise.resolve(null)
   const draftsPromise = can.students
     ? safe(async () => (await sb.from("admission_records").select("id", { count: "exact", head: true }).eq("status", "draft")).count ?? 0)
     : Promise.resolve(null)
@@ -148,7 +151,7 @@ export async function loadAdminHome(createSessionClient: () => Promise<SupabaseC
       })
     : Promise.resolve(null)
 
-  const [people, fin, att, drafts, instructorDrafts, marking, certReady] = await Promise.all([
+  const [people, fin, att, drafts, instructorDrafts, marking, certReady, applications] = await Promise.all([
     peoplePromise,
     financePromise,
     attendancePromise,
@@ -156,6 +159,7 @@ export async function loadAdminHome(createSessionClient: () => Promise<SupabaseC
     instructorDraftsPromise,
     markingPromise,
     certReadyPromise,
+    applicationsPromise,
   ])
 
   // ---- shape ----
@@ -210,6 +214,7 @@ export async function loadAdminHome(createSessionClient: () => Promise<SupabaseC
     }
   }
   if (marking) attention.push({ key: "marking", label: "Exams waiting to be marked", detail: "Submitted answers not graded yet", count: marking, href: "/admin/exams", tone: "warn" })
+  if (applications) attention.push({ key: "applications", label: "New online applications", detail: "Sent from the college website", count: applications, href: "/admin/students/applications", tone: "warn" })
   if (drafts) attention.push({ key: "drafts", label: "Unfinished student registrations", detail: "Saved drafts not registered yet", count: drafts, href: "/admin/students/drafts", tone: "info" })
   if (instructorDrafts) attention.push({ key: "idrafts", label: "Unfinished instructor registrations", detail: "Saved drafts not registered yet", count: instructorDrafts, href: "/admin/instructors/drafts", tone: "info" })
   if (certReady) attention.push({ key: "certs", label: "Certificates ready to issue", detail: "Students who completed their program", count: certReady, href: "/admin/certificates", tone: "info" })

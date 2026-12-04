@@ -69,6 +69,9 @@ export function AdminStudents({
           title="Students"
           description="Manage students, view enrollment information, and monitor student status."
         >
+          <Link className="outline-button" href="/admin/students/applications">
+            Online applications
+          </Link>
           <Link className="button" href="/admin/students/new">
             Register New Student
           </Link>
