@@ -13,11 +13,13 @@ import {
   ToggleLeft,
   Trash2,
   Type,
+  Upload,
   X,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useEffect, useRef, useState, useTransition, type KeyboardEvent, type ReactNode } from 'react'
 
+import { QuestionImporter } from '@/components/instructor/exams/question-importer'
 import { Notice } from '@/components/shared/notice'
 import { blankDraft, draftFrom, draftProblems, toFormData, type Draft } from '@/lib/exams/question-draft'
 import {
@@ -404,7 +406,7 @@ export function InstructorQuestionManager({ exam }: { exam: InstructorExamDetail
   const [pending, startTransition] = useTransition()
   const [error, setError] = useState('')
   const [order, setOrder] = useState(exam.questions.map((q) => q.id))
-  // null = nothing open; 'new:<type>' = composer; otherwise the id being edited.
+  // null = nothing open; 'new:<type>' = composer; 'import' = importer; otherwise the id being edited.
   const [open, setOpen] = useState<string | null>(null)
   const [composerKey, setComposerKey] = useState(0)
 
@@ -561,9 +563,15 @@ export function InstructorQuestionManager({ exam }: { exam: InstructorExamDetail
         ) : null}
       </ol>
 
+      {!locked && open === 'import' ? (
+        <QuestionImporter examId={exam.id} startOrder={questions.length} onClose={() => setOpen(null)} />
+      ) : null}
+
       {!locked && open === null ? (
-        <section className="exam-builder-add" aria-label="Add a question">
-          <h3>Add a question</h3>
+        <section className="exam-builder-add" aria-label="Add questions">
+          <h3>Add questions</h3>
+          <p className="exam-builder-add-lead">Write questions one by one, or import many at once from Word or a text file.</p>
+          <span className="exam-builder-add-label">Write a question</span>
           <div className="exam-builder-add-grid">
             {TYPES.map((t) => (
               <button key={t.type} type="button" onClick={() => setOpen(`new:${t.type}`)} disabled={pending}>
@@ -573,6 +581,17 @@ export function InstructorQuestionManager({ exam }: { exam: InstructorExamDetail
               </button>
             ))}
           </div>
+          <span className="exam-builder-add-label">Or import</span>
+          <button type="button" className="exam-builder-import-cta" onClick={() => setOpen('import')} disabled={pending}>
+            <span className="exam-builder-add-icon">
+              <Upload />
+            </span>
+            <span>
+              <strong>Import questions</strong>
+              <small>Paste from Word or upload a .docx / .txt file. Preview and import the whole exam in one step.</small>
+            </span>
+            <span className="exam-builder-import-go">Import</span>
+          </button>
         </section>
       ) : null}
     </div>

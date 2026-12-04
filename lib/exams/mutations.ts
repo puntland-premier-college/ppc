@@ -7,6 +7,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js"
 
 import { parseTimeInput } from "@/lib/exams/format"
+import { toFormData } from "@/lib/exams/question-draft"
+import { MAX_IMPORT_QUESTIONS, parseQuestionImport } from "@/lib/exams/question-import"
 import {
   authorizeInstructorCaller,
   authorizeStudentCaller,
@@ -284,6 +286,63 @@ export async function runUpdateExam(
 
   if (error) return mapDbError(error.message)
   return { ok: true, message: "Exam updated.", id: examId }
+}
+
+/**
+ * Import many questions from text (typed, pasted from Word, or read from a file).
+ * The text is parsed again here; nothing is saved unless every question is valid.
+ * Each question is then saved through runUpsertQuestion, so the same permission,
+ * ownership and "locked after the first attempt" checks apply.
+ */
+export async function runImportQuestions(
+  formData: FormData,
+  deps?: ExamMutationDeps,
+): Promise<ExamMutationResult> {
+  const auth = await authorizeInstructorCaller(deps?.loadSession)
+  if (!auth.ok) return { ok: false, code: "forbidden", message: auth.message }
+
+  const examId = str(formData, "examId").trim()
+  const text = str(formData, "text")
+  const startOrder = Math.max(0, Math.floor(optionalNumber(str(formData, "startOrder")) ?? 0))
+  if (!examId) return { ok: false, code: "validation", message: "Exam id is required." }
+  if (text.length > 200_000) {
+    return { ok: false, code: "validation", message: "The text is too long to import at once." }
+  }
+
+  const parsed = parseQuestionImport(text)
+  if (!parsed.questions.length) {
+    return { ok: false, code: "validation", message: "No questions were found in the text." }
+  }
+  if (parsed.questions.length > MAX_IMPORT_QUESTIONS || parsed.problems.length) {
+    return { ok: false, code: "validation", message: parsed.problems[0] ?? "Too many questions." }
+  }
+  const invalid = parsed.questions.find((q) => q.problems.length)
+  if (invalid) {
+    return {
+      ok: false,
+      code: "validation",
+      message: `Question ${invalid.number}: ${invalid.problems[0]}`,
+    }
+  }
+
+  let saved = 0
+  for (const q of parsed.questions) {
+    const result = await runUpsertQuestion(toFormData(examId, q.draft, startOrder + saved), deps)
+    if (!result.ok) {
+      if (saved === 0) return result
+      return {
+        ok: false,
+        code: result.code,
+        message: `Imported ${saved} of ${parsed.questions.length} questions, then question ${q.number} failed: ${result.message}`,
+      }
+    }
+    saved += 1
+  }
+  return {
+    ok: true,
+    message: `Imported ${saved} question${saved === 1 ? "" : "s"}.`,
+    data: { imported: saved },
+  }
 }
 
 export async function runUpsertQuestion(

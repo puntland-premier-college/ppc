@@ -10,6 +10,7 @@ import {
   runDeleteQuestion,
   runFinalizeExamAttempt,
   runGradeExamAnswer,
+  runImportQuestions,
   runReorderQuestions,
   runSaveExamAnswer,
   runStartOrResumeAttempt,
@@ -37,6 +38,12 @@ export async function upsertExamQuestion(
   formData: FormData,
 ): Promise<ExamMutationResult> {
   return runUpsertQuestion(formData)
+}
+
+export async function importExamQuestions(
+  formData: FormData,
+): Promise<ExamMutationResult> {
+  return runImportQuestions(formData)
 }
 
 export async function deleteExamQuestion(
