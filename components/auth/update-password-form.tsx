@@ -1,5 +1,6 @@
 "use client"
 
+import { Lock } from "lucide-react"
 import { useActionState } from "react"
 
 import { updatePassword, type AuthActionState } from "@/lib/auth/actions"
@@ -10,22 +11,44 @@ export function UpdatePasswordForm() {
   const [state, action, pending] = useActionState(updatePassword, initialState)
 
   return (
-    <form className="auth-form" action={action}>
+    <form className="login-fields" action={action}>
       {state.error ? (
-        <p className="auth-error" role="alert">
+        <p className="login-alert" role="alert">
           {state.error}
         </p>
       ) : null}
-      <label>
-        New password
-        <input name="password" type="password" autoComplete="new-password" minLength={8} required disabled={pending} />
+      <label className="login-field">
+        <span>New password</span>
+        <span className="login-input">
+          <Lock aria-hidden />
+          <input
+            name="password"
+            type="password"
+            autoComplete="new-password"
+            placeholder="At least 8 characters"
+            minLength={8}
+            required
+            disabled={pending}
+          />
+        </span>
       </label>
-      <label>
-        Confirm password
-        <input name="confirm" type="password" autoComplete="new-password" minLength={8} required disabled={pending} />
+      <label className="login-field">
+        <span>Confirm new password</span>
+        <span className="login-input">
+          <Lock aria-hidden />
+          <input
+            name="confirm"
+            type="password"
+            autoComplete="new-password"
+            placeholder="Type it again"
+            minLength={8}
+            required
+            disabled={pending}
+          />
+        </span>
       </label>
-      <button className="button" type="submit" disabled={pending}>
-        {pending ? "Saving…" : "Update password"}
+      <button className="login-submit" type="submit" disabled={pending}>
+        {pending ? "Saving…" : "Save new password"}
       </button>
     </form>
   )

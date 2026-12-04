@@ -3,6 +3,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 
 import { awardLabel, formatLongDate, type PublicVerification } from '@/lib/certificates/shared'
+import { getWebsiteUrl } from '@/lib/settings/website'
 
 type Outcome =
   | { kind: 'found'; certificate: PublicVerification }
@@ -10,7 +11,7 @@ type Outcome =
   | { kind: 'error'; message: string }
 
 /** Public certificate check page. Shows only what is printed on the certificate. */
-export function VerifyShell({
+export async function VerifyShell({
   initialCode,
   outcome,
   invalid,
@@ -19,10 +20,11 @@ export function VerifyShell({
   outcome?: Outcome
   invalid?: boolean
 }) {
+  const websiteUrl = await getWebsiteUrl()
   return (
     <main className="verify-page">
       <div className="verify-card">
-        <Link href="/" className="verify-brand">
+        <Link href={websiteUrl ?? "/login"} className="verify-brand">
           <Image src="/brand/ppc-logo.png" alt="" width={44} height={44} />
           <span>Puntland Premier College</span>
         </Link>

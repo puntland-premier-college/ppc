@@ -57,7 +57,8 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
     ],
     footer: [
       { label: 'Logout', icon: LogOut, action: 'signOut' },
-      { label: 'Back to website', icon: ArrowRight, href: '/' },
+      // href is filled in by PortalShell from the college website setting (hidden when unset).
+      { label: 'Back to website', icon: ArrowRight, href: 'website:' },
     ],
   },
   instructor: {

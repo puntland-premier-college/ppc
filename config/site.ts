@@ -1,8 +1,7 @@
 export const siteConfig = {
   name: 'PPC',
   fullName: 'Puntland Premier College',
-  tagline: 'Build your future. Start here.',
-  description:
-    "Puntland Premier College offers diploma programs, bachelor's degree programs and short courses, with a digital student learning portal.",
+  tagline: 'Student & staff portal',
+  description: "Puntland Premier College student and staff portal: courses, assignments, exams, results and finance.",
   logo: '/brand/ppc-logo.png',
 }

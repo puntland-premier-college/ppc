@@ -136,9 +136,11 @@ describe("auth source guards", () => {
     expect(text).not.toContain("NextResponse.redirect")
   })
 
-  it("points the public student login link at /login", () => {
-    const text = source("components/public/site-header.tsx")
-    expect(text).toContain("href: '/login', label: 'Student login'")
-    expect(text).not.toContain("href: '/student', label: 'Student login'")
+  it("has no public home page: / sends people to their portal or to sign in", () => {
+    const text = source("app/page.tsx")
+    expect(text).toContain("redirect('/login')")
+    expect(text).toContain("landingPath(")
+    const login = source("app/login/page.tsx")
+    expect(login).toContain("AuthLayout")
   })
 })

@@ -31,6 +31,8 @@ interface PortalShellProps {
   className?: string
   /** Admin staff permissions: hides sections the person cannot open. */
   adminPermissions?: AdminPermissions
+  /** Public college website (separate project) for "Back to website"; hidden when null. */
+  websiteUrl?: string | null
   children: ReactNode
 }
 
@@ -72,6 +74,13 @@ function SidebarLink({
       <button type="button" className={className} aria-disabled="true">
         <Icon /> {item.label}
       </button>
+    )
+  }
+  if (/^https?:\/\//.test(item.href)) {
+    return (
+      <a href={item.href} className={className}>
+        <Icon /> {item.label}
+      </a>
     )
   }
   return (
@@ -142,7 +151,7 @@ function SidebarGroup({
   )
 }
 
-export function PortalShell({ portal, user, className, adminPermissions, children }: PortalShellProps) {
+export function PortalShell({ portal, user, className, adminPermissions, websiteUrl, children }: PortalShellProps) {
   const pathname = usePathname()
   const navigation = portalNavigation[portal]
   const isAvatarAccented = portal !== 'student'
@@ -232,7 +241,11 @@ export function PortalShell({ portal, user, className, adminPermissions, childre
           )}
         </nav>
         <div className="sidebar-bottom">
-          {visibleItems(navigation.footer, adminPermissions).map((item) => (
+          {visibleItems(navigation.footer, adminPermissions)
+            .flatMap((item) =>
+              item.href === 'website:' ? (websiteUrl ? [{ ...item, href: websiteUrl }] : []) : [item],
+            )
+            .map((item) => (
             <SidebarLink
               key={item.label}
               item={item}
@@ -255,7 +268,7 @@ export function PortalShell({ portal, user, className, adminPermissions, childre
           >
             {navOpen ? <X /> : <Menu />}
           </button>
-          <Link className="mobile-dashboard-brand" href="/" aria-label="Back to website">
+          <Link className="mobile-dashboard-brand" href={navigation.root} aria-label="Go to overview">
             <Logo compact />
           </Link>
           <div className="top-spacer" />

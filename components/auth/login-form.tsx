@@ -1,6 +1,6 @@
 "use client"
 
-import { Eye, EyeOff } from "lucide-react"
+import { ArrowLeft, Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react"
 import { useActionState, useEffect, useState, type FormEvent } from "react"
 
 import { requestPasswordReset, signOut, type AuthActionState } from "@/lib/auth/actions"
@@ -67,18 +67,25 @@ export function LoginForm({
 
   if (signedInEmail) {
     return (
-      <div className="auth-form">
-        <p className="auth-status">Signed in as {signedInEmail}.</p>
+      <div className="login-form">
+        <header className="login-head">
+          <h1>You’re signed in</h1>
+          <p>
+            Signed in as <strong>{signedInEmail}</strong>.
+          </p>
+        </header>
         {continueHref ? (
-          <a className="button" href={continueHref}>
-            Continue
+          <a className="login-submit" href={continueHref}>
+            Continue to my portal
           </a>
         ) : (
-          <p className="auth-status">This account does not have a student, instructor, or admin role yet.</p>
+          <p className="login-alert" role="alert">
+            This account does not have a student, instructor or admin role yet. Contact the college office.
+          </p>
         )}
         <form action={signOut}>
-          <button className="outline-button" type="submit">
-            Sign out
+          <button className="login-secondary" type="submit">
+            Sign out and use another account
           </button>
         </form>
       </div>
@@ -87,64 +94,114 @@ export function LoginForm({
 
   const alert = signInError ?? (mode === "reset" ? resetState.error : null) ?? notice ?? (!configured ? configMessage : null)
 
+  const busy = !configured || pendingSignIn
+
   return (
-    <>
+    <div className="login-form">
+      <header className="login-head">
+        <h1>{mode === "sign-in" ? "Sign in to your account" : "Reset your password"}</h1>
+        <p>
+          {mode === "sign-in"
+            ? "Welcome back. Enter the email and password the college gave you."
+            : "Enter your account email and we’ll send you a link to choose a new password."}
+        </p>
+      </header>
+
       {alert ? (
-        <p className="auth-error" role="alert">
+        <p className="login-alert" role="alert">
           {alert}
         </p>
       ) : null}
       {mode === "reset" && resetState.message ? (
-        <p className="auth-status" role="status">
+        <p className="login-success" role="status">
           {resetState.message}
         </p>
       ) : null}
+
       {mode === "sign-in" ? (
-        <form className="auth-form" method="post" onSubmit={onSignIn}>
-          <label>
-            Email
-            <input name="email" type="email" autoComplete="email" required disabled={!configured || pendingSignIn} />
-          </label>
-          <label>
-            Password
-            <span className="auth-password-field">
+        <form className="login-fields" method="post" onSubmit={onSignIn} noValidate>
+          <label className="login-field">
+            <span>Email address</span>
+            <span className="login-input">
+              <Mail aria-hidden />
               <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                required
+                disabled={busy}
+              />
+            </span>
+          </label>
+          <div className="login-field">
+            <span className="login-label-row">
+              <label htmlFor="login-password">Password</label>
+              <button className="login-link" type="button" onClick={() => setMode("reset")}>
+                Forgot password?
+              </button>
+            </span>
+            <span className="login-input">
+              <Lock aria-hidden />
+              <input
+                id="login-password"
                 name="password"
                 type={showPassword ? "text" : "password"}
                 autoComplete="current-password"
+                placeholder="Enter your password"
                 required
-                disabled={!configured || pendingSignIn}
+                disabled={busy}
               />
               <button
                 type="button"
-                className="auth-password-toggle"
+                className="login-eye"
                 aria-label={showPassword ? "Hide password" : "Show password"}
                 aria-pressed={showPassword}
-                disabled={!configured || pendingSignIn}
+                disabled={busy}
                 onClick={() => setShowPassword((current) => !current)}
               >
                 {showPassword ? <EyeOff /> : <Eye />}
               </button>
             </span>
-          </label>
-          <button className="button" type="submit" disabled={!configured || pendingSignIn || !hydrated}>
-            {pendingSignIn ? "Signing in…" : "Sign in"}
+          </div>
+          <button className="login-submit" type="submit" disabled={busy || !hydrated}>
+            {pendingSignIn ? (
+              <>
+                <Loader2 className="login-spin" aria-hidden /> Signing in…
+              </>
+            ) : (
+              "Sign in"
+            )}
           </button>
         </form>
       ) : (
-        <form className="auth-form" action={resetAction}>
-          <label>
-            Email
-            <input name="email" type="email" autoComplete="email" required disabled={!configured || resetPending} />
+        <form className="login-fields" action={resetAction}>
+          <label className="login-field">
+            <span>Email address</span>
+            <span className="login-input">
+              <Mail aria-hidden />
+              <input
+                name="email"
+                type="email"
+                autoComplete="email"
+                placeholder="you@example.com"
+                required
+                disabled={!configured || resetPending}
+              />
+            </span>
           </label>
-          <button className="button" type="submit" disabled={!configured || resetPending}>
+          <button className="login-submit" type="submit" disabled={!configured || resetPending}>
             {resetPending ? "Sending…" : "Send reset link"}
+          </button>
+          <button className="login-secondary" type="button" onClick={() => setMode("sign-in")}>
+            <ArrowLeft aria-hidden /> Back to sign in
           </button>
         </form>
       )}
-      <button className="auth-switch" type="button" onClick={() => setMode(mode === "sign-in" ? "reset" : "sign-in")}>
-        {mode === "sign-in" ? "Forgot password?" : "Back to sign in"}
-      </button>
-    </>
+
+      <p className="login-help">
+        Trouble signing in? Contact the college registration office for help with your account.
+      </p>
+    </div>
   )
 }

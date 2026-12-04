@@ -1,7 +1,7 @@
 import Link from "next/link"
 
 import { UpdatePasswordForm } from "@/components/auth/update-password-form"
-import { SiteHeader } from "@/components/public/site-header"
+import { AuthLayout } from "@/components/auth/auth-layout"
 import { readPublicSupabaseEnv } from "@/lib/auth/env"
 import { getSignedInEmail } from "@/lib/auth/session"
 
@@ -23,39 +23,35 @@ export default async function UpdatePasswordPage({
   const firstLogin = params.reason === "first-login"
 
   return (
-    <div className="auth-page">
-      <div className="ppc-landing" data-theme="light">
-        <SiteHeader />
-      </div>
-      <main className="auth-main">
-        <section className="auth-card">
-          <div className="eyebrow orange-text">Puntland Premier College</div>
-          <h1>{firstLogin ? "Set a new password" : "Update password"}</h1>
-          {!env.ok ? (
-            <p className="auth-error" role="alert">
-              {env.message}
+    <AuthLayout>
+      <div className="login-form">
+        <header className="login-head">
+          <h1>{firstLogin ? "Set a new password" : "Choose a new password"}</h1>
+          {env.ok && email ? (
+            <p>
+              {firstLogin
+                ? `For security, choose your own password before continuing as ${email}.`
+                : `Choose a new password for ${email}.`}
             </p>
-          ) : email ? (
-            <>
-              <p>
-                {firstLogin
-                  ? `For security, choose a new password before continuing as ${email}.`
-                  : `Choose a new password for ${email}.`}
-              </p>
-              <UpdatePasswordForm />
-            </>
-          ) : (
-            <>
-              <p className="auth-error" role="alert">
-                This reset link has expired. Request a new one.
-              </p>
-              <Link className="button" href="/login">
-                Back to sign in
-              </Link>
-            </>
-          )}
-        </section>
-      </main>
-    </div>
+          ) : null}
+        </header>
+        {!env.ok ? (
+          <p className="login-alert" role="alert">
+            {env.message}
+          </p>
+        ) : email ? (
+          <UpdatePasswordForm />
+        ) : (
+          <>
+            <p className="login-alert" role="alert">
+              This reset link has expired. Request a new one from the sign-in page.
+            </p>
+            <Link className="login-submit" href="/login">
+              Back to sign in
+            </Link>
+          </>
+        )}
+      </div>
+    </AuthLayout>
   )
 }

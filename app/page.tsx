@@ -1,22 +1,17 @@
-import type { Metadata } from 'next'
+import { redirect } from 'next/navigation'
 
-import { LandingPage } from '@/components/public/landing-page'
+import { getPortalSession } from '@/lib/auth/access'
+import { readPublicSupabaseEnv } from '@/lib/auth/env'
+import { landingPath } from '@/lib/auth/roles'
 
-export const metadata: Metadata = {
-  title: 'Puntland Premier College (PPC) | Build Your Future. Start Here.',
-  description:
-    "Puntland Premier College offers diploma programs, bachelor's degree programs and short courses, with a digital student learning portal.",
-  openGraph: {
-    title: 'Puntland Premier College (PPC)',
-    description:
-      "Diploma programs, bachelor's degrees and professional short courses.",
-    type: 'website',
-  },
-  icons: {
-    icon: '/images/landing/favicon.png',
-  },
-}
+export const dynamic = 'force-dynamic'
 
-export default function Page() {
-  return <LandingPage />
+/**
+ * The portal has no public home page: the college website is a separate project.
+ * Signed-in people go to their portal; everyone else goes to sign in.
+ */
+export default async function Page() {
+  const session = readPublicSupabaseEnv().ok ? await getPortalSession() : null
+  if (session && session.roles.length) redirect(landingPath(session.roles))
+  redirect('/login')
 }

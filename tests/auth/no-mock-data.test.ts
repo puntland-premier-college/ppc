@@ -4,8 +4,8 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 const ROOT = process.cwd()
-// Static marketing content for the public website is the only allowed use of data/.
-const ALLOWED = new Set(["@/data/programs", "@/data/public-programs"])
+// Static short-course structure used by the admin program page is the only allowed use of data/.
+const ALLOWED = new Set(["@/data/programs"])
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
