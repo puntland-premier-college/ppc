@@ -1,6 +1,5 @@
 'use client'
 
-import { Award } from 'lucide-react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
@@ -17,7 +16,6 @@ import type {
   ProgramDepartmentOption,
   ProgramEnrollmentBreakdown,
 } from '@/lib/admin/programs'
-import { getShortCourseStructure } from '@/data/programs'
 import type { Program } from '@/types'
 
 export function AdminProgramDetails({
@@ -37,8 +35,6 @@ export function AdminProgramDetails({
 }) {
   const router = useRouter()
   const [pending, startTransition] = useTransition()
-  const shortModules = getShortCourseStructure(program.code)
-  const [moduleOpen, setModuleOpen] = useState(false)
   const [editOpen, setEditOpen] = useState(false)
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
   const [archive, setArchive] = useState(false)
@@ -134,64 +130,6 @@ export function AdminProgramDetails({
             catalog={curriculumCatalog}
             unavailableMessage={curriculumUnavailable}
           />
-        ) : null}
-        {program.type === 'Short Course' ? (
-          <section className="structure-panel short-structure-panel">
-            <div className="structure-heading">
-              <div>
-                <div className="eyebrow">Learning structure</div>
-                <h2>Program → Modules → Lessons → Assessment → Certificate</h2>
-              </div>
-              <button className="button" type="button" onClick={() => setModuleOpen(true)}>
-                + Add Module
-              </button>
-            </div>
-            <div className="structure-flow">
-              <span>Program</span>
-              <b>→</b>
-              <span>Modules</span>
-              <b>→</b>
-              <span>Lessons</span>
-              <b>→</b>
-              <span>Assessment</span>
-              <b>→</b>
-              <span>Certificate</span>
-            </div>
-            {shortModules.map((module) => (
-              <div className="short-module-row" key={module.id}>
-                <span className="module-index">{module.name.split(':')[0]}</span>
-                <div>
-                  <strong>{module.name.split(': ')[1]}</strong>
-                  <span>
-                    {module.lessons} lessons · {module.status}
-                  </span>
-                </div>
-              </div>
-            ))}
-            <div className="certificate-row">
-              <Award />
-              <div>
-                <strong>Final Assessment</strong>
-                <span>Certificate issued upon successful completion</span>
-              </div>
-              <span className="student-status active">Certificate</span>
-            </div>
-            {moduleOpen ? (
-              <Modal onClose={() => setModuleOpen(false)}>
-                <div className="eyebrow orange-text">Learning structure</div>
-                <h2>Add Module</h2>
-                <p className="modal-muted">
-                  Module structure is not persisted to the database yet. Program catalog fields are managed via Edit
-                  Program. Curriculum courses above are persisted.
-                </p>
-                <div className="modal-actions">
-                  <button className="button" type="button" onClick={() => setModuleOpen(false)}>
-                    Close
-                  </button>
-                </div>
-              </Modal>
-            ) : null}
-          </section>
         ) : null}
         {editOpen ? (
           <ProgramFormModal

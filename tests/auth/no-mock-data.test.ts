@@ -4,8 +4,8 @@ import { join } from "node:path"
 import { describe, expect, it } from "vitest"
 
 const ROOT = process.cwd()
-// Static short-course structure used by the admin program page is the only allowed use of data/.
-const ALLOWED = new Set(["@/data/programs"])
+// No product code may import from data/ (static/demo content was removed).
+const ALLOWED = new Set<string>()
 
 function walk(dir: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
@@ -17,7 +17,7 @@ function walk(dir: string, out: string[] = []): string[] {
 }
 
 describe("no mock data in the product", () => {
-  it("pages, components and server code only import allowed static content from data/", () => {
+  it("pages, components and server code never import from data/", () => {
     const offenders: string[] = []
     for (const dir of ["app", "components", "lib"]) {
       for (const file of walk(join(ROOT, dir))) {
