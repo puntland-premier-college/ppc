@@ -256,9 +256,6 @@ export function InstructorProfileBody({
             </dl>
           </Section>
 
-          {r ? (
-            <p className="student-profile-footnote">Document links expire after 10 minutes. Reload the page for fresh links.</p>
-          ) : null}
         </div>
       </div>
     </>

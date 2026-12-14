@@ -4,7 +4,6 @@ import {
   FileText,
   GraduationCap,
   HeartPulse,
-  IdCard,
   Image as ImageIcon,
   MapPin,
   ShieldCheck,
@@ -335,11 +334,6 @@ export function StudentProfileBody({
             </dl>
           </Section>
 
-          {a ? (
-            <p className="student-profile-footnote">
-              <IdCard aria-hidden="true" /> Document links expire after 10 minutes. Reload the page for fresh links.
-            </p>
-          ) : null}
         </div>
       </div>
     </>
