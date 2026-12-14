@@ -141,9 +141,22 @@ describe("granular skeleton loading", () => {
       "utf8",
     )
 
+    const allCourses = readFileSync(
+      join(ROOT, "app/admin/courses/all/page.tsx"),
+      "utf8",
+    )
+    const curriculum = readFileSync(
+      join(ROOT, "app/admin/courses/programs/[programCode]/page.tsx"),
+      "utf8",
+    )
+
     expect(courses).toMatch(/Suspense/)
     expect(courses).toMatch(/AdminManagedListSkeleton kind="courses"/)
-    expect(courses).toMatch(/listAdminCourses/)
+    expect(courses).toMatch(/listCurriculumPrograms/)
+    expect(allCourses).toMatch(/Suspense/)
+    expect(allCourses).toMatch(/listAdminCourses/)
+    expect(curriculum).toMatch(/Suspense/)
+    expect(curriculum).toMatch(/getProgramCurriculum/)
     expect(courseDetail).toMatch(/Suspense/)
     expect(courseDetail).toMatch(/AdminCourseDetailSkeleton/)
     expect(courseDetail).toMatch(/getAdminCourseByCode/)

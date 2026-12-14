@@ -1,43 +1,48 @@
 import type { Metadata } from "next"
 import { Suspense } from "react"
 
-import { AdminCourses } from "@/components/admin/courses/courses-list"
+import { CoursesProgramsLanding } from "@/components/admin/courses/programs-landing"
 import { AdminManagedListSkeleton } from "@/components/shared/skeletons"
-import {
-  EMPTY_COURSE_FORM_OPTIONS,
-  listAdminCourses,
-  loadCourseFormOptions,
-} from "@/lib/admin/courses"
+import { EMPTY_COURSE_FORM_OPTIONS, loadCourseFormOptions } from "@/lib/admin/courses"
+import { listCurriculumPrograms } from "@/lib/admin/curriculum"
 
 export const metadata: Metadata = { title: "Courses" }
 
-async function AdminCoursesLoader() {
-  const [coursesResult, optionsResult] = await Promise.all([
-    listAdminCourses(),
+async function CoursesLandingLoader() {
+  const [programsResult, optionsResult] = await Promise.all([
+    listCurriculumPrograms(),
     loadCourseFormOptions(),
   ])
+  const options = optionsResult.ok ? optionsResult.options : EMPTY_COURSE_FORM_OPTIONS
 
-  const options = optionsResult.ok
-    ? optionsResult.options
-    : EMPTY_COURSE_FORM_OPTIONS
-
-  if (!coursesResult.ok) {
+  if (!programsResult.ok) {
     return (
-      <AdminCourses
-        courses={[]}
+      <CoursesProgramsLanding
+        programs={[]}
+        totals={{ programs: 0, courses: 0, credits: 0 }}
+        faculties={[]}
+        departments={[]}
         options={options}
-        loadError={coursesResult.message}
+        loadError={programsResult.message}
       />
     )
   }
 
-  return <AdminCourses courses={coursesResult.courses} options={options} />
+  return (
+    <CoursesProgramsLanding
+      programs={programsResult.programs}
+      totals={programsResult.totals}
+      faculties={programsResult.faculties}
+      departments={programsResult.departments}
+      options={options}
+    />
+  )
 }
 
 export default function Page() {
   return (
     <Suspense fallback={<AdminManagedListSkeleton kind="courses" />}>
-      <AdminCoursesLoader />
+      <CoursesLandingLoader />
     </Suspense>
   )
 }
