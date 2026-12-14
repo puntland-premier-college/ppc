@@ -20,6 +20,13 @@ import {
   authorizeContentManagerCaller,
   type SessionLoader,
 } from "@/lib/provisioning/authorize"
+import { PPC_STORAGE_BUCKET } from "@/lib/assignments/storage-config"
+import {
+  buildMaterialFilePath,
+  contentTypeForMaterialFile,
+  toMaterialStorageRef,
+  validateMaterialFile,
+} from "@/lib/learning/material-files"
 import { createClient } from "@/lib/supabase/server"
 
 /** Empty means "not sent": keep the stored value (or use the default on create). */
@@ -791,4 +798,73 @@ export async function runReorderMaterial(
   )
   if (swapErr) return swapErr
   return { ok: true, message: "Material order updated.", id: materialId }
+}
+
+export type MaterialUploadTicket =
+  | { ok: true; fileRef: string; signedUrl: string; contentType: string }
+  | { ok: false; code: ContentMutationCode; message: string }
+
+/**
+ * Gives the signed-in admin / assigned instructor a one-time signed upload URL for a
+ * lesson file, so the browser can upload straight to private storage and show progress.
+ * Storage RLS (learning_materials_storage_insert_staff) decides whether the upload URL
+ * is issued; the lesson lookup runs under the caller's RLS too.
+ */
+export async function runPrepareMaterialUpload(
+  formData: FormData,
+  deps: ContentMutationDeps = {},
+): Promise<MaterialUploadTicket> {
+  const denied = await authorize(deps)
+  if (denied && !denied.ok) return denied
+
+  const lessonId = str(formData, "lessonId").trim()
+  const fileName = str(formData, "fileName").trim()
+  const fileSize = Number(str(formData, "fileSize"))
+  const fileType = str(formData, "fileType").trim()
+
+  if (!lessonId) return { ok: false, code: "validation", message: "Lesson is required." }
+  const fileError = validateMaterialFile({ name: fileName, size: Number.isFinite(fileSize) ? fileSize : 0, type: fileType })
+  if (fileError) return { ok: false, code: "validation", message: fileError }
+
+  const client = await resolveClient(deps)
+  const { data: lesson, error: lessonError } = await client
+    .from("lessons")
+    .select("id, course_modules ( course_id )")
+    .eq("id", lessonId)
+    .maybeSingle()
+  const parent = lesson
+    ? ((Array.isArray(lesson.course_modules) ? lesson.course_modules[0] : lesson.course_modules) as
+        | { course_id?: unknown }
+        | null)
+    : null
+  const courseId = parent?.course_id ? String(parent.course_id) : ""
+  if (lessonError || !courseId) {
+    return {
+      ok: false,
+      code: "not_found",
+      message: "Lesson not found, or you are not authorized to add files to this course.",
+    }
+  }
+
+  let path: string
+  try {
+    path = buildMaterialFilePath(courseId, lessonId, fileName)
+  } catch {
+    return { ok: false, code: "validation", message: "Could not prepare a storage location for this file." }
+  }
+
+  const { data, error } = await client.storage.from(PPC_STORAGE_BUCKET).createSignedUploadUrl(path)
+  if (error || !data?.signedUrl) {
+    return {
+      ok: false,
+      code: "privilege",
+      message: "The file could not be uploaded. You may not be allowed to add files to this course.",
+    }
+  }
+  return {
+    ok: true,
+    fileRef: toMaterialStorageRef(path),
+    signedUrl: data.signedUrl,
+    contentType: contentTypeForMaterialFile(fileName),
+  }
 }

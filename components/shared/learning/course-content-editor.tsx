@@ -14,10 +14,11 @@ import {
   ListChecks,
   Pencil,
   Plus,
+  Upload,
   Video,
 } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useMemo, useState, useTransition, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useMemo, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
 
 import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
@@ -25,6 +26,7 @@ import {
   createLesson,
   createMaterial,
   createModule,
+  prepareMaterialUpload,
   reorderLesson,
   reorderMaterial,
   reorderModule,
@@ -34,6 +36,13 @@ import {
   updateModule,
 } from '@/lib/learning/content-actions'
 import { resolveExternalVideoEmbed } from '@/lib/learning/external-video'
+import {
+  formatFileSize,
+  MATERIAL_FILE_ACCEPT,
+  materialFileDisplayName,
+  parseMaterialStorageRef,
+  validateMaterialFile,
+} from '@/lib/learning/material-files'
 import type { DbMaterialType, LearningLesson, LearningMaterial, LearningModule } from '@/types'
 
 /* ------------------------------------------------------------------ */
@@ -45,7 +54,7 @@ type ContentKind = 'video' | 'text' | 'pdf' | 'external_link'
 const CONTENT_KINDS: Array<{ kind: ContentKind; label: string; hint: string; icon: ReactNode }> = [
   { kind: 'video', label: 'Video', hint: 'YouTube or Vimeo link', icon: <Video aria-hidden /> },
   { kind: 'text', label: 'Reading', hint: 'Notes students read on the page', icon: <BookOpen aria-hidden /> },
-  { kind: 'pdf', label: 'PDF or document', hint: 'Link to a PDF, Word or slides file', icon: <FileText aria-hidden /> },
+  { kind: 'pdf', label: 'PDF or document', hint: 'Upload a PDF, Word or slides file', icon: <FileText aria-hidden /> },
   { kind: 'external_link', label: 'Web link', hint: 'A website or online resource', icon: <Link2 aria-hidden /> },
 ]
 
@@ -74,9 +83,212 @@ function plural(n: number, word: string) {
 /* Content form (type picker + only the fields that type needs)        */
 /* ------------------------------------------------------------------ */
 
-function ContentFields({ pending, initial }: { pending: boolean; initial?: LearningMaterial }) {
+type UploadState =
+  | { status: 'idle' }
+  | { status: 'uploading'; name: string; size: number; loaded: number }
+  | { status: 'done'; name: string; size?: number; fileRef: string }
+  | { status: 'error'; message: string }
+
+/** Upload straight to private storage with a live percentage; the saved value is a storage ref. */
+function MaterialFileUpload({
+  lessonId,
+  initialRef,
+  disabled,
+  onBusyChange,
+}: {
+  lessonId: string
+  initialRef: string | null
+  disabled: boolean
+  onBusyChange: (busy: boolean) => void
+}) {
+  const inputRef = useRef<HTMLInputElement>(null)
+  const xhrRef = useRef<XMLHttpRequest | null>(null)
+  const [dragging, setDragging] = useState(false)
+  const [state, setState] = useState<UploadState>(() => {
+    const name = materialFileDisplayName(initialRef)
+    return initialRef && name ? { status: 'done', name, fileRef: initialRef } : { status: 'idle' }
+  })
+
+  useEffect(() => () => xhrRef.current?.abort(), [])
+
+  function finish(next: UploadState) {
+    xhrRef.current = null
+    setState(next)
+    onBusyChange(false)
+  }
+
+  async function start(file: File) {
+    const problem = validateMaterialFile(file)
+    if (problem) {
+      setState({ status: 'error', message: problem })
+      return
+    }
+    onBusyChange(true)
+    setState({ status: 'uploading', name: file.name, size: file.size, loaded: 0 })
+
+    const fd = new FormData()
+    fd.set('lessonId', lessonId)
+    fd.set('fileName', file.name)
+    fd.set('fileSize', String(file.size))
+    fd.set('fileType', file.type)
+    let ticket: Awaited<ReturnType<typeof prepareMaterialUpload>>
+    try {
+      ticket = await prepareMaterialUpload(fd)
+    } catch {
+      finish({ status: 'error', message: 'Could not start the upload. Check your connection and try again.' })
+      return
+    }
+    if (!ticket.ok) {
+      finish({ status: 'error', message: ticket.message })
+      return
+    }
+
+    const body = new FormData()
+    body.append('cacheControl', '3600')
+    body.append('', new File([file], file.name, { type: ticket.contentType }))
+
+    const xhr = new XMLHttpRequest()
+    xhrRef.current = xhr
+    xhr.open('PUT', ticket.signedUrl)
+    xhr.setRequestHeader('x-upsert', 'false')
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) {
+        setState({ status: 'uploading', name: file.name, size: file.size, loaded: Math.min(event.loaded, file.size) })
+      }
+    }
+    xhr.onload = () => {
+      if (xhr.status >= 200 && xhr.status < 300) {
+        finish({ status: 'done', name: file.name, size: file.size, fileRef: ticket.fileRef })
+        const title = document.getElementById('cce-material-title') as HTMLInputElement | null
+        if (title && !title.value.trim()) title.value = file.name.replace(/\.[^.]+$/, '')
+      } else {
+        finish({
+          status: 'error',
+          message:
+            xhr.status === 413
+              ? 'The file is too large for storage. Choose a smaller file.'
+              : 'The upload failed. Please try again.',
+        })
+      }
+    }
+    xhr.onerror = () => finish({ status: 'error', message: 'The upload stopped. Check your connection and try again.' })
+    xhr.onabort = () => finish({ status: 'idle' })
+    xhr.send(body)
+  }
+
+  function pick(files: FileList | null) {
+    const file = files?.[0]
+    if (file) void start(file)
+    if (inputRef.current) inputRef.current.value = ''
+  }
+
+  const percent =
+    state.status === 'uploading' ? (state.size ? Math.floor((state.loaded / state.size) * 100) : 0) : 0
+
+  return (
+    <div className="cce-upload">
+      <input type="hidden" name="fileUrl" value={state.status === 'done' ? state.fileRef : ''} />
+      <input
+        ref={inputRef}
+        id="cce-upload-input"
+        type="file"
+        accept={MATERIAL_FILE_ACCEPT}
+        className="cce-upload-input"
+        disabled={disabled || state.status === 'uploading'}
+        onChange={(e) => pick(e.target.files)}
+      />
+
+      {state.status === 'uploading' ? (
+        <div className="cce-upload-progress" aria-live="polite">
+          <div className="cce-upload-file">
+            <FileText aria-hidden />
+            <span className="cce-upload-name">{state.name}</span>
+            <strong className="cce-upload-percent">{percent}%</strong>
+          </div>
+          <div
+            className="cce-progress"
+            role="progressbar"
+            aria-label={`Uploading ${state.name}`}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+          >
+            <span style={{ width: `${percent}%` }} />
+          </div>
+          <div className="cce-upload-meta">
+            <span>
+              {percent < 100
+                ? `Uploading… ${formatFileSize(state.loaded)} of ${formatFileSize(state.size)}`
+                : 'Finishing…'}
+            </span>
+            <button type="button" className="cce-link-button" onClick={() => xhrRef.current?.abort()}>
+              Cancel upload
+            </button>
+          </div>
+        </div>
+      ) : state.status === 'done' ? (
+        <div className="cce-upload-done">
+          <CheckCircle2 aria-hidden />
+          <span className="cce-upload-name">{state.name}</span>
+          {state.size ? <small>{formatFileSize(state.size)}</small> : null}
+          <span className="cce-upload-ok">100% · Uploaded</span>
+          <button
+            type="button"
+            className="cce-link-button"
+            disabled={disabled}
+            onClick={() => inputRef.current?.click()}
+          >
+            Replace file
+          </button>
+        </div>
+      ) : (
+        <label
+          htmlFor="cce-upload-input"
+          className={`cce-dropzone${dragging ? ' is-dragging' : ''}${disabled ? ' is-disabled' : ''}`}
+          onDragOver={(e) => {
+            e.preventDefault()
+            if (!disabled) setDragging(true)
+          }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => {
+            e.preventDefault()
+            setDragging(false)
+            if (!disabled) pick(e.dataTransfer.files)
+          }}
+        >
+          <Upload aria-hidden />
+          <strong>Choose a file or drag it here</strong>
+          <small>PDF, Word, PowerPoint, Excel or text · up to 50 MB</small>
+        </label>
+      )}
+
+      {state.status === 'error' ? <p className="cce-field-error">{state.message}</p> : null}
+    </div>
+  )
+}
+
+function ContentFields({
+  pending,
+  initial,
+  lessonId,
+  onBusyChange,
+}: {
+  pending: boolean
+  initial?: LearningMaterial
+  lessonId: string
+  onBusyChange: (busy: boolean) => void
+}) {
   // Keep document/file types when editing older items; new "PDF or document" items are saved as pdf.
   const [kind, setKind] = useState<ContentKind>(initial ? kindOf(initial.materialType) : 'video')
+  const initialUploadRef = parseMaterialStorageRef(initial?.fileUrl) ? (initial?.fileUrl ?? null) : null
+  const [fileSource, setFileSource] = useState<'upload' | 'link'>(
+    initial?.fileUrl && !initialUploadRef && kindOf(initial.materialType) === 'pdf' ? 'link' : 'upload',
+  )
+  const [uploadBusy, setUploadBusy] = useState(false)
+  function setBusy(busy: boolean) {
+    setUploadBusy(busy)
+    onBusyChange(busy)
+  }
   const storedType: DbMaterialType =
     kind === 'pdf' && initial && kindOf(initial.materialType) === 'pdf' ? initial.materialType : kind
   const [videoUrl, setVideoUrl] = useState(initial?.externalUrl ?? '')
@@ -86,7 +298,7 @@ function ContentFields({ pending, initial }: { pending: boolean; initial?: Learn
   return (
     <>
       <input type="hidden" name="materialType" value={storedType} />
-      <fieldset className="cce-kind-picker" disabled={pending}>
+      <fieldset className="cce-kind-picker" disabled={pending || uploadBusy}>
         <legend>What are you adding?</legend>
         {CONTENT_KINDS.map((k) => (
           <label key={k.kind} className={kind === k.kind ? 'is-selected' : undefined}>
@@ -168,19 +380,52 @@ function ContentFields({ pending, initial }: { pending: boolean; initial?: Learn
 
       {kind === 'pdf' ? (
         <div className="cce-field" key="pdf">
-          <label htmlFor="cce-file">File link</label>
-          <input
-            id="cce-file"
-            name="fileUrl"
-            type="url"
-            required
-            disabled={pending}
-            defaultValue={initial?.fileUrl ?? ''}
-            placeholder="https://drive.google.com/… or https://…/notes.pdf"
-          />
-          <p className="cce-help">
-            Paste a link that students can open, for example a Google Drive file shared as “Anyone with the link”.
-          </p>
+          <div className="cce-source-tabs" role="tablist" aria-label="How to add the file">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={fileSource === 'upload'}
+              className={fileSource === 'upload' ? 'is-selected' : undefined}
+              disabled={pending || uploadBusy}
+              onClick={() => setFileSource('upload')}
+            >
+              <Upload aria-hidden /> Upload a file
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={fileSource === 'link'}
+              className={fileSource === 'link' ? 'is-selected' : undefined}
+              disabled={pending || uploadBusy}
+              onClick={() => setFileSource('link')}
+            >
+              <Link2 aria-hidden /> Paste a link
+            </button>
+          </div>
+          {fileSource === 'upload' ? (
+            <MaterialFileUpload
+              lessonId={lessonId}
+              initialRef={initialUploadRef}
+              disabled={pending}
+              onBusyChange={setBusy}
+            />
+          ) : (
+            <>
+              <label htmlFor="cce-file">File link</label>
+              <input
+                id="cce-file"
+                name="fileUrl"
+                type="url"
+                required
+                disabled={pending}
+                defaultValue={initialUploadRef ? '' : (initial?.fileUrl ?? '')}
+                placeholder="https://drive.google.com/… or https://…/notes.pdf"
+              />
+              <p className="cce-help">
+                Paste a link that students can open, for example a Google Drive file shared as “Anyone with the link”.
+              </p>
+            </>
+          )}
         </div>
       ) : null}
 
@@ -234,6 +479,7 @@ export function CourseContentEditor({
   const [modal, setModal] = useState<ModalState>(null)
   const [notice, setNotice] = useState<{ text: string; tone: 'success' | 'error' } | null>(null)
   const [formError, setFormError] = useState('')
+  const [uploadBusy, setUploadBusy] = useState(false)
 
   const lessons = modules.flatMap((m) => m.lessons)
   const published = lessons.filter((l) => l.isPublished).length
@@ -241,6 +487,7 @@ export function CourseContentEditor({
   const [guideOpen, setGuideOpen] = useState(modules.length === 0)
 
   function open(next: ModalState) {
+    setUploadBusy(false)
     setFormError('')
     setModal(next)
   }
@@ -706,7 +953,12 @@ export function CourseContentEditor({
                 className="cce-form"
                 key={modal.material?.id ?? `new-${modal.lessonId}`}
               >
-                <ContentFields pending={pending} initial={modal.material} />
+                <ContentFields
+                  pending={pending}
+                  initial={modal.material}
+                  lessonId={modal.lessonId}
+                  onBusyChange={setUploadBusy}
+                />
                 <div className="cce-field">
                   <label htmlFor="cce-material-title">Title shown to students</label>
                   <input
@@ -736,6 +988,7 @@ export function CourseContentEditor({
                   onCancel={() => setModal(null)}
                   label={modal.material ? 'Save changes' : 'Add content'}
                   cancelLabel={modal.fresh ? 'Add content later' : 'Cancel'}
+                  uploading={uploadBusy}
                 />
               </form>
             </>
@@ -769,18 +1022,26 @@ function FormActions({
   onCancel,
   label,
   cancelLabel = 'Cancel',
+  uploading = false,
 }: {
   pending: boolean
   onCancel: () => void
   label: string
   cancelLabel?: string
+  uploading?: boolean
 }) {
   return (
     <div className="modal-actions">
       <button className="outline-button" type="button" disabled={pending} onClick={onCancel}>
         {cancelLabel}
       </button>
-      <button className="button" type="submit" disabled={pending} aria-busy={pending}>
+      <button
+        className="button"
+        type="submit"
+        disabled={pending || uploading}
+        aria-busy={pending}
+        title={uploading ? 'Wait for the file to finish uploading' : undefined}
+      >
         {pending ? 'Saving…' : label}
       </button>
     </div>
