@@ -102,6 +102,8 @@ export interface LearningMaterial {
   title: string
   materialType: DbMaterialType
   fileUrl: string | null
+  /** Short-lived signed link when fileUrl is an uploaded file ("storage:learning/..."). */
+  fileSignedUrl?: string | null
   externalUrl: string | null
   content: string | null
   sortOrder: number

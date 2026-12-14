@@ -104,7 +104,7 @@ function FileMaterialBody({
   material: LearningMaterial
   label: string
 }) {
-  const href = material.fileUrl ? safeExternalHref(material.fileUrl) : null
+  const href = material.fileSignedUrl || (material.fileUrl ? safeExternalHref(material.fileUrl) : null)
   if (!href) {
     return (
       <p className="panel-muted slp-material-empty">

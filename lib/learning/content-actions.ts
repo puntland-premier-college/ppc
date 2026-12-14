@@ -8,6 +8,7 @@
 import {
   runCreateLesson,
   runCreateMaterial,
+  runPrepareMaterialUpload,
   runCreateModule,
   runReorderLesson,
   runReorderMaterial,
@@ -17,9 +18,10 @@ import {
   runUpdateMaterial,
   runUpdateModule,
   type ContentMutationResult,
+  type MaterialUploadTicket,
 } from "@/lib/learning/content-mutations"
 
-export type { ContentMutationResult }
+export type { ContentMutationResult, MaterialUploadTicket }
 
 export async function createModule(
   formData: FormData,
@@ -79,4 +81,10 @@ export async function reorderMaterial(
   formData: FormData,
 ): Promise<ContentMutationResult> {
   return runReorderMaterial(formData)
+}
+
+export async function prepareMaterialUpload(
+  formData: FormData,
+): Promise<MaterialUploadTicket> {
+  return runPrepareMaterialUpload(formData)
 }

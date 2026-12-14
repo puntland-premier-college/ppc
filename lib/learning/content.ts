@@ -3,7 +3,9 @@
  * Never import from Client Components. Never use service_role.
  */
 
+import { PPC_STORAGE_BUCKET } from "@/lib/assignments/storage-config"
 import { summarizeLearningContent } from "@/lib/learning/content-shared"
+import { parseMaterialStorageRef } from "@/lib/learning/material-files"
 import { createClient } from "@/lib/supabase/server"
 import type {
   DbLessonType,
@@ -14,6 +16,8 @@ import type {
 } from "@/types"
 
 export { summarizeLearningContent }
+
+const MATERIAL_SIGNED_URL_SECONDS = 3600
 
 export type CourseLearningContentResult =
   | { ok: true; modules: LearningModule[] }
@@ -122,6 +126,36 @@ const CONTENT_SELECT = `
 `
 
 /**
+ * Adds a one-hour signed link to every uploaded lesson file the caller may read
+ * (storage RLS decides). Files that cannot be signed keep fileSignedUrl null.
+ */
+async function signUploadedMaterialFiles(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  modules: LearningModule[],
+): Promise<void> {
+  const materials = modules.flatMap((m) => m.lessons.flatMap((l) => l.materials))
+  const paths = [
+    ...new Set(materials.map((m) => parseMaterialStorageRef(m.fileUrl)).filter((p): p is string => Boolean(p))),
+  ]
+  if (!paths.length) return
+  const signed = new Map<string, string>()
+  try {
+    const { data } = await supabase.storage
+      .from(PPC_STORAGE_BUCKET)
+      .createSignedUrls(paths, MATERIAL_SIGNED_URL_SECONDS)
+    for (const item of data ?? []) {
+      if (item.path && item.signedUrl && !item.error) signed.set(item.path, item.signedUrl)
+    }
+  } catch {
+    // Leave links unsigned; the page shows the file as unavailable.
+  }
+  for (const material of materials) {
+    const path = parseMaterialStorageRef(material.fileUrl)
+    if (path) material.fileSignedUrl = signed.get(path) ?? null
+  }
+}
+
+/**
  * Loads modules → lessons → materials for a course the caller can see under RLS.
  * Does not fall back to mock data.
  */
@@ -154,6 +188,7 @@ export async function loadCourseLearningContent(
       .filter((m): m is LearningModule => m !== null)
       .sort((a, b) => a.sortOrder - b.sortOrder)
 
+    await signUploadedMaterialFiles(supabase, modules)
     return { ok: true, modules }
   } catch {
     return { ok: false, message: "Course content could not be loaded." }

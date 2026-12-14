@@ -8,6 +8,7 @@
  */
 
 import { parseSafeHttpUrl } from "@/lib/learning/external-video"
+import { parseMaterialStorageRef } from "@/lib/learning/material-files"
 import type { DbLessonType, DbMaterialType, LearningModule } from "@/types"
 
 export const DB_LESSON_TYPES: DbLessonType[] = ["video", "pdf", "written", "mixed"]
@@ -194,10 +195,10 @@ export function validateMaterialSources(input: {
     materialType === "file"
   ) {
     if (!hasFile) {
-      return "This content type requires a real file URL (upload storage is not configured yet)."
+      return "Upload a file or paste a link to the file."
     }
-    if (!parseSafeHttpUrl(fileUrl)) {
-      return "Enter a valid http(s) file URL. PPC does not upload files in this form yet."
+    if (!parseMaterialStorageRef(fileUrl) && !parseSafeHttpUrl(fileUrl)) {
+      return "Upload the file again, or enter a valid http(s) file link."
     }
     return null
   }

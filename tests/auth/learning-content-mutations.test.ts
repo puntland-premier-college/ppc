@@ -70,7 +70,7 @@ describe("learning content shared helpers", () => {
         externalUrl: "https://example.com",
         content: null,
       }),
-    ).toMatch(/file URL/)
+    ).toMatch(/Upload a file or paste a link/)
     expect(
       validateMaterialSources({
         materialType: "external_link",
@@ -235,7 +235,7 @@ describe("learning content mutations authorization", () => {
       },
     )
     expect(result.ok).toBe(false)
-    if (!result.ok) expect(result.message).toMatch(/file URL/)
+    if (!result.ok) expect(result.message).toMatch(/Upload a file or paste a link/)
   })
 
   it("allows instructor through auth gate (RLS still applies at DB)", async () => {
