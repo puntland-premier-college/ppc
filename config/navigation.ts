@@ -7,6 +7,7 @@ import {
   Check,
   ClipboardCheck,
   GraduationCap,
+  FileText,
   LayoutDashboard,
   ListChecks,
   LogOut,
@@ -53,6 +54,7 @@ export const portalNavigation: Record<Portal, PortalNavigation> = {
       { label: 'Results', icon: Check, href: '/student/results' },
       { label: 'Finance', icon: Wallet, href: '/student/finance' },
       { label: 'Certificates', icon: GraduationCap, href: '/student/certificates' },
+      { label: 'Documents', icon: FileText, href: '/student/documents' },
       { label: 'Profile', icon: UserRound, href: '/student/profile' },
     ],
     footer: [

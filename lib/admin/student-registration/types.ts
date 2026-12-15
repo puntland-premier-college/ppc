@@ -20,7 +20,7 @@ export const ADMISSION_STEP_LABELS: Record<AdmissionStep, string> = {
   emergency: "Emergency Contact",
   education: "Previous Education",
   admission: "Admission & Program",
-  documents: "Required Documents",
+  documents: "Documents (optional)",
   review: "Review & Confirmation",
 }
 

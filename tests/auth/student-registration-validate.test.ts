@@ -32,7 +32,7 @@ describe("student registration validateStep", () => {
     expect(validateStep("guardian", form)).toEqual([])
   })
 
-  it("requires transfer documents only for transfer admissions", () => {
+  it("accepts uploaded documents for new and transfer admissions", () => {
     const form = emptyAdmissionFormState()
     form.admissionType = "new"
     const docs = [
@@ -64,12 +64,18 @@ describe("student registration validateStep", () => {
 
     expect(validateStep("documents", form, undefined, docs)).toEqual([])
 
+    // Documents are optional, also for transfers.
     form.admissionType = "transfer"
-    expect(
-      validateStep("documents", form, undefined, docs).some(
-        (i) => i.field === "transfer_documents",
-      ),
-    ).toBe(true)
+    expect(validateStep("documents", form, undefined, docs)).toEqual([])
+  })
+
+  it("lets a student be registered without any documents", () => {
+    const form = emptyAdmissionFormState()
+    form.admissionType = "new"
+    expect(validateStep("documents", form, undefined, [])).toEqual([])
+    expect(validateStep("documents", form, undefined, undefined)).toEqual([])
+    form.admissionType = "transfer"
+    expect(validateStep("documents", form, undefined, [])).toEqual([])
   })
 })
 

@@ -1064,14 +1064,17 @@ export function RegistrationWizard({
 
         {step === 'documents' ? (
           <div className="admission-documents">
+            <p className="profile-muted admission-span-2 admission-documents-note">
+              All documents are optional. You can register the student without uploading any of them.
+            </p>
             {(
               [
-                ['photo', 'Passport-size Photograph *'],
+                ['photo', 'Passport-size Photograph'],
                 ['national_id', 'National ID / Passport'],
-                ['certificate', 'Secondary School Certificate *'],
-                ['transcript', 'Academic Transcript *'],
+                ['certificate', 'Secondary School Certificate'],
+                ['transcript', 'Academic Transcript'],
                 ...(form.admissionType === 'transfer'
-                  ? ([['transfer_documents', 'Transfer Supporting Documents *']] as const)
+                  ? ([['transfer_documents', 'Transfer Supporting Documents']] as const)
                   : []),
                 ['other', 'Other Supporting Documents'],
               ] as const
@@ -1140,7 +1143,7 @@ export function RegistrationWizard({
                 ['Emergency Contact', 'emergency'],
                 ['Previous Education', 'education'],
                 ['Admission & Program', 'admission'],
-                ['Required Documents', 'documents'],
+                ['Documents', 'documents'],
               ] as const
             ).map(([title, target]) => (
               <div key={target} className="admission-review-section">

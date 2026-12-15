@@ -282,7 +282,14 @@ export async function getAdminStudentProfile(
       s(a, "faculty_id") || s(departmentRow, "faculty_id"),
     )
 
-    const docRows = ((docsRes.data ?? []) as Row[]).sort(
+    // Documents the student uploaded from the student portal (student_documents).
+    const { data: portalDocs } = await supabase
+      .from("student_documents")
+      .select("id, document_type, file_name, storage_path, mime_type, byte_size, created_at")
+      .eq("student_id", userId)
+    const portalIds = new Set(((portalDocs ?? []) as Row[]).map((row) => s(row, "id")))
+
+    const docRows = [...((docsRes.data ?? []) as Row[]), ...((portalDocs ?? []) as Row[])].sort(
       (x, y) => DOCUMENT_ORDER.indexOf(s(x, "document_type")) - DOCUMENT_ORDER.indexOf(s(y, "document_type")),
     )
     const paths = docRows.map((row) => s(row, "storage_path"))
@@ -296,7 +303,9 @@ export async function getAdminStudentProfile(
     const documents: StudentDocument[] = docRows.map((row) => ({
       id: s(row, "id"),
       type: s(row, "document_type"),
-      label: DOCUMENT_LABELS[s(row, "document_type")] ?? s(row, "document_type"),
+      label:
+        (DOCUMENT_LABELS[s(row, "document_type")] ?? s(row, "document_type")) +
+        (portalIds.has(s(row, "id")) ? " · uploaded by student" : ""),
       fileName: s(row, "file_name"),
       mimeType: s(row, "mime_type"),
       byteSize: Number(row.byte_size ?? 0),
