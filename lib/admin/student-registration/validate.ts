@@ -325,33 +325,8 @@ export function validateStep(
     }
   }
 
-  if (step === "documents") {
-    const docs = documents ?? []
-    const has = (type: AdmissionDocumentType) =>
-      docs.some((d) => d.documentType === type)
-
-    if (!has("photo")) {
-      issues.push({ field: "photo", message: "Passport-size photograph is required." })
-    }
-    if (!has("certificate")) {
-      issues.push({
-        field: "certificate",
-        message: "Secondary school certificate is required.",
-      })
-    }
-    if (!has("transcript")) {
-      issues.push({
-        field: "transcript",
-        message: "Academic transcript is required.",
-      })
-    }
-    if (form.admissionType === "transfer" && !has("transfer_documents")) {
-      issues.push({
-        field: "transfer_documents",
-        message: "Transfer supporting documents are required.",
-      })
-    }
-  }
+  // Documents are optional: registration can be completed without uploads.
+  // (File type and size are still checked when a file is uploaded.)
 
   if (step === "review") {
     for (const s of [

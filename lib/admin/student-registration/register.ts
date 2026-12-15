@@ -418,7 +418,7 @@ export async function runRegisterStudentAdmission(
       ok: false,
       code: "finalize_failed",
       message:
-        "Student and enrollment exist but the admission could not be marked registered. Verify required documents and retry.",
+        "Student and enrollment exist but the admission could not be marked registered. Please retry.",
       compensated: false,
     }
   }
