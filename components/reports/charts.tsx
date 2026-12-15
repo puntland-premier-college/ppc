@@ -121,6 +121,15 @@ export function BarList({ data, unit, max }: { data: Datum[]; unit?: string; max
 /* ------------------------------ column chart ------------------------------ */
 
 /**
+ * Top of the column axis: the largest total rounded up to an even whole number (at least 2),
+ * so the middle gridline is a whole number too (max 1 → axis 0 / 1 / 2, not 0 / 1 / 1).
+ */
+export function columnAxisTop(totals: number[]): number {
+  const max = Math.ceil(Math.max(0, ...totals.filter((t) => Number.isFinite(t))))
+  return Math.max(2, max % 2 === 0 ? max : max + 1)
+}
+
+/**
  * Vertical columns over time. `series` with one entry = plain columns (no legend);
  * two or more = stacked columns with a legend.
  */
@@ -136,15 +145,16 @@ export function ColumnChart({
   height?: number
 }) {
   const totals = points.map((p) => series.reduce((t, s) => t + (p.values[s.key] ?? 0), 0))
-  const top = Math.max(1, ...totals)
-  const ticks = [0, 0.5, 1].map((f) => Math.round(top * f))
+  const top = columnAxisTop(totals)
+  // Top, middle and base labels for the 100% / 50% / 0% gridlines.
+  const ticks = [top, top / 2, 0]
   return (
     <div className="rpt-columns-wrap">
       {series.length > 1 ? <Legend series={series} /> : null}
       <div className="rpt-columns" style={{ height }}>
         <div className="rpt-columns-axis" aria-hidden>
-          {[...ticks].reverse().map((t) => (
-            <span key={t}>{fmt(t, unit)}</span>
+          {ticks.map((t, i) => (
+            <span key={['top', 'mid', 'base'][i]}>{fmt(t, unit)}</span>
           ))}
         </div>
         <div className="rpt-columns-plot">
