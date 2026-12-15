@@ -15,6 +15,7 @@ import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
 import { updateSemester } from '@/lib/admin/academic-actions'
 import type { AcademicYearOption, AdminSemester } from '@/lib/admin/academic'
+import { formatSemesterDates } from '@/lib/admin/curriculum-shared'
 
 export function AdminSemesters({
   semesters,
@@ -134,9 +135,10 @@ export function AdminSemesters({
               <tr>
                 <th>Semester</th>
                 <th>Academic Year</th>
-                <th>Program</th>
                 <th>Number</th>
-                <th>Offerings</th>
+                <th>Dates</th>
+                <th>Courses</th>
+                <th>Students</th>
                 <th>Status</th>
                 <th>Actions</th>
               </tr>
@@ -148,11 +150,10 @@ export function AdminSemesters({
                     <strong className="program-name-cell">{item.name}</strong>
                   </td>
                   <td>{item.academicYearName}</td>
-                  <td>
-                    {item.programName} ({item.programCode})
-                  </td>
                   <td>{item.semesterNumber}</td>
-                  <td>{item.offeringCount}</td>
+                  <td className="semester-dates-cell">{formatSemesterDates(item.startDate, item.endDate) || 'Not set'}</td>
+                  <td>{item.courseCount}</td>
+                  <td>{item.studentCount}</td>
                   <td>
                     <StatusBadge status={item.status} />
                   </td>

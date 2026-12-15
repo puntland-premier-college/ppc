@@ -36,6 +36,8 @@ import {
   MAX_CURRICULUM_SEMESTERS,
   semesterLabel,
   sumCredits,
+  formatSemesterDates,
+  type CalendarSemester,
   type CurriculumItem,
   type CurriculumProgramSummary,
 } from '@/lib/admin/curriculum-shared'
@@ -76,12 +78,14 @@ export function ProgramCurriculum({
   program,
   items,
   catalog,
+  calendar,
   courses,
   options,
 }: {
   program: CurriculumProgramSummary
   items: CurriculumItem[]
   catalog: Array<{ id: string; code: string; title: string; credits: number | null }>
+  calendar: CalendarSemester[]
   courses: Course[]
   options: CourseFormOptions
 }) {
@@ -99,6 +103,37 @@ export function ProgramCurriculum({
   const semesterCount = Math.max(semesters.length, 1)
   const [open, setOpen] = useState<number[]>(() => (semesters.length ? [semesters[0].number] : []))
   const courseById = useMemo(() => new Map(courses.map((c) => [c.id, c])), [courses])
+  const calendarByNumber = useMemo(() => {
+    const map = new Map<number, CalendarSemester[]>()
+    for (const s of calendar) map.set(s.semesterNumber, [...(map.get(s.semesterNumber) ?? []), s])
+    return map
+  }, [calendar])
+
+  // Curriculum semester N is Semester N in Academic Management → Semesters (any academic year).
+  function scheduleText(n: number): string {
+    const runs = calendarByNumber.get(n) ?? []
+    if (!runs.length) return `Not scheduled — add Semester ${n} in Academic Management → Semesters`
+    return runs
+      .map((r) => {
+        const dates = formatSemesterDates(r.startDate, r.endDate)
+        const students = r.students ? ` · ${r.students} student${r.students === 1 ? '' : 's'}` : ''
+        return `${r.academicYearName}${dates ? ` · ${dates}` : ''}${students}`
+      })
+      .join('  |  ')
+  }
+
+  function scheduleNote(n: number) {
+    const runs = calendarByNumber.get(n) ?? []
+    return (
+      <span className={`curriculum-semester-when${runs.length ? '' : ' is-missing'}`}>
+        {runs.length ? (
+          scheduleText(n)
+        ) : (
+          <Link href="/admin/academics/semesters">Not scheduled — add Semester {n} in Academic Management</Link>
+        )}
+      </span>
+    )
+  }
 
   const [query, setQuery] = useState('')
   const [semesterFilter, setSemesterFilter] = useState('')
@@ -118,9 +153,10 @@ export function ProgramCurriculum({
       )
   }, [items, query, semesterFilter, typeFilter])
 
-  // Courses without an offering default the instructor form to this program.
+  // Assign within this program: the modal asks for the academic year + semester, and the
+  // action updates that semester's offering (opened automatically from the curriculum).
   function withProgram(course: Course): Course {
-    return course.programId ? course : { ...course, programId: program.code }
+    return { ...course, offeringId: undefined, programId: program.code, academicYearId: '', semesterId: '' }
   }
 
   function saved(message: string) {
@@ -388,6 +424,7 @@ export function ProgramCurriculum({
                         <CalendarDays aria-hidden />
                         <strong>{semester.label}</strong>
                       </button>
+                      {scheduleNote(semester.number)}
                       <span className="curriculum-chip blue">
                         {semester.courseCount} Course{semester.courseCount === 1 ? '' : 's'}
                       </span>
@@ -523,6 +560,7 @@ export function ProgramCurriculum({
                   {s.courseCount} course{s.courseCount === 1 ? '' : 's'}
                   {s.practicalCount ? ` · ${s.practicalCount} practical` : ''}
                 </span>
+                <span className="curriculum-structure-when">{scheduleText(s.number)}</span>
                 <span
                   className="curriculum-structure-bar"
                   style={{

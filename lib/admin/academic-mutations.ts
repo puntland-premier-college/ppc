@@ -275,6 +275,8 @@ export async function runCreateSemester(
         name,
         semester_number: semesterNumber,
         status,
+        start_date: startDate || null,
+        end_date: endDate || null,
       })
       .select("id")
       .maybeSingle()
@@ -389,6 +391,9 @@ export async function runUpdateSemester(
           name,
           semester_number: semesterNumber,
           status,
+          // Only change dates when the form sent them (Archive and other callers omit them).
+          ...(formData.has("startDate") ? { start_date: startDate || null } : {}),
+          ...(formData.has("endDate") ? { end_date: endDate || null } : {}),
         },
         { count: "exact" },
       )

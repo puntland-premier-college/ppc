@@ -129,9 +129,9 @@ function item(partial: Partial<CurriculumItem> & { code: string }): CurriculumIt
 }
 
 describe("curriculum shared helpers", () => {
-  it("labels semesters in words", () => {
-    expect(semesterLabel(1)).toBe("Semester One")
-    expect(semesterLabel(6)).toBe("Semester Six")
+  it("labels semesters like Academic Management", () => {
+    expect(semesterLabel(1)).toBe("Semester 1")
+    expect(semesterLabel(6)).toBe("Semester 6")
   })
 
   it("parses semester numbers within 1..12", () => {

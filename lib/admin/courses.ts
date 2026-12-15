@@ -184,10 +184,10 @@ async function loadPrimaryOfferings(
           name
         )
       ),
-      instructor_profiles!inner (
+      instructor_profiles (
         user_id,
         instructor_number,
-        profiles!inner (
+        profiles (
           full_name
         )
       )
@@ -207,8 +207,9 @@ async function loadPrimaryOfferings(
     if (!program || typeof program !== "object") continue
     const instructorRaw = row.instructor_profiles
     const instructor = Array.isArray(instructorRaw) ? instructorRaw[0] : instructorRaw
-    if (!instructor || typeof instructor !== "object") continue
-    const profileRaw = (instructor as { profiles?: unknown }).profiles
+    // Offerings opened automatically from the curriculum have no instructor yet.
+    const hasInstructor = Boolean(instructor && typeof instructor === "object")
+    const profileRaw = hasInstructor ? (instructor as { profiles?: unknown }).profiles : null
     const profile = Array.isArray(profileRaw) ? profileRaw[0] : profileRaw
     const fullName =
       profile && typeof profile === "object"
@@ -218,10 +219,10 @@ async function loadPrimaryOfferings(
     const ctx: OfferingContext = {
       offeringId: String(row.id),
       semesterId: String(row.semester_id),
-      instructorUserId: String(row.instructor_id),
-      instructorNumber: String(
-        (instructor as { instructor_number?: string }).instructor_number ?? "",
-      ),
+      instructorUserId: row.instructor_id ? String(row.instructor_id) : "",
+      instructorNumber: hasInstructor
+        ? String((instructor as { instructor_number?: string }).instructor_number ?? "")
+        : "",
       instructorName: fullName,
       academicYearId: String((year as { id?: string }).id ?? ""),
       yearName: String((year as { name?: string }).name ?? ""),

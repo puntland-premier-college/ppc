@@ -52,8 +52,8 @@ export function SemesterFormModal({
   const [semesterNumber, setSemesterNumber] = useState(
     String(semester?.semesterNumber ?? initialSuggestion.semesterNumber),
   )
-  const [startDate, setStartDate] = useState(isEdit ? '' : initialSuggestion.startDate)
-  const [endDate, setEndDate] = useState(isEdit ? '' : initialSuggestion.endDate)
+  const [startDate, setStartDate] = useState(isEdit ? (semester?.startDate ?? '') : initialSuggestion.startDate)
+  const [endDate, setEndDate] = useState(isEdit ? (semester?.endDate ?? '') : initialSuggestion.endDate)
   const [status, setStatus] = useState(semester?.status || 'Draft')
 
   // Only auto-refresh suggested fields that the user has not touched.
@@ -243,8 +243,7 @@ export function SemesterFormModal({
         </div>
         <p className="modal-muted">
           Start and end dates are suggested from the academic year calendar and stay editable.
-          They are validated here; storing them in the database needs the optional semester dates
-          migration (not applied yet).
+          They are saved with the semester and shown in the curriculum.
         </p>
         <div className="modal-actions">
           <button type="button" className="outline-button" disabled={pending} onClick={onClose}>

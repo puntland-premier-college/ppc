@@ -242,9 +242,12 @@ export function StudentProfileBody({
               />
             </dl>
             <StudentEnrollmentActions
+              studentUserId={profile.userId}
               enrollment={profile.enrollment}
               semesterOptions={profile.semesterOptions}
               suggestedNextSemesterId={profile.suggestedNextSemesterId}
+              programOptions={profile.programOptions}
+              suggestedProgramId={profile.suggestedProgramId}
               disabled={student.status === 'Archived'}
             />
             {profile.enrollmentHistory.length > 1 ? (

@@ -6453,3 +6453,33 @@ fieldset.sed-field { border: 0; margin: 0; padding: 0; min-width: 0; }
   .curriculum-semester-head{flex-wrap:wrap}
   .curriculum-semester-toggle{width:100%}
 }
+.curriculum-semester-when{flex:1 1 auto;min-width:0;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.curriculum-semester-when a{color:var(--orange);text-decoration:none;font-weight:600}
+.curriculum-semester-when a:hover{text-decoration:underline}
+.curriculum-semester-toggle{margin-right:0}
+.curriculum-structure-when{color:var(--muted);font-size:11.5px;margin-top:4px;line-height:1.4}
+@media (max-width:720px){.curriculum-semester-when{white-space:normal;flex-basis:100%}}
+.semester-curriculum-panel h2{margin-bottom:4px}
+.semester-program-group{margin-top:18px;border:1px solid var(--line)}
+.semester-program-head{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 14px;background:#fff7f0;border-bottom:1px solid #f5dcc6;flex-wrap:wrap}
+.semester-program-head strong{display:block;color:var(--navy);font-size:15px}
+.semester-program-head span{color:var(--muted);font-size:12.5px}
+.semester-program-group .curriculum-table-wrap{padding:6px 14px 12px}
+.semester-details-page .curriculum-view-link{display:inline-flex;align-items:center;gap:6px;width:auto;margin:0}
+.semester-details-page .curriculum-view-link svg{width:15px;height:15px}
+.semester-dates-cell{white-space:nowrap}
+.semester-program-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.semester-details-page .semester-promote-button{display:inline-flex;align-items:center;gap:6px;width:auto;margin:0;padding:9px 14px}
+.semester-details-page .semester-promote-button svg{width:15px;height:15px}
+.semester-details-page .semester-promote-button:disabled{opacity:.5;cursor:not-allowed}
+.promote-list-head{margin:14px 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.promote-students,.promote-outcomes{list-style:none;margin:0 0 12px;padding:0;max-height:300px;overflow:auto;border:1px solid var(--line)}
+.promote-students li{padding:8px 12px;border-bottom:1px solid #edf0f3}
+.promote-students li:last-child,.promote-outcomes li:last-child{border-bottom:0}
+.promote-students .curriculum-check{padding:0}
+.promote-students strong{display:block;color:var(--navy);font-size:13.5px}
+.promote-students small{color:var(--muted);font-size:12px}
+.promote-outcomes li{display:flex;justify-content:space-between;gap:12px;padding:9px 12px;border-bottom:1px solid #edf0f3;font-size:13px}
+.promote-outcomes li strong{color:var(--navy)}
+.promote-outcomes li.is-ok span{color:#23784a}
+.promote-outcomes li.is-failed span{color:#b42318}

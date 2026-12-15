@@ -5,6 +5,7 @@ import { notFound } from "next/navigation"
 import { AdminSemesterDetails } from "@/components/admin/academic/semester-details"
 import { AdminProgramDetailSkeleton } from "@/components/shared/skeletons"
 import { getAdminSemesterById } from "@/lib/admin/academic"
+import { getSemesterOverview } from "@/lib/admin/semester-overview"
 
 type Props = { params: Promise<{ semesterId: string }> }
 
@@ -16,7 +17,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 async function Loader({ semesterId }: { semesterId: string }) {
-  const result = await getAdminSemesterById(semesterId)
+  const [result, overview] = await Promise.all([getAdminSemesterById(semesterId), getSemesterOverview(semesterId)])
   if (!result.ok) {
     if ("notFound" in result && result.notFound) notFound()
     notFound()
@@ -26,6 +27,7 @@ async function Loader({ semesterId }: { semesterId: string }) {
       semester={result.semester}
       years={result.years}
       semesters={result.semesters}
+      overview={overview}
     />
   )
 }
