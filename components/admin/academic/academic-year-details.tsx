@@ -7,6 +7,7 @@ import { AcademicYearFormModal } from '@/components/admin/academic/academic-year
 import { Notice } from '@/components/shared/notice'
 import { StatGrid } from '@/components/shared/stat-grid'
 import { StatusBadge } from '@/components/shared/status-badge'
+import { formatSemesterDates } from '@/lib/admin/curriculum-shared'
 import type {
   AcademicProgramOption,
   AdminAcademicYear,
@@ -70,7 +71,9 @@ export function AdminAcademicYearDetails({
                 <tr>
                   <th>Semester</th>
                   <th>Number</th>
-                  <th>Offerings</th>
+                  <th>Dates</th>
+                  <th>Courses</th>
+                  <th>Students</th>
                   <th>Status</th>
                   <th>Actions</th>
                 </tr>
@@ -80,7 +83,9 @@ export function AdminAcademicYearDetails({
                   <tr key={item.id}>
                     <td>{item.name}</td>
                     <td>{item.semesterNumber}</td>
-                    <td>{item.offeringCount}</td>
+                    <td className="semester-dates-cell">{formatSemesterDates(item.startDate, item.endDate) || 'Not set'}</td>
+                    <td>{item.courseCount}</td>
+                    <td>{item.studentCount}</td>
                     <td>
                       <StatusBadge status={item.status} />
                     </td>

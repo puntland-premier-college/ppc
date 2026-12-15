@@ -37,6 +37,7 @@ async function CurriculumLoader({ programCode }: { programCode: string }) {
       program={result.program}
       items={result.items}
       catalog={result.catalog}
+      calendar={result.calendar}
       courses={coursesResult.ok ? coursesResult.courses : []}
       options={optionsResult.ok ? optionsResult.options : EMPTY_COURSE_FORM_OPTIONS}
     />

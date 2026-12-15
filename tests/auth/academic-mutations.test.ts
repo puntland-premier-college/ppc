@@ -173,6 +173,37 @@ describe("academic mutations", () => {
     })
   })
 
+  it("saves the chosen start and end dates when creating a semester", async () => {
+    const state: MockState = { inserts: [], updates: [] }
+    const result = await runCreateSemester(
+      semesterForm({ startDate: "2027-09-01", endDate: "2028-01-31" }),
+      {
+        loadSession: async () => session(["admin"]),
+        createSessionClient: async () => createMockClient("semesters", state) as never,
+      },
+    )
+    expect(result.ok).toBe(true)
+    expect(state.inserts[0]).toMatchObject({ start_date: "2027-09-01", end_date: "2028-01-31" })
+  })
+
+  it("saves edited dates, and clears them only when the form sends them empty", async () => {
+    const state: MockState = { existing: { id: "sem-1" }, inserts: [], updates: [] }
+    const deps = {
+      loadSession: async () => session(["admin"]),
+      createSessionClient: async () => createMockClient("semesters", state) as never,
+    }
+    await runUpdateSemester(semesterForm({ id: "sem-1", startDate: "2027-02-15", endDate: "2027-07-31" }), deps)
+    expect(state.updates[0]).toMatchObject({ start_date: "2027-02-15", end_date: "2027-07-31" })
+
+    await runUpdateSemester(semesterForm({ id: "sem-1", startDate: "", endDate: "" }), deps)
+    expect(state.updates[1]).toMatchObject({ start_date: null, end_date: null })
+
+    // Archive (and other callers) send no date fields: existing dates are left alone.
+    await runUpdateSemester(semesterForm({ id: "sem-1", status: "Archived" }), deps)
+    expect(state.updates[2]).not.toHaveProperty("start_date")
+    expect(state.updates[2]).not.toHaveProperty("end_date")
+  })
+
   it("rejects duplicate semester names within the same academic year", async () => {
     const state: MockState = {
       inserts: [],

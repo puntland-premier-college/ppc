@@ -1,6 +1,6 @@
 'use client'
 
-import { ArrowRightCircle, RefreshCw } from 'lucide-react'
+import { ArrowRightCircle, GraduationCap, RefreshCw } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { useState, useTransition } from 'react'
 
@@ -8,6 +8,7 @@ import { Modal } from '@/components/shared/modal'
 import { Notice } from '@/components/shared/notice'
 import {
   changeStudentEnrollmentStatus,
+  enrollStudentInProgram,
   moveStudentToSemester,
 } from '@/lib/admin/student-enrollment-actions'
 
@@ -27,14 +28,20 @@ const DB_TO_CHOICE: Record<string, string> = {
 
 /** "Change status" and "Move to next semester" for the student's current enrollment. */
 export function StudentEnrollmentActions({
+  studentUserId,
   enrollment,
   semesterOptions,
   suggestedNextSemesterId,
+  programOptions,
+  suggestedProgramId,
   disabled,
 }: {
+  studentUserId: string
   enrollment: { id: string; status: string; semesterId: string } | null
   semesterOptions: Array<{ id: string; label: string }>
   suggestedNextSemesterId: string | null
+  programOptions: Array<{ id: string; label: string }>
+  suggestedProgramId: string | null
   disabled?: boolean
 }) {
   const router = useRouter()
@@ -45,8 +52,19 @@ export function StudentEnrollmentActions({
   const [notice, setNotice] = useState('')
   const [pending, startTransition] = useTransition()
 
-  if (!enrollment) {
-    return <p className="student-profile-note">No program enrollment yet.</p>
+  // No current (active/pending) enrollment: offer to enroll the student in a programme semester.
+  if (!enrollment || !['active', 'pending'].includes(enrollment.status)) {
+    return (
+      <EnrollStudent
+        studentUserId={studentUserId}
+        hasPast={Boolean(enrollment)}
+        semesterOptions={semesterOptions}
+        programOptions={programOptions}
+        suggestedProgramId={suggestedProgramId}
+        suggestedSemesterId={enrollment ? suggestedNextSemesterId : null}
+        disabled={disabled}
+      />
+    )
   }
   const current = enrollment
 
@@ -163,6 +181,132 @@ export function StudentEnrollmentActions({
               onClick={() => run(() => moveStudentToSemester(current.id, semesterId))}
             >
               {pending ? 'Moving…' : 'Move student'}
+            </button>
+          </div>
+        </Modal>
+      ) : null}
+    </div>
+  )
+}
+
+/** Enroll a student (with no current enrollment) in a programme + semester. */
+function EnrollStudent({
+  studentUserId,
+  hasPast,
+  semesterOptions,
+  programOptions,
+  suggestedProgramId,
+  suggestedSemesterId,
+  disabled,
+}: {
+  studentUserId: string
+  hasPast: boolean
+  semesterOptions: Array<{ id: string; label: string }>
+  programOptions: Array<{ id: string; label: string }>
+  suggestedProgramId: string | null
+  suggestedSemesterId: string | null
+  disabled?: boolean
+}) {
+  const router = useRouter()
+  const [open, setOpen] = useState(false)
+  const [programId, setProgramId] = useState('')
+  const [semesterId, setSemesterId] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [pending, startTransition] = useTransition()
+
+  function start() {
+    setError('')
+    setNotice('')
+    setProgramId(
+      suggestedProgramId && programOptions.some((p) => p.id === suggestedProgramId) ? suggestedProgramId : '',
+    )
+    setSemesterId(suggestedSemesterId ?? '')
+    setOpen(true)
+  }
+
+  function submit() {
+    setError('')
+    startTransition(async () => {
+      const result = await enrollStudentInProgram(studentUserId, programId, semesterId)
+      if (!result.ok) {
+        setError(result.message)
+        return
+      }
+      setOpen(false)
+      setNotice(result.message)
+      router.refresh()
+    })
+  }
+
+  const blocked = programOptions.length === 0 || semesterOptions.length === 0
+
+  return (
+    <div className="student-enrollment-actions">
+      {notice ? <Notice tone="success">{notice}</Notice> : null}
+      <p className="student-profile-note">
+        {hasPast ? 'No current enrollment. The last one is finished.' : 'No program enrollment yet.'}
+      </p>
+      <div className="student-enrollment-buttons">
+        <button
+          type="button"
+          className="button lifecycle-button"
+          onClick={start}
+          disabled={disabled || blocked}
+          title={
+            programOptions.length === 0
+              ? 'Create an active program first.'
+              : semesterOptions.length === 0
+                ? 'Create a semester under Academic Management first.'
+                : undefined
+          }
+        >
+          <GraduationCap aria-hidden="true" /> Enroll student
+        </button>
+      </div>
+
+      {open ? (
+        <Modal onClose={pending ? () => undefined : () => setOpen(false)} showClose={!pending}>
+          <div className="eyebrow orange-text">Enrollment</div>
+          <h2>Enroll student</h2>
+          <p className="modal-muted">
+            Creates an Active enrollment in the chosen program and semester. The courses of that semester in the
+            program&apos;s curriculum open automatically and the student is enrolled in them.
+          </p>
+          <label className="student-enrollment-select">
+            Program
+            <select value={programId} onChange={(e) => setProgramId(e.target.value)} disabled={pending}>
+              <option value="">Select program</option>
+              {programOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="student-enrollment-select">
+            Semester
+            <select value={semesterId} onChange={(e) => setSemesterId(e.target.value)} disabled={pending}>
+              <option value="">Select semester</option>
+              {semesterOptions.map((option) => (
+                <option key={option.id} value={option.id}>
+                  {option.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {error ? <Notice tone="error">{error}</Notice> : null}
+          <div className="modal-actions">
+            <button className="outline-button" type="button" onClick={() => setOpen(false)} disabled={pending}>
+              Cancel
+            </button>
+            <button
+              className="button"
+              type="button"
+              disabled={pending || !programId || !semesterId}
+              onClick={submit}
+            >
+              {pending ? 'Enrolling…' : 'Enroll student'}
             </button>
           </div>
         </Modal>

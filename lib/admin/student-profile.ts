@@ -122,6 +122,10 @@ export type StudentFullProfile = {
   semesterOptions: Array<{ id: string; label: string }>
   /** The semester right after the current one, if any. */
   suggestedNextSemesterId: string | null
+  /** Active programmes a student can be enrolled in. */
+  programOptions: Array<{ id: string; label: string }>
+  /** Programme from the student's admission, to preselect when enrolling. */
+  suggestedProgramId: string | null
   documents: StudentDocument[]
   photoUrl: string | null
 }
@@ -197,7 +201,7 @@ export async function getAdminStudentProfile(
 
     // Current placement comes from the newest active/pending enrollment, so it
     // follows "Move to next semester". The admission record is only a fallback.
-    const [{ data: enrollmentRows }, { data: semesterRows }, { data: yearRows }] = await Promise.all([
+    const [{ data: enrollmentRows }, { data: semesterRows }, { data: yearRows }, { data: activeProgramRows }] = await Promise.all([
       supabase
         .from("enrollments")
         .select("id, program_id, academic_year_id, semester_id, status, enrollment_date, created_at")
@@ -206,6 +210,7 @@ export async function getAdminStudentProfile(
         .order("created_at", { ascending: false }),
       supabase.from("semesters").select("id, name, semester_number, academic_year_id, status"),
       supabase.from("academic_years").select("id, name, start_date, status"),
+      supabase.from("programs").select("id, code, name, status").eq("status", "active").order("name", { ascending: true }),
     ])
     const enrollments = (enrollmentRows ?? []) as Row[]
     const enrollmentRow =
@@ -397,6 +402,11 @@ export async function getAdminStudentProfile(
         enrollmentHistory,
         semesterOptions,
         suggestedNextSemesterId,
+        programOptions: ((activeProgramRows ?? []) as Row[]).map((row) => ({
+          id: s(row, "id"),
+          label: `${s(row, "name")} (${s(row, "code")})`,
+        })),
+        suggestedProgramId: s(a, "program_id") || null,
         documents,
         photoUrl: photo?.url ?? null,
       },

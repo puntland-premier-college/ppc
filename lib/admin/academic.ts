@@ -43,8 +43,15 @@ export type AdminSemester = {
   programName: string
   name: string
   semesterNumber: number
+  /** ISO yyyy-mm-dd, or null when not set. */
+  startDate: string | null
+  endDate: string | null
   status: AcademicStatus
   offeringCount: number
+  /** Curriculum courses (all programmes) placed in this semester number. */
+  courseCount: number
+  /** Active students enrolled in this semester. */
+  studentCount: number
 }
 
 export type AcademicProgramOption = {
@@ -149,6 +156,27 @@ async function loadSemesterCountsByYear(
     counts.set(yearId, (counts.get(yearId) ?? 0) + 1)
   }
   return counts
+}
+
+/** Curriculum course counts per semester number and active student counts per semester. */
+async function loadSemesterCurriculumCounts(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<{ coursesByNumber: Map<number, number>; studentsBySemester: Map<string, number> }> {
+  const coursesByNumber = new Map<number, number>()
+  const studentsBySemester = new Map<string, number>()
+  const [links, enrollments] = await Promise.all([
+    supabase.from("program_courses").select("semester_number").not("semester_number", "is", null),
+    supabase.from("enrollments").select("semester_id").eq("status", "active"),
+  ])
+  for (const row of links.data ?? []) {
+    const n = Number((row as { semester_number?: number }).semester_number)
+    if (n) coursesByNumber.set(n, (coursesByNumber.get(n) ?? 0) + 1)
+  }
+  for (const row of enrollments.data ?? []) {
+    const sid = String((row as { semester_id?: string }).semester_id ?? "")
+    if (sid) studentsBySemester.set(sid, (studentsBySemester.get(sid) ?? 0) + 1)
+  }
+  return { coursesByNumber, studentsBySemester }
 }
 
 async function loadOfferingCountsBySemester(
@@ -260,11 +288,19 @@ export async function getAdminAcademicYearById(
   }
 }
 
+/** yyyy-mm-dd from a date column value, or null. */
+function isoDate(value: unknown): string | null {
+  return value ? String(value).slice(0, 10) : null
+}
+
 async function listAdminSemestersForYear(
   supabase: Awaited<ReturnType<typeof createClient>>,
   yearId: string,
 ): Promise<AdminSemester[]> {
-  const offeringCounts = await loadOfferingCountsBySemester(supabase)
+  const [offeringCounts, curriculumCounts] = await Promise.all([
+    loadOfferingCountsBySemester(supabase),
+    loadSemesterCurriculumCounts(supabase),
+  ])
   const { data, error } = await supabase
     .from("semesters")
     .select(
@@ -272,6 +308,8 @@ async function listAdminSemestersForYear(
       id,
       name,
       semester_number,
+      start_date,
+      end_date,
       status,
       academic_year_id,
       academic_years!inner (
@@ -298,8 +336,13 @@ async function listAdminSemestersForYear(
       programName: "Shared",
       name: String((row as { name?: string }).name ?? ""),
       semesterNumber: Number((row as { semester_number?: number }).semester_number ?? 0),
+      startDate: isoDate((row as { start_date?: unknown }).start_date),
+      endDate: isoDate((row as { end_date?: unknown }).end_date),
       status: mapAcademicStatus(String((row as { status?: string }).status ?? "")),
       offeringCount: offeringCounts.get(sid) ?? 0,
+      courseCount:
+        curriculumCounts.coursesByNumber.get(Number((row as { semester_number?: number }).semester_number ?? 0)) ?? 0,
+      studentCount: curriculumCounts.studentsBySemester.get(sid) ?? 0,
     })
   }
   semesters.sort((a, b) => a.semesterNumber - b.semesterNumber)
@@ -328,12 +371,14 @@ async function loadAcademicYearOptions(
 export async function listAdminSemesters(): Promise<AdminSemestersLoadResult> {
   try {
     const supabase = await createClient()
-    const [semestersRes, years, offeringCounts] = await Promise.all([
+    const [semestersRes, years, offeringCounts, curriculumCounts] = await Promise.all([
       supabase.from("semesters").select(
         `
           id,
           name,
           semester_number,
+          start_date,
+          end_date,
           status,
           academic_year_id,
           academic_years!inner (
@@ -344,6 +389,7 @@ export async function listAdminSemesters(): Promise<AdminSemestersLoadResult> {
       ),
       loadAcademicYearOptions(supabase),
       loadOfferingCountsBySemester(supabase),
+      loadSemesterCurriculumCounts(supabase),
     ])
 
     if (semestersRes.error) {
@@ -374,10 +420,15 @@ export async function listAdminSemesters(): Promise<AdminSemestersLoadResult> {
         semesterNumber: Number(
           (row as { semester_number?: number }).semester_number ?? 0,
         ),
+        startDate: isoDate((row as { start_date?: unknown }).start_date),
+        endDate: isoDate((row as { end_date?: unknown }).end_date),
         status: mapAcademicStatus(
           String((row as { status?: string }).status ?? ""),
         ),
         offeringCount: offeringCounts.get(sid) ?? 0,
+        courseCount:
+          curriculumCounts.coursesByNumber.get(Number((row as { semester_number?: number }).semester_number ?? 0)) ?? 0,
+        studentCount: curriculumCounts.studentsBySemester.get(sid) ?? 0,
       })
     }
 

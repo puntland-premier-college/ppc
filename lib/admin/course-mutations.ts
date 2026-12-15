@@ -80,6 +80,10 @@ function mapWriteError(
 ): CourseMutationResult {
   const pg = error.code ?? ""
   const msg = (error.message ?? "").toLowerCase()
+  // Database rules (e.g. offering vs curriculum semester) explain themselves.
+  if (pg === "P0001" && (error.message ?? "").startsWith("PPC: ")) {
+    return { ok: false, code: "validation", message: (error.message ?? "").slice(5) }
+  }
   if (pg === "23505" || msg.includes("duplicate") || msg.includes("unique")) {
     return {
       ok: false,
@@ -576,6 +580,45 @@ export async function runUpdateCourse(
  * Creates an offering when none exists (semester required).
  * Clears assignment is not supported (instructor_id is NOT NULL).
  */
+type AssignableOffering = {
+  id: string
+  status: string | null
+  program_id?: string | null
+  semester_id?: string | null
+  instructor_id?: string | null
+}
+
+/**
+ * Which offering an instructor assignment updates. Offerings now exist per programme semester
+ * (opened automatically from the curriculum, often without an instructor), so prefer the exact
+ * programme + semester, then an unassigned offering of the programme, then any offering of the
+ * programme, then the course's primary offering by status.
+ */
+export function pickOfferingForAssignment(
+  offerings: AssignableOffering[],
+  programId: string,
+  semesterId: string,
+): AssignableOffering | undefined {
+  const rank = (s: string | null) => (s === "active" ? 0 : s === "planned" ? 1 : s === "completed" ? 2 : 3)
+  const byStatus = (list: AssignableOffering[]) =>
+    list.slice().sort((a, b) => rank(a.status) - rank(b.status))[0]
+  const live = offerings.filter((o) => o.status !== "cancelled")
+  if (programId && semesterId) {
+    const exact = byStatus(live.filter((o) => o.program_id === programId && o.semester_id === semesterId))
+    if (exact) return exact
+  }
+  if (programId) {
+    const inProgram = live.filter((o) => o.program_id === programId)
+    const unassigned = byStatus(inProgram.filter((o) => !o.instructor_id))
+    if (unassigned) return unassigned
+    const any = byStatus(inProgram)
+    if (any) return any
+    // A programme was chosen but has no offering yet: create one below.
+    return undefined
+  }
+  return byStatus(offerings)
+}
+
 export async function runAssignCourseInstructor(
   formData: FormData,
   deps: CourseMutationDeps = {},
@@ -620,18 +663,12 @@ export async function runAssignCourseInstructor(
 
     const { data: offerings, error: offeringLookupError } = await supabase
       .from("course_offerings")
-      .select("id, status")
+      .select("id, status, program_id, semester_id, instructor_id")
       .eq("course_id", course.id)
 
     if (offeringLookupError) return mapWriteError(offeringLookupError, "offering")
 
-    const primary = (offerings ?? [])
-      .slice()
-      .sort((a, b) => {
-        const rank = (s: string) =>
-          s === "active" ? 0 : s === "planned" ? 1 : s === "completed" ? 2 : 3
-        return rank(String(a.status)) - rank(String(b.status))
-      })[0]
+    const primary = pickOfferingForAssignment(offerings ?? [], programId, semesterId)
 
     if (primary) {
       const { error } = await supabase

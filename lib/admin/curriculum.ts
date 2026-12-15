@@ -7,6 +7,7 @@ import {
   parseCurriculumCourseType,
   programTypeLabel,
   sumCredits,
+  type CalendarSemester,
   type CurriculumItem,
   type CurriculumProgramSummary,
 } from "@/lib/admin/curriculum-shared"
@@ -120,6 +121,8 @@ export type ProgramCurriculumResult =
       items: CurriculumItem[]
       /** Active master courses not yet in this program (for "Add existing course"). */
       catalog: Array<{ id: string; code: string; title: string; credits: number | null }>
+      /** Academic Management semesters (all academic years), with this program's student counts. */
+      calendar: CalendarSemester[]
     }
   | { ok: false; notFound: true }
   | { ok: false; message: string }
@@ -142,7 +145,7 @@ export async function getProgramCurriculum(programCode: string): Promise<Program
     if (!programRow) return { ok: false, notFound: true }
     const base = mapProgram(programRow as Row)
 
-    const [linksRes, offeringsRes, catalogRes] = await Promise.all([
+    const [linksRes, offeringsRes, catalogRes, semestersRes, enrollmentsRes] = await Promise.all([
       supabase
         .from("program_courses")
         .select(
@@ -159,6 +162,11 @@ export async function getProgramCurriculum(programCode: string): Promise<Program
         .select("id, code, title, credits")
         .eq("status", "active")
         .order("code", { ascending: true }),
+      supabase
+        .from("semesters")
+        .select("id, name, semester_number, status, start_date, end_date, academic_year_id, academic_years ( id, name, start_date )")
+        .order("semester_number", { ascending: true }),
+      supabase.from("enrollments").select("semester_id").eq("program_id", base.id).eq("status", "active"),
     ])
     if (linksRes.error) return { ok: false, message: "The curriculum could not be loaded." }
 
@@ -196,11 +204,34 @@ export async function getProgramCurriculum(programCode: string): Promise<Program
       .filter((c) => !assigned.has(String(c.id)))
       .map((c) => ({ id: String(c.id), code: String(c.code), title: String(c.title), credits: num(c.credits) }))
 
+    const studentsBySemester = new Map<string, number>()
+    for (const e of (enrollmentsRes.data ?? []) as Row[]) {
+      const sid = String(e.semester_id ?? "")
+      if (sid) studentsBySemester.set(sid, (studentsBySemester.get(sid) ?? 0) + 1)
+    }
+    const calendar: CalendarSemester[] = ((semestersRes.data ?? []) as Row[])
+      .map((s) => {
+        const year = one(s.academic_years)
+        return {
+          id: String(s.id),
+          name: String(s.name ?? ""),
+          semesterNumber: Number(s.semester_number ?? 0),
+          academicYearId: String(s.academic_year_id ?? ""),
+          academicYearName: year ? String(year.name ?? "") : "",
+          startDate: s.start_date ? String(s.start_date) : null,
+          endDate: s.end_date ? String(s.end_date) : null,
+          status: String(s.status ?? ""),
+          students: studentsBySemester.get(String(s.id)) ?? 0,
+        }
+      })
+      .sort((a, b) => a.semesterNumber - b.semesterNumber || a.academicYearName.localeCompare(b.academicYearName))
+
     return {
       ok: true,
       program: { ...base, courseCount: items.length, totalCredits: sumCredits(items) },
       items,
       catalog,
+      calendar,
     }
   } catch {
     return { ok: false, message: "The curriculum could not be loaded." }

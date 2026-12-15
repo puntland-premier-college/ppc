@@ -62,23 +62,9 @@ export type CurriculumSemester = {
   practicalCount: number
 }
 
-const ORDINALS = [
-  "One",
-  "Two",
-  "Three",
-  "Four",
-  "Five",
-  "Six",
-  "Seven",
-  "Eight",
-  "Nine",
-  "Ten",
-  "Eleven",
-  "Twelve",
-]
-
+/** Same naming as Academic Management → Semesters ("Semester 1", "Semester 2", …). */
 export function semesterLabel(n: number): string {
-  return `Semester ${ORDINALS[n - 1] ?? n}`
+  return `Semester ${n}`
 }
 
 export function programTypeLabel(dbType: string): string {
@@ -178,4 +164,32 @@ export function filterCurriculumPrograms(
       .toLowerCase()
       .includes(q)
   })
+}
+
+/** One academic-year occurrence of a curriculum semester (a public.semesters row). */
+export type CalendarSemester = {
+  id: string
+  name: string
+  semesterNumber: number
+  academicYearId: string
+  academicYearName: string
+  startDate: string | null
+  endDate: string | null
+  status: string
+  /** Active students of this program enrolled in this semester. */
+  students: number
+}
+
+/** "1 Sep 2026 – 31 Jan 2027", or "" when dates are missing. */
+export function formatSemesterDates(start: string | null, end: string | null): string {
+  const fmt = (iso: string | null) => {
+    if (!iso) return ""
+    const d = new Date(`${iso}T00:00:00Z`)
+    return Number.isNaN(d.getTime())
+      ? ""
+      : d.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" })
+  }
+  const a = fmt(start)
+  const b = fmt(end)
+  return a && b ? `${a} – ${b}` : a || b
 }
